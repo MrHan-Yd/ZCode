@@ -1150,6 +1150,7 @@ export function createConversationV4Gateway(
     // 语义决策（draft persistence / firstInput 走原生 prompt turn）在原生 handler。
     createSessionRecord: async ({
       workspaceId,
+      workingDirectory,
       mcpServers,
       offPeakToolEnabled,
       dynamicWorkflowEnabled,
@@ -1176,6 +1177,8 @@ export function createConversationV4Gateway(
         // v4 createSession 必须与 legacy session/create 等价透传，否则无界面创建的会话
         // 会绕过 Host 的灰度判定，只剩进程级缺省。
         ...(dynamicWorkflowEnabled === true ? { dynamicWorkflowEnabled: true } : {}),
+        // worktree 会话的执行 cwd；workspace ref 仍是仓库根身份。
+        ...(workingDirectory ? { workingDirectory } : {}),
       });
       return { sessionId: created.sessionId };
     },

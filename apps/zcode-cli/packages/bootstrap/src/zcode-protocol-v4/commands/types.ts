@@ -239,6 +239,8 @@ export interface V4CommandCoreHost {
    */
   createSessionRecord?(params: {
     workspaceId: string;
+    /** 会话运行目录（worktree）；缺省时等于 workspaceId 解析出的 workspacePath。 */
+    workingDirectory?: string;
     mcpServers?: CommandPayloadMap["createSession"]["mcpServers"];
     /** host 判定的 Off-Peak 工具面门禁；缺省不注册工具。 */
     offPeakToolEnabled?: boolean;

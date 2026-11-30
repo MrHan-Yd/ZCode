@@ -49,6 +49,8 @@ async function createSession(
   }
   const { sessionId } = await host.createSessionRecord({
     workspaceId: payload.workspaceId,
+    // worktree 会话：身份仍是 workspaceId，执行 cwd 单独透传。
+    ...(payload.workingDirectory ? { workingDirectory: payload.workingDirectory } : {}),
     mcpServers: payload.mcpServers,
     offPeakToolEnabled: payload.offPeakToolEnabled,
     dynamicWorkflowEnabled: payload.dynamicWorkflowEnabled,

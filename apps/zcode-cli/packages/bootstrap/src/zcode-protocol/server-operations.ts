@@ -1,4 +1,5 @@
 /* eslint-disable max-lines -- ZCode Protocol 的 session/workspace 方法共享同一个 server context 与 snapshot helpers，迁移期先集中维护。 */
+import { access } from "node:fs/promises";
 import { observeSessionDebug } from "./session-debug.js";
 import {
   TASK_LIST_SESSION_TYPES,
@@ -39,6 +40,7 @@ import {
   type TurnId,
   type UsageStorePort,
   type WorkspaceId,
+  SESSION_ENTRY_WORKING_DIRECTORY,
 } from "@zcode/contracts";
 import {
   DEFAULT_ZCODE_MODEL_CONTEXT_BUDGET_STRATEGY,
@@ -1466,6 +1468,9 @@ export async function activateSessionForResume(
   }
   session = await repairLegacyRemoteSessionWorkspaceForResume(context, session);
   timing.sessionLookupMs = performance.now() - sessionLookupStartedAt;
+  // worktree 会话的 cwd 不在 session.path/directory 中（那里是仓库根身份），
+  // 只能从运行时 entry 还原；目录已被删除时回退到 workspacePath。
+  const persistedWorkingDirectory = await readPersistedWorkingDirectory(context, params.sessionId);
   const workspace =
     params.workspace ??
     buildWorkspaceRef({
@@ -1498,6 +1503,7 @@ export async function activateSessionForResume(
       // 反复对它们发 session/resume。fork 路径一直带着 taskType，这里必须同样带。
       taskType: session.taskType,
       workspace,
+      ...(persistedWorkingDirectory ? { workingDirectory: persistedWorkingDirectory } : {}),
     },
     params.sessionId as SessionId,
     true,
@@ -1547,6 +1553,47 @@ export async function activateSessionForResume(
     record,
     ...(options.reusePersistedMessages ? { persistedMessages } : {}),
   };
+}
+
+/**
+ * 冷恢复读取 worktree cwd。
+ *
+ * 目录可能已被用户手动删除（或换了机器）；此时不能阻塞会话，只告警并回退仓库根，
+ * 让会话至少还能继续，同时把原因留在日志里。
+ */
+async function readPersistedWorkingDirectory(
+  context: ZCodeProtocolAgentServerContext,
+  sessionId: string,
+): Promise<string | undefined> {
+  const store = context.deps.sessionStore;
+  if (!store?.sessionEntries) {
+    return undefined;
+  }
+  try {
+    const entries = await store.sessionEntries({
+      sessionID: sessionId as SessionId,
+      type: SESSION_ENTRY_WORKING_DIRECTORY,
+    });
+    const data = entries[0]?.data;
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      return undefined;
+    }
+    const value = (data as { workingDirectory?: unknown }).workingDirectory;
+    const directory = typeof value === "string" ? value.trim() : "";
+    if (!directory) {
+      return undefined;
+    }
+    await access(directory);
+    return directory;
+  } catch (error) {
+    context.logger?.warn("ZCode Protocol resume dropped persisted working directory", {
+      event: "zcode_protocol.session.resume_working_directory_missing",
+      module: "bootstrap.zcode_protocol",
+      sessionId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return undefined;
+  }
 }
 
 export async function resumeSession(context: ZCodeProtocolAgentServerContext, rawParams: unknown) {
@@ -3499,7 +3546,9 @@ async function createRecord(
       // 这里补一份默认配置开启；具体是否生成仍由 runtime 按 parent/taskType/turnNumber 把关。
       // automation 执行会话显式关闭二次命名，避免回答内容覆盖原始用户 query 标题。
       titleGeneration: params.titleGenerationEnabled === false ? { enabled: false } : {},
-      workingDirectory: workspace.workspacePath,
+      // 会话执行 cwd 与 workspace 身份解耦：worktree 会话只改这里，
+      // workspacePath 仍指向仓库根，用于持久化身份与冷恢复路由。
+      workingDirectory: params.workingDirectory ?? workspace.workspacePath,
       // 身份隔离与路径执行分开：core 只把 identity 写入 session.workspace_id，
       // workingDirectory 仍是远端机器上的实际路径；本地 workspace 保持 undefined。
       workspaceIdentity: workspace.workspaceIdentity as WorkspaceId | undefined,

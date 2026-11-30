@@ -805,6 +805,13 @@ export const SESSION_ENTRY_TARGET_COMPLETION_VERIFICATION =
 export const SESSION_ENTRY_BASH_SHELL_SELECTION = "runtime/bash_shell_selection" as const;
 export const SESSION_ENTRY_MODEL_SELECTION = "runtime/model_selection" as const;
 export const SESSION_ENTRY_EXECUTION_STATE = "runtime/execution_state" as const;
+/**
+ * 会话运行目录（worktree）快照。
+ *
+ * 创建时 workingDirectory 可能不同于 workspacePath（worktree 会话）；冷恢复必须
+ * 从这条 entry 还原执行 cwd，否则会退回仓库根。身份隔离仍由 session.workspace_id 负责。
+ */
+export const SESSION_ENTRY_WORKING_DIRECTORY = "runtime/working_directory" as const;
 /** 编排模式配置快照（enabled / team / maxConcurrency）；冷恢复只信这一条 entry。 */
 export const SESSION_ENTRY_ORCHESTRATION = "runtime/orchestration" as const;
 export const SESSION_ENTRY_USER_INPUT_AUTO_RESOLUTION =
@@ -817,6 +824,7 @@ export const SESSION_ENTRY_TYPES = [
   SESSION_ENTRY_BASH_SHELL_SELECTION,
   SESSION_ENTRY_MODEL_SELECTION,
   SESSION_ENTRY_EXECUTION_STATE,
+  SESSION_ENTRY_WORKING_DIRECTORY,
   SESSION_ENTRY_ORCHESTRATION,
   SESSION_ENTRY_USER_INPUT_AUTO_RESOLUTION,
   SESSION_ENTRY_WORKSPACE_CHECKPOINT,

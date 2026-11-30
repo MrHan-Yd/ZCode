@@ -3,6 +3,7 @@ import { buildExecutionStateEntry, readRuntimeExecutionState } from "../executio
 import {
   SESSION_ENTRY_TARGET_COMPLETION_VERIFICATION,
   SESSION_ENTRY_USER_INPUT_AUTO_RESOLUTION,
+  SESSION_ENTRY_WORKING_DIRECTORY,
   SessionEventType,
   createMessageId,
   createPartId,
@@ -582,7 +583,7 @@ export async function ensureSessionPersisted(
     const workspaceIdentity = this.config.memory?.workspaceIdentity?.trim();
     await this.sessionStore.createSession({
       id: this.sessionId,
-      projectID: projectIdFromDirectory(directory),
+      projectID: projectIdFromDirectory(persistedWorkspacePath),
       // Memory workspaceIdentity 是上游提供的不透明隔离键。这里只做类型品牌化，
       // 不能调用会改写字符串的 ID 生成器，否则恢复后的 Memory root 会发生漂移。
       workspaceID: this.config.workspaceIdentity ?? (workspaceIdentity as WorkspaceId | undefined),
@@ -612,6 +613,19 @@ export async function ensureSessionPersisted(
     await this.sessionStore.saveSessionEntry?.(
       buildExecutionStateEntry(this.sessionId, readRuntimeExecutionState(this)),
     );
+    // worktree 会话的执行 cwd 与 workspacePath 不同；身份仍归 workspace_id，
+    // 冷恢复只能靠这条 entry 还原 cwd（见 bootstrap 的 resume 读取）。
+    if (this.workingDirectory !== persistedWorkspacePath) {
+      const now = Date.now();
+      await this.sessionStore.saveSessionEntry?.({
+        id: `${this.sessionId}:runtime/working_directory`,
+        sessionID: this.sessionId,
+        type: SESSION_ENTRY_WORKING_DIRECTORY,
+        touchSession: false,
+        time: { created: now, updated: now },
+        data: { workingDirectory: this.workingDirectory },
+      });
+    }
     this.sessionPersisted = true;
     this.logger?.debug("Session persisted", {
       ...traceContextToLogContext(traceContext),
