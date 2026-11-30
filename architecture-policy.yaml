@@ -55,6 +55,14 @@ modules:
   - id: zcode-cli
     roots: [apps/zcode-cli]
     managed: false
+  - id: native-baseline-verification
+    roots: [scripts/native-baseline]
+    managed: true
+    requires: []
+    publicEntrypoints: [scripts/native-baseline/contract.ts]
+    layers: { domain: domain, app: app, adapters: adapters }
+    layerOrder: [domain, app, adapters]
+    owner: native-verification
 
 global:
   maxFileLines: 400

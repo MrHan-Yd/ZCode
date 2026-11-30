@@ -17,6 +17,8 @@
 - [双版本、数据隔离与状态所有者](../../specs/native-desktop/README.md)。
 - [交互对等清单](../../specs/native-desktop/interaction-parity.md)。
 - [同场景性能基线](../../specs/native-desktop/performance-baseline.md)。
+- [已完成 ND00：原版基线、六域账本与注册覆盖校验](../../specs/native-desktop/nd00/README.md)。
+- [ND00 实际验证记录与未验证范围](../../specs/native-desktop/nd00/validation.md)。
 
 准备完成后，按总规格的阶段推进：框架资格验证、协议兼容薄片、交互迁移、生命周期/内存优化、独立双版本发行。当前没有承诺浏览器/复杂预览的替代方案，也没有实测内存收益。
 

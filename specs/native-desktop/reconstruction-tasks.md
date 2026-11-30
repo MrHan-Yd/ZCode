@@ -8,7 +8,7 @@
 - 原版：`main`，独立目录 `F:/Han/demo/test01/ZCode-classic`；不改原版源码、分支引用、版本或发行流程。
 - 目标技术：MyGo / Go 原生 UI，工作台不使用 WebView，不用 HTML/React 页面包装成原生版。
 - 本文是重构任务与验收合同，**不是实现完成报告**。目前没有 Go 模块、MyGo 窗口、原生测试或原生安装包。
-- 当前工作只写文档；任务中的模块结构、适配器、测试和命令均为待建立项，不能据此宣称仓库已经提供。
+- ND00 已交付文档、真实注册快照与只读覆盖校验/正式测试；除此之外，任务中的 Go 模块、原生适配器、原生测试和构建命令仍待建立，不能把校验工具当作产品实现。
 
 **完整还原是硬目标，不是“核心功能能用即可”。**阶段交付可以不完整，但最终完整替代版必须覆盖所有当前可达功能、交互、异常分支、权限、持久化、恢复和平台行为。不能因为框架没有现成组件就删除功能、换操作方式或把真实交互降为截图。
 
@@ -126,7 +126,7 @@ Agent/服务：执行、权限、持久化、工具与工作流
 
 ## 4. 任务总表与依赖顺序
 
-所有 ND 任务当前均为 **未开始**，状态由原生实现证据更新；本任务书完成不等于这些任务完成。任务可并行的前提是独立 owner、稳定端口、正式 fixture 和无重复状态。
+**ND00 已完成基线/账本合同交付，ND01–ND49 原生实现仍未开始。** ND00 的完成证据见 [ND00 入口](nd00/README.md) 与 [验证记录](nd00/validation.md)，不代表原版全部交互或原生场景已通过。其他任务状态只由相应实现/验证证据更新；任务可并行的前提是独立 owner、稳定端口、正式 fixture 和无重复状态。
 
 | 阶段                      | 任务      | 交付门槛                                                                                                             |
 | ------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -145,8 +145,9 @@ P3 中受 B01–B03 阻断的内容，必须早在 P0/P1 做资格试验，不�
 
 ### ND00 基线冻结、功能与交互账本
 
-**依赖：**无。**归属：**规格与验证。
+**依赖：**无。**归属：**规格与验证。**状态：**已完成合同交付（2026-11-27）；不表示原生实现通过。
 
+- [六域账本与注册快照](nd00/README.md) 已落盘，24 组真实注册、302 条逐 key 映射及 169 个正式场景验收设计有可追踪入口；只读校验、正式负向测试和相关原版回归结果见 [验证记录](nd00/validation.md)。
 - 对基线的入口注册、侧栏/菜单/快捷键、平台显隐和协议命令建立可追踪账本：入口、动作、参数、owner、结果、异常、持久化、清理、测试层级。
 - 本文是当前可达功能的总范围；实现前逐项补读 callback/handler/fixture，不能把一次扫文件当作所有分支审计完成。
 - 账本区分已实现、仅框架支持、缺原生证据、阻断、当前隐藏/不可用，不允许用“主要功能完成”覆盖遗漏。
@@ -602,16 +603,16 @@ P3 中受 B01–B03 阻断的内容，必须早在 P0/P1 做资格试验，不�
 - **验收：**重复点击、到期/停用/取消竞争、无Host、断连与重启、有限run计数、服务拒绝/eligibility变化不重复执行或丢历史。
 - **证据：**[AutomationsSection](../../packages/ui/src/settings/AutomationsSection.tsx)、[workspace入口](../../packages/ui/src/app-shell/WorkspaceShellLayout.tsx)、[automation store](../../packages/ui/src/store/automationManagementStore.ts)、[offpeak store](../../packages/ui/src/store/offPeakTaskStore.ts)。
 
-### ND41 Bots、手机配对面与渠道配置
+### ND41 Bots、渠道入口与配置
 
 **依赖：**ND06–ND08、ND15、ND39–ND40。**归属：**bots services/UI/platform。
 
-- 保留WebRemoteControlDialog的二维码/配对/连接状态/渠道入口与BotsDialog，不只复制弹窗外观。
-- 当前implemented provider为weixin、feishu、lark、telegram、webhook；dingding、discord、wecom保持当前未实现状态，不能在任务书冒充已可用。
-- 保留创建/rename/secret/删除/启停、扫码注册/轮询/绑定码/TTL、允许workspace/commands、reply mode与运行status；敏感secret只走credential端口。
-- Bot请求由可信Host注入来源和delivery target；不能由UI伪造Bot身份或跨workspace执行。
-- **验收：**绑定过期/取消、QR重复启动、登录/secret失败、workspace权限及删除/重启、UI状态与实际渠道服务一致。
-- **证据：**[WebRemoteControlDialog](../../packages/ui/src/WebRemoteControlDialog.tsx)、[BotsDialog](../../packages/ui/src/BotsDialog.tsx)、[provider gates](../../packages/ui/src/botsUi.ts)。
+- 当前 `WebRemoteControlDialog` 是 weixin、feishu、lark、telegram 四个 Bot Channel 入口及 Bots 总配置入口，不含手机二维码、配对或 attachment 连接状态控件。唯一直接入口是桌面 workspace 的侧栏 footer；Settings footer 不传 workspacePath，因而不显示该入口。
+- `BOT_PROVIDERS` 注册 8 项：implemented 为 weixin、feishu、lark、telegram、webhook；dingding、discord、wecom 未实现。新建网格显示 4 个可用按钮和 3 个 disabled 品牌；webhook 新建隐藏、旧配置仍可编辑，不能恢复隐藏入口或把 disabled 品牌当可用。
+- 保留当前创建、rename、secret、删除、启停、各渠道扫码注册/轮询/绑定码/TTL、workspace 允许范围、reply mode 与运行 status；`allowedCommands` 编辑 UI 当前隐藏，只保留既有配置/执行 guard。渠道扫码不是手机 Host 配对。
+- Bot 请求由可信 Host 注入来源和 delivery target，remote workspace 使用现有 replayable attachment；不能由 UI 伪造 Bot 身份或跨 workspace 执行。secret、持久化与删除按实际服务端口核实，不扩大到日志或 fixture。
+- **验收：**8 个注册品牌、4 个渠道入口和 4 种回复粒度逐 key 对账；绑定过期/取消、渠道 QR 重复启动、secret 失败、workspace 权限及删除/重启与真实渠道服务一致。
+- **证据：**[WebRemoteControlDialog](../../packages/ui/src/WebRemoteControlDialog.tsx)、[BotsDialog](../../packages/ui/src/BotsDialog.tsx)、[provider gates](../../packages/ui/src/botsUi.ts)、[ND00 辅助账本](nd00/auxiliary.md)。
 
 ### ND42 导入/迁移、帮助、更新、反馈与错误入口
 
@@ -628,8 +629,8 @@ P3 中受 B01–B03 阻断的内容，必须早在 P0/P1 做资格试验，不�
 
 **依赖：**ND10、ND13、ND17、ND21、ND38。**归属：**canvas/diagnostic UI。
 
-- 白板rename、笔/橡皮/颜色/粗细、pointer capture、撤销/redo/clear、加入chat与workspace存储保留；高DPI坐标和取消手势不提交误笔画。
-- Treemapping按当前/指定消息构建文件目录/事件视图，点击路径和关联preview、历史来源与active scope保持正确。
+- 白板当前新建菜单入口隐藏，handler、renderer、既有 board mention 和内存 store 保留，不恢复可见创建入口。兼容视图中的 rename、笔/橡皮/颜色/粗细、pointer capture、撤销/redo/clear 和加入 chat 继续记账；store 按 workspace identity 分桶但没有磁盘持久化。当前 pointer cancel 与 pointer up 均提交已有非空笔画，不能把“取消回滚”冒充原版事实；要改变须另行对齐。
+- Treemapping 的 current/message 新开入口当前均为 hidden/no-op，normalize 会过滤旧 tab。遗留 renderer 统一读取当前会话最后一个 assistant 轮，点击只更改本地 selectedPath 和统计高亮，没有独立或内嵌 preview，也不按 legacy messageId 读取指定历史；保留当前隐藏与兼容状态，不恢复旧入口。
 - ModelTrajectory完整记录/角色/工具payload、分类展开/全部展开、搜索/命中导航、刷新、源目录打开和空/错误态复刻；不混同请求logs。
 - DeveloperTools只在当前visibility gate启用时展示，保留network请求/retry/stall/错误字段与诊断范围，不为原生化把敏感raw数据默认展示。
 - **验收：**canvas操作与数据、消息源变化、轨迹大数据/搜索/展开、隐藏/关闭和日志安全均有证据。
@@ -650,9 +651,9 @@ P3 中受 B01–B03 阻断的内容，必须早在 P0/P1 做资格试验，不�
 
 **依赖：**ND05、ND08、ND41、ND44。**归属：**attachment/remote services；Web UI保留。
 
-- 手机继续使用已有Web client，连接桌面原生版已有Host attachment，不为手机另启Host/Agent/remote session。
-- relay/原生Main只做认证、配对、心跳、转发/attachment调度；不得保存accepted queue、业务snapshot或复制runtime。
-- 一次性host capability与长期OAuth身份区分；过期/错scope/重复attachment/owner变化fail-closed。
+- 保留已有 Web client、server capability 与 Host attachment 的 replayable 链路；已有手机/Web attachment 复用同一业务 owner，不另启 Host/Agent/remote session。当前产品 UI 没有手机 QR/配对面，`WebRemoteControlDialog` 仅为 Bot Channel 入口；不得把复刻任务变成恢复隐藏手机控件或新增产品流程。
+- relay/原生 Main 只做认证、心跳、转发/attachment 调度及协议已有的接入鉴权；不得保存 accepted queue、业务 snapshot 或复制 runtime。当前 caller 与底层保留范围以 [ND00 辅助账本](nd00/auxiliary.md) 为准。
+- `/ws/host` 的 30 秒一次性 capability 与长期 OAuth 身份区分；普通 `/ws` 仍是 terminal-client，`/ws/remote/:id` 按现有一次性接入规则；过期、错 scope、重复 attachment、owner 变化 fail-closed。
 - replayable断连恢复、seq/epoch/快照/队列对账与桌面continuous同时测试；命令只能在恢复正确scope后执行。
 - **验收：**桌面重接、手机切后台/重连、网络掉线、同路径远端、多个连接及跨Host路由不重发/串线/重复启动。
 - **证据：**[host capability](../../packages/server/src/hostCapability.ts)、[Host attachments](../../packages/desktop/src/host/windowHostAttachmentRegistry.ts)、[delivery profiles](../../packages/shared/src/zcode-protocol-v4/core.ts)、[边界要求](../../AGENTS.md)。
@@ -783,7 +784,7 @@ PTY自然退出：按对应workspace删descriptor，不关闭其他workspace的�
 
 ```text
 scheduler事务claim → main路由 → 原Host执行 → run回报 → scheduler settle
-手机配对/认证 → 既有attachment → replay/seq对齐 → 同一CommandInbox
+手机接入链接/一次性capability认证 → 既有attachment → replay/seq对齐 → 同一CommandInbox
 ```
 
 Main/relay不建第二业务队列。失效owner/lease、Host死亡、cancel/retry竞争与stale回报均需正式fixture。
@@ -813,7 +814,7 @@ Main/relay不建第二业务队列。失效owner/lease、Host死亡、cancel/ret
 
 ## 9. 当前验证与实施缺口
 
-- 本轮只对当前源码入口/规则作分域盘点并生成任务书。所有ND任务为planned，没有MyGo实现或原生性能结果。
+- 准备任务书之后已完成 ND00 六域账本、真实注册快照及只读校验。ND01–ND49 仍 planned，没有 MyGo 实现或原生性能结果；ND00 的合同/局部回归结果见 [验证记录](nd00/validation.md)。
 - 原版logic/browser/static render各有正式测试，覆盖范围需实现时逐体核对；目录/名称不能推断完整覆盖。
 - 现有真实参考包括：[输入触发](../../packages/ui/test/promptInputTriggers.test.ts)、[引用](../../packages/ui/test/mentionMarkdown.test.ts)、[状态发送浏览器](../../packages/ui/test/statusPanelSendAutoOpen.browser.test.ts)、[编排静态渲染](../../packages/ui/test/orchestrationStatusPanelRender.test.ts)、[Git操作](../../packages/ui/test/gitPaneFileActions.test.ts)、[Git图谱浏览器](../../packages/ui/test/gitGraphFilters.browser.test.ts)、[runtime admission](../../apps/zcode-cli/packages/core/test/orchestrationAdmission.test.ts)、[runtime取消](../../apps/zcode-cli/packages/core/test/orchestrationCancellation.test.ts)、[runtime恢复](../../apps/zcode-cli/packages/core/test/orchestrationRestore.test.ts)。本轮未运行这些交互用例。
 - 本轮实际执行根 `pnpm typecheck` 与 `pnpm lint`，结果在原生入口的验证记录中写明；这些仅验证原有TypeScript基线，不能代表ND48通过。

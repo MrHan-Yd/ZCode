@@ -1,0 +1,3154 @@
+{
+  "version": 1,
+  "baseline": {
+    "version": "4.1.3",
+    "classicCommit": "f78689fd243dc02be37e38d6b34afa2137bdb4ac",
+    "nativeStartCommit": "38014a7a737005f14773879741a3bec84c8ded2f",
+    "branch": "native/mygo"
+  },
+  "registries": [
+    {
+      "id": "settings-sections",
+      "source": "packages/ui/src/lib/settingsNavigation.ts",
+      "symbol": "SettingsSectionId",
+      "metadata": {
+        "general": {},
+        "appearance": {},
+        "migration": {},
+        "browser": {},
+        "modelProvider": {},
+        "modelSmartConfig": {},
+        "memory": {},
+        "plugin": {},
+        "mcp": {},
+        "skill": {},
+        "plugins": {},
+        "usage": {},
+        "requestLogs": {},
+        "subagents": {},
+        "commands": {},
+        "promptLibrary": {},
+        "hooks": {},
+        "workspaceFileSearch": {},
+        "computerUse": {},
+        "automations": {},
+        "archive": {},
+        "shortcuts": {}
+      },
+      "groups": [
+        {
+          "keys": ["general"],
+          "tasks": ["ND31"],
+          "entry": "settings.md#set-reg-general-general",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["appearance"],
+          "tasks": ["ND31"],
+          "entry": "settings.md#set-reg-appearance-appearance",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["migration"],
+          "tasks": ["ND42"],
+          "entry": "settings.md#set-reg-migration-migration",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "unavailable",
+          "native": "planned"
+        },
+        {
+          "keys": ["browser"],
+          "tasks": ["ND28"],
+          "entry": "settings.md#set-reg-browser-browser",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["modelProvider"],
+          "tasks": ["ND32"],
+          "entry": "settings.md#set-reg-modelprovider-model-provider",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["modelSmartConfig"],
+          "tasks": ["ND33"],
+          "entry": "settings.md#set-reg-modelsmartconfig-sync-configuration",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["memory"],
+          "tasks": ["ND37"],
+          "entry": "settings.md#set-reg-memory-memory",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["plugin"],
+          "tasks": ["ND34"],
+          "entry": "settings.md#set-reg-plugin-plugin",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["mcp"],
+          "tasks": ["ND35"],
+          "entry": "settings.md#set-reg-mcp-mcp",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["skill"],
+          "tasks": ["ND35"],
+          "entry": "settings.md#set-reg-skill-skill",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["plugins"],
+          "tasks": ["ND34"],
+          "entry": "settings.md#set-reg-plugins-plugins-legacy-alias",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "hidden",
+          "native": "planned"
+        },
+        {
+          "keys": ["usage"],
+          "tasks": ["ND38"],
+          "entry": "settings.md#set-reg-usage-usage",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["requestLogs"],
+          "tasks": ["ND38"],
+          "entry": "settings.md#set-reg-requestlogs-request-logs",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["subagents"],
+          "tasks": ["ND35"],
+          "entry": "settings.md#set-reg-subagents-subagents",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["commands"],
+          "tasks": ["ND35"],
+          "entry": "settings.md#set-reg-commands-commands",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["promptLibrary"],
+          "tasks": ["ND37"],
+          "entry": "settings.md#set-reg-promptlibrary-prompt-library",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["hooks"],
+          "tasks": ["ND36"],
+          "entry": "settings.md#set-reg-hooks-hooks",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["workspaceFileSearch"],
+          "tasks": ["ND21"],
+          "entry": "settings.md#set-reg-workspacefilesearch-workspace-file-search",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "hidden",
+          "native": "planned"
+        },
+        {
+          "keys": ["computerUse"],
+          "tasks": ["ND07"],
+          "entry": "settings.md#set-reg-computeruse-computer-use",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "hidden",
+          "native": "planned"
+        },
+        {
+          "keys": ["automations"],
+          "tasks": ["ND40"],
+          "entry": "settings.md#set-reg-automations-automations",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "hidden",
+          "native": "planned"
+        },
+        {
+          "keys": ["archive"],
+          "tasks": ["ND38"],
+          "entry": "settings.md#set-reg-archive-archive",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["shortcuts"],
+          "tasks": ["ND31"],
+          "entry": "settings.md#set-reg-shortcuts-shortcuts",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        }
+      ]
+    },
+    {
+      "id": "settings-registration",
+      "source": "packages/ui/src/settings/settingsPageConfig.ts",
+      "symbol": "BASE_SETTINGS_SECTIONS",
+      "metadata": {
+        "general": {
+          "groupId": "basics",
+          "titleId": "settings.systemTitle"
+        },
+        "appearance": {
+          "groupId": "basics",
+          "titleId": "settings.appearanceTitle"
+        },
+        "modelProvider": {
+          "groupId": "basics",
+          "titleId": "settings.modelProviderTitle"
+        },
+        "modelSmartConfig": {
+          "groupId": "basics",
+          "titleId": "settings.syncConfig.title"
+        },
+        "memory": {
+          "groupId": "agentCapabilities",
+          "titleId": "settings.memory"
+        },
+        "subagents": {
+          "groupId": "agentCapabilities",
+          "titleId": "settings.subagents.title"
+        },
+        "plugin": {
+          "groupId": "agentCapabilities",
+          "titleId": "settings.plugins.title"
+        },
+        "mcp": {
+          "groupId": "agentCapabilities",
+          "titleId": "settings.mcpTitle"
+        },
+        "skill": {
+          "groupId": "agentCapabilities",
+          "titleId": "settings.skills.title"
+        },
+        "commands": {
+          "groupId": "agentCapabilities",
+          "titleId": "settings.commands.title"
+        },
+        "promptLibrary": {
+          "groupId": "agentCapabilities",
+          "titleId": "settings.promptLibrary.title"
+        },
+        "automations": {
+          "groupId": "agentCapabilities",
+          "titleId": "settings.automations.title"
+        },
+        "hooks": {
+          "groupId": "agentCapabilities",
+          "titleId": "settings.hooks.title"
+        },
+        "browser": {
+          "groupId": "basics",
+          "titleId": "settings.browser.title"
+        },
+        "computerUse": {
+          "groupId": "basics",
+          "titleId": "settings.computerUse.title"
+        },
+        "shortcuts": {
+          "groupId": "basics",
+          "titleId": "settings.shortcuts.title"
+        },
+        "workspaceFileSearch": {
+          "groupId": "basics",
+          "titleId": "settings.workspaceFileSearch.title"
+        },
+        "usage": {
+          "groupId": "dataAndStats",
+          "titleId": "settings.usageTitle"
+        },
+        "requestLogs": {
+          "groupId": "dataAndStats",
+          "titleId": "settings.requestLogs.title"
+        },
+        "archive": {
+          "groupId": "dataAndStats",
+          "titleId": "settings.archiveTitle"
+        }
+      },
+      "groups": [
+        {
+          "keys": ["general"],
+          "tasks": ["ND31"],
+          "entry": "settings.md#set-reg-general-general",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["appearance"],
+          "tasks": ["ND31"],
+          "entry": "settings.md#set-reg-appearance-appearance",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["modelProvider"],
+          "tasks": ["ND32"],
+          "entry": "settings.md#set-reg-modelprovider-model-provider",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["modelSmartConfig"],
+          "tasks": ["ND33"],
+          "entry": "settings.md#set-reg-modelsmartconfig-sync-configuration",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["memory"],
+          "tasks": ["ND37"],
+          "entry": "settings.md#set-reg-memory-memory",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["subagents"],
+          "tasks": ["ND35"],
+          "entry": "settings.md#set-reg-subagents-subagents",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["plugin"],
+          "tasks": ["ND34"],
+          "entry": "settings.md#set-reg-plugin-plugin",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["mcp"],
+          "tasks": ["ND35"],
+          "entry": "settings.md#set-reg-mcp-mcp",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["skill"],
+          "tasks": ["ND35"],
+          "entry": "settings.md#set-reg-skill-skill",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["commands"],
+          "tasks": ["ND35"],
+          "entry": "settings.md#set-reg-commands-commands",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["promptLibrary"],
+          "tasks": ["ND37"],
+          "entry": "settings.md#set-reg-promptlibrary-prompt-library",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["automations"],
+          "tasks": ["ND40"],
+          "entry": "settings.md#set-reg-automations-automations",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "hidden",
+          "native": "planned"
+        },
+        {
+          "keys": ["hooks"],
+          "tasks": ["ND36"],
+          "entry": "settings.md#set-reg-hooks-hooks",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["browser"],
+          "tasks": ["ND28"],
+          "entry": "settings.md#set-reg-browser-browser",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["computerUse"],
+          "tasks": ["ND07"],
+          "entry": "settings.md#set-reg-computeruse-computer-use",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "hidden",
+          "native": "planned"
+        },
+        {
+          "keys": ["shortcuts"],
+          "tasks": ["ND31"],
+          "entry": "settings.md#set-reg-shortcuts-shortcuts",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["workspaceFileSearch"],
+          "tasks": ["ND21"],
+          "entry": "settings.md#set-reg-workspacefilesearch-workspace-file-search",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "hidden",
+          "native": "planned"
+        },
+        {
+          "keys": ["usage"],
+          "tasks": ["ND38"],
+          "entry": "settings.md#set-reg-usage-usage",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["requestLogs"],
+          "tasks": ["ND38"],
+          "entry": "settings.md#set-reg-requestlogs-request-logs",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["archive"],
+          "tasks": ["ND38"],
+          "entry": "settings.md#set-reg-archive-archive",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        }
+      ]
+    },
+    {
+      "id": "settings-hidden",
+      "source": "packages/ui/src/lib/settingsNavigation.ts",
+      "symbol": "HIDDEN_SETTINGS_SECTIONS",
+      "metadata": {
+        "automations": {},
+        "plugins": {},
+        "workspaceFileSearch": {},
+        "computerUse": {}
+      },
+      "groups": [
+        {
+          "keys": ["automations"],
+          "tasks": ["ND40"],
+          "entry": "settings.md#set-reg-automations-automations",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "hidden",
+          "native": "planned"
+        },
+        {
+          "keys": ["plugins"],
+          "tasks": ["ND34"],
+          "entry": "settings.md#set-reg-plugins-plugins-legacy-alias",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "hidden",
+          "native": "planned"
+        },
+        {
+          "keys": ["workspaceFileSearch"],
+          "tasks": ["ND21"],
+          "entry": "settings.md#set-reg-workspacefilesearch-workspace-file-search",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "hidden",
+          "native": "planned"
+        },
+        {
+          "keys": ["computerUse"],
+          "tasks": ["ND07"],
+          "entry": "settings.md#set-reg-computeruse-computer-use",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "hidden",
+          "native": "planned"
+        }
+      ]
+    },
+    {
+      "id": "settings-groups",
+      "source": "packages/ui/src/settings/settingsPageConfig.ts",
+      "symbol": "BASE_SETTINGS_SECTION_GROUPS",
+      "metadata": {
+        "basics": {
+          "titleId": "settings.sidebar.group.basics"
+        },
+        "agentCapabilities": {
+          "titleId": "settings.sidebar.group.agentCapabilities"
+        },
+        "dataAndStats": {
+          "titleId": "settings.sidebar.group.dataAndStats"
+        }
+      },
+      "groups": [
+        {
+          "keys": ["basics"],
+          "tasks": ["ND31"],
+          "entry": "settings.md#set-grp-basics-basics-group",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["agentCapabilities"],
+          "tasks": ["ND31"],
+          "entry": "settings.md#set-grp-agentcapabilities-agent-capabilities-group",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["dataAndStats"],
+          "tasks": ["ND31"],
+          "entry": "settings.md#set-grp-dataandstats-data-and-stats-group",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        }
+      ]
+    },
+    {
+      "id": "theme-modes",
+      "source": "packages/ui/src/settings/settingsPageConfig.ts",
+      "symbol": "THEME_MODES",
+      "metadata": {
+        "system": {},
+        "zai-dark": {},
+        "zai-light": {}
+      },
+      "groups": [
+        {
+          "keys": ["system"],
+          "tasks": ["ND03"],
+          "entry": "settings.md#set-theme-system-system-theme",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["zai-dark"],
+          "tasks": ["ND03"],
+          "entry": "settings.md#set-theme-zai-dark-zai-dark-theme",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["zai-light"],
+          "tasks": ["ND03"],
+          "entry": "settings.md#set-theme-zai-light-zai-light-theme",
+          "scenario": "settings.md#sc-set-01-registry-routing-and-aliases",
+          "classic": "implemented",
+          "native": "planned"
+        }
+      ]
+    },
+    {
+      "id": "shortcut-commands",
+      "source": "packages/shared/src/shortcutCommands.ts",
+      "symbol": "SHORTCUT_COMMANDS",
+      "metadata": {
+        "openCommandCenter": {
+          "channel": "window"
+        },
+        "openSettings": {
+          "channel": "window"
+        },
+        "findInTask": {
+          "channel": "window"
+        },
+        "toggleSidebar": {
+          "channel": "window"
+        },
+        "switchTheme": {
+          "channel": "window"
+        },
+        "toggleTerminal": {
+          "channel": "window"
+        },
+        "toggleSidePane": {
+          "channel": "window"
+        },
+        "previousConversation": {
+          "channel": "window"
+        },
+        "nextConversation": {
+          "channel": "window"
+        },
+        "navigateBack": {
+          "channel": "window"
+        },
+        "navigateForward": {
+          "channel": "window"
+        },
+        "openModelMenu": {
+          "channel": "window"
+        },
+        "cycleSessionMode": {
+          "channel": "window"
+        },
+        "cycleThoughtLevel": {
+          "channel": "window"
+        },
+        "newTask": {
+          "channel": "menu"
+        },
+        "openWorkspace": {
+          "channel": "menu"
+        },
+        "closeActiveContext": {
+          "channel": "menu"
+        },
+        "zoomIn": {
+          "channel": "menu"
+        },
+        "zoomOut": {
+          "channel": "menu"
+        },
+        "resetZoom": {
+          "channel": "menu"
+        },
+        "composerSend": {
+          "channel": "window"
+        },
+        "composerInsertNewline": {
+          "channel": "window"
+        },
+        "toggleInterfaceMode": {
+          "channel": "window"
+        },
+        "openOnboarding": {
+          "channel": "window"
+        }
+      },
+      "groups": [
+        {
+          "keys": ["openCommandCenter"],
+          "tasks": ["ND09"],
+          "entry": "navigation.md#nav-shortcut-opencommandcenter-opencommandcenter",
+          "scenario": "navigation.md#sc-nav-01-command-center-open-focus-and-close",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["openSettings"],
+          "tasks": ["ND31"],
+          "entry": "navigation.md#nav-shortcut-opensettings-opensettings",
+          "scenario": "navigation.md#sc-nav-12-settings-entry-channels-and-section-intents",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["findInTask"],
+          "tasks": ["ND18"],
+          "entry": "navigation.md#nav-shortcut-findintask-findintask",
+          "scenario": "navigation.md#sc-nav-04-in-task-find-across-conversation-and-file-changes",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["toggleSidebar"],
+          "tasks": ["ND10"],
+          "entry": "navigation.md#nav-shortcut-togglesidebar-togglesidebar",
+          "scenario": "navigation.md#sc-nav-07-sidebar-visibility-resize-persistence-and-auto-collapse",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["switchTheme"],
+          "tasks": ["ND31"],
+          "entry": "navigation.md#nav-shortcut-switchtheme-switchtheme",
+          "scenario": "navigation.md#sc-nav-11-theme-switch-across-shortcut-quickpick-and-footer-menu",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["toggleTerminal"],
+          "tasks": ["ND23"],
+          "entry": "navigation.md#nav-shortcut-toggleterminal-toggleterminal",
+          "scenario": "navigation.md#sc-nav-09-terminal-toggles-and-quickpick-terminal-entries",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["toggleSidePane"],
+          "tasks": ["ND10"],
+          "entry": "navigation.md#nav-shortcut-togglesidepane-togglesidepane",
+          "scenario": "navigation.md#sc-nav-08-side-pane-toggle-and-close-active-context-arbitration",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["previousConversation"],
+          "tasks": ["ND09"],
+          "entry": "navigation.md#nav-shortcut-previousconversation-previousconversation",
+          "scenario": "navigation.md#sc-nav-05-adjacent-conversation-navigation-boundaries",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["nextConversation"],
+          "tasks": ["ND09"],
+          "entry": "navigation.md#nav-shortcut-nextconversation-nextconversation",
+          "scenario": "navigation.md#sc-nav-05-adjacent-conversation-navigation-boundaries",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["navigateBack"],
+          "tasks": ["ND09"],
+          "entry": "navigation.md#nav-shortcut-navigateback-navigateback",
+          "scenario": "navigation.md#sc-nav-06-task-history-back-and-forward-with-dynamic-targets",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["navigateForward"],
+          "tasks": ["ND09"],
+          "entry": "navigation.md#nav-shortcut-navigateforward-navigateforward",
+          "scenario": "navigation.md#sc-nav-06-task-history-back-and-forward-with-dynamic-targets",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["openModelMenu"],
+          "tasks": ["ND20"],
+          "entry": "navigation.md#nav-shortcut-openmodelmenu-openmodelmenu",
+          "scenario": "navigation.md#sc-nav-17-model-mode-and-thought-shortcuts-inside-the-composer",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["cycleSessionMode"],
+          "tasks": ["ND20"],
+          "entry": "navigation.md#nav-shortcut-cyclesessionmode-cyclesessionmode",
+          "scenario": "navigation.md#sc-nav-17-model-mode-and-thought-shortcuts-inside-the-composer",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["cycleThoughtLevel"],
+          "tasks": ["ND20"],
+          "entry": "navigation.md#nav-shortcut-cyclethoughtlevel-cyclethoughtlevel",
+          "scenario": "navigation.md#sc-nav-17-model-mode-and-thought-shortcuts-inside-the-composer",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["newTask"],
+          "tasks": ["ND09"],
+          "entry": "navigation.md#nav-shortcut-newtask-newtask",
+          "scenario": "navigation.md#sc-nav-14-new-task-channels-and-read-only-gates",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["openWorkspace"],
+          "tasks": ["ND09"],
+          "entry": "navigation.md#nav-shortcut-openworkspace-openworkspace",
+          "scenario": "navigation.md#sc-nav-13-workspace-open-channels-and-fallback",
+          "classic": "conditional",
+          "native": "planned"
+        },
+        {
+          "keys": ["closeActiveContext"],
+          "tasks": ["ND10"],
+          "entry": "navigation.md#nav-shortcut-closeactivecontext-closeactivecontext",
+          "scenario": "navigation.md#sc-nav-08-side-pane-toggle-and-close-active-context-arbitration",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["zoomIn"],
+          "tasks": ["ND07"],
+          "entry": "navigation.md#nav-shortcut-zoomin-zoomin",
+          "scenario": "navigation.md#sc-nav-15-desktop-zoom-channels-and-persistence",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["zoomOut"],
+          "tasks": ["ND07"],
+          "entry": "navigation.md#nav-shortcut-zoomout-zoomout",
+          "scenario": "navigation.md#sc-nav-15-desktop-zoom-channels-and-persistence",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["resetZoom"],
+          "tasks": ["ND07"],
+          "entry": "navigation.md#nav-shortcut-resetzoom-resetzoom",
+          "scenario": "navigation.md#sc-nav-15-desktop-zoom-channels-and-persistence",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["composerSend"],
+          "tasks": ["ND12"],
+          "entry": "navigation.md#nav-shortcut-composersend-composersend",
+          "scenario": "navigation.md#sc-nav-16-composer-send-and-newline-under-rebind-and-ime",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["composerInsertNewline"],
+          "tasks": ["ND12"],
+          "entry": "navigation.md#nav-shortcut-composerinsertnewline-composerinsertnewline",
+          "scenario": "navigation.md#sc-nav-16-composer-send-and-newline-under-rebind-and-ime",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["toggleInterfaceMode"],
+          "tasks": ["ND20"],
+          "entry": "navigation.md#nav-shortcut-toggleinterfacemode-toggleinterfacemode",
+          "scenario": "navigation.md#sc-nav-18-interface-mode-and-onboarding-shortcuts",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["openOnboarding"],
+          "tasks": ["ND39"],
+          "entry": "navigation.md#nav-shortcut-openonboarding-openonboarding",
+          "scenario": "navigation.md#sc-nav-18-interface-mode-and-onboarding-shortcuts",
+          "classic": "implemented",
+          "native": "planned"
+        }
+      ]
+    },
+    {
+      "id": "shortcut-command-ids",
+      "source": "packages/shared/src/shortcutCommands.ts",
+      "symbol": "ShortcutCommandId",
+      "metadata": {
+        "toggleInterfaceMode": {},
+        "openOnboarding": {},
+        "openCommandCenter": {},
+        "openSettings": {},
+        "findInTask": {},
+        "toggleSidebar": {},
+        "switchTheme": {},
+        "toggleTerminal": {},
+        "toggleSidePane": {},
+        "previousConversation": {},
+        "nextConversation": {},
+        "navigateBack": {},
+        "navigateForward": {},
+        "openModelMenu": {},
+        "cycleSessionMode": {},
+        "cycleThoughtLevel": {},
+        "newTask": {},
+        "openWorkspace": {},
+        "closeActiveContext": {},
+        "zoomIn": {},
+        "zoomOut": {},
+        "resetZoom": {},
+        "composerSend": {},
+        "composerInsertNewline": {}
+      },
+      "groups": [
+        {
+          "keys": ["toggleInterfaceMode"],
+          "tasks": ["ND20"],
+          "entry": "navigation.md#nav-shortcut-toggleinterfacemode-toggleinterfacemode",
+          "scenario": "navigation.md#sc-nav-18-interface-mode-and-onboarding-shortcuts",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["openOnboarding"],
+          "tasks": ["ND39"],
+          "entry": "navigation.md#nav-shortcut-openonboarding-openonboarding",
+          "scenario": "navigation.md#sc-nav-18-interface-mode-and-onboarding-shortcuts",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["openCommandCenter"],
+          "tasks": ["ND09"],
+          "entry": "navigation.md#nav-shortcut-opencommandcenter-opencommandcenter",
+          "scenario": "navigation.md#sc-nav-01-command-center-open-focus-and-close",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["openSettings"],
+          "tasks": ["ND31"],
+          "entry": "navigation.md#nav-shortcut-opensettings-opensettings",
+          "scenario": "navigation.md#sc-nav-12-settings-entry-channels-and-section-intents",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["findInTask"],
+          "tasks": ["ND18"],
+          "entry": "navigation.md#nav-shortcut-findintask-findintask",
+          "scenario": "navigation.md#sc-nav-04-in-task-find-across-conversation-and-file-changes",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["toggleSidebar"],
+          "tasks": ["ND10"],
+          "entry": "navigation.md#nav-shortcut-togglesidebar-togglesidebar",
+          "scenario": "navigation.md#sc-nav-07-sidebar-visibility-resize-persistence-and-auto-collapse",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["switchTheme"],
+          "tasks": ["ND31"],
+          "entry": "navigation.md#nav-shortcut-switchtheme-switchtheme",
+          "scenario": "navigation.md#sc-nav-11-theme-switch-across-shortcut-quickpick-and-footer-menu",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["toggleTerminal"],
+          "tasks": ["ND23"],
+          "entry": "navigation.md#nav-shortcut-toggleterminal-toggleterminal",
+          "scenario": "navigation.md#sc-nav-09-terminal-toggles-and-quickpick-terminal-entries",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["toggleSidePane"],
+          "tasks": ["ND10"],
+          "entry": "navigation.md#nav-shortcut-togglesidepane-togglesidepane",
+          "scenario": "navigation.md#sc-nav-08-side-pane-toggle-and-close-active-context-arbitration",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["previousConversation"],
+          "tasks": ["ND09"],
+          "entry": "navigation.md#nav-shortcut-previousconversation-previousconversation",
+          "scenario": "navigation.md#sc-nav-05-adjacent-conversation-navigation-boundaries",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["nextConversation"],
+          "tasks": ["ND09"],
+          "entry": "navigation.md#nav-shortcut-nextconversation-nextconversation",
+          "scenario": "navigation.md#sc-nav-05-adjacent-conversation-navigation-boundaries",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["navigateBack"],
+          "tasks": ["ND09"],
+          "entry": "navigation.md#nav-shortcut-navigateback-navigateback",
+          "scenario": "navigation.md#sc-nav-06-task-history-back-and-forward-with-dynamic-targets",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["navigateForward"],
+          "tasks": ["ND09"],
+          "entry": "navigation.md#nav-shortcut-navigateforward-navigateforward",
+          "scenario": "navigation.md#sc-nav-06-task-history-back-and-forward-with-dynamic-targets",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["openModelMenu"],
+          "tasks": ["ND20"],
+          "entry": "navigation.md#nav-shortcut-openmodelmenu-openmodelmenu",
+          "scenario": "navigation.md#sc-nav-17-model-mode-and-thought-shortcuts-inside-the-composer",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["cycleSessionMode"],
+          "tasks": ["ND20"],
+          "entry": "navigation.md#nav-shortcut-cyclesessionmode-cyclesessionmode",
+          "scenario": "navigation.md#sc-nav-17-model-mode-and-thought-shortcuts-inside-the-composer",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["cycleThoughtLevel"],
+          "tasks": ["ND20"],
+          "entry": "navigation.md#nav-shortcut-cyclethoughtlevel-cyclethoughtlevel",
+          "scenario": "navigation.md#sc-nav-17-model-mode-and-thought-shortcuts-inside-the-composer",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["newTask"],
+          "tasks": ["ND09"],
+          "entry": "navigation.md#nav-shortcut-newtask-newtask",
+          "scenario": "navigation.md#sc-nav-14-new-task-channels-and-read-only-gates",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["openWorkspace"],
+          "tasks": ["ND09"],
+          "entry": "navigation.md#nav-shortcut-openworkspace-openworkspace",
+          "scenario": "navigation.md#sc-nav-13-workspace-open-channels-and-fallback",
+          "classic": "conditional",
+          "native": "planned"
+        },
+        {
+          "keys": ["closeActiveContext"],
+          "tasks": ["ND10"],
+          "entry": "navigation.md#nav-shortcut-closeactivecontext-closeactivecontext",
+          "scenario": "navigation.md#sc-nav-08-side-pane-toggle-and-close-active-context-arbitration",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["zoomIn"],
+          "tasks": ["ND07"],
+          "entry": "navigation.md#nav-shortcut-zoomin-zoomin",
+          "scenario": "navigation.md#sc-nav-15-desktop-zoom-channels-and-persistence",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["zoomOut"],
+          "tasks": ["ND07"],
+          "entry": "navigation.md#nav-shortcut-zoomout-zoomout",
+          "scenario": "navigation.md#sc-nav-15-desktop-zoom-channels-and-persistence",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["resetZoom"],
+          "tasks": ["ND07"],
+          "entry": "navigation.md#nav-shortcut-resetzoom-resetzoom",
+          "scenario": "navigation.md#sc-nav-15-desktop-zoom-channels-and-persistence",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["composerSend"],
+          "tasks": ["ND12"],
+          "entry": "navigation.md#nav-shortcut-composersend-composersend",
+          "scenario": "navigation.md#sc-nav-16-composer-send-and-newline-under-rebind-and-ime",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["composerInsertNewline"],
+          "tasks": ["ND12"],
+          "entry": "navigation.md#nav-shortcut-composerinsertnewline-composerinsertnewline",
+          "scenario": "navigation.md#sc-nav-16-composer-send-and-newline-under-rebind-and-ime",
+          "classic": "implemented",
+          "native": "planned"
+        }
+      ]
+    },
+    {
+      "id": "quick-pick-commands",
+      "source": "packages/ui/src/quickpick/quickPickCommands.ts",
+      "symbol": "createQuickPickCommands",
+      "metadata": {
+        "new-task": {
+          "sectionId": "suggested"
+        },
+        "open-workspace": {
+          "sectionId": "suggested"
+        },
+        "suggested-settings": {
+          "sectionId": "suggested"
+        },
+        "toggle-sidebar": {
+          "sectionId": "panels"
+        },
+        "toggle-terminal": {
+          "sectionId": "panels"
+        },
+        "toggle-preview": {
+          "sectionId": "panels"
+        },
+        "add-terminal-tab": {
+          "sectionId": "panels"
+        },
+        "add-browser-tab": {
+          "sectionId": "panels"
+        },
+        "add-review-tab": {
+          "sectionId": "panels"
+        },
+        "settings": {
+          "sectionId": "configure"
+        },
+        "switch-theme": {
+          "sectionId": "configure"
+        },
+        "skills-settings": {
+          "sectionId": "configure"
+        },
+        "mcp-settings": {
+          "sectionId": "configure"
+        },
+        "feedback": {
+          "sectionId": "app"
+        },
+        "community": {
+          "sectionId": "app"
+        },
+        "product-docs": {
+          "sectionId": "app"
+        },
+        "logout": {
+          "sectionId": "app"
+        }
+      },
+      "groups": [
+        {
+          "keys": ["new-task"],
+          "tasks": ["ND09"],
+          "entry": "navigation.md#nav-quickpick-new-task",
+          "scenario": "navigation.md#sc-nav-14-new-task-channels-and-read-only-gates",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["open-workspace"],
+          "tasks": ["ND09"],
+          "entry": "navigation.md#nav-quickpick-open-workspace",
+          "scenario": "navigation.md#sc-nav-13-workspace-open-channels-and-fallback",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["suggested-settings"],
+          "tasks": ["ND31"],
+          "entry": "navigation.md#nav-quickpick-suggested-settings",
+          "scenario": "navigation.md#sc-nav-12-settings-entry-channels-and-section-intents",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["toggle-sidebar"],
+          "tasks": ["ND10"],
+          "entry": "navigation.md#nav-quickpick-toggle-sidebar",
+          "scenario": "navigation.md#sc-nav-07-sidebar-visibility-resize-persistence-and-auto-collapse",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["toggle-terminal"],
+          "tasks": ["ND23"],
+          "entry": "navigation.md#nav-quickpick-toggle-terminal",
+          "scenario": "navigation.md#sc-nav-09-terminal-toggles-and-quickpick-terminal-entries",
+          "classic": "conditional",
+          "native": "planned"
+        },
+        {
+          "keys": ["toggle-preview"],
+          "tasks": ["ND28"],
+          "entry": "navigation.md#nav-quickpick-toggle-preview",
+          "scenario": "navigation.md#sc-nav-10-browser-side-pane-entry-points-and-unsupported-shells",
+          "classic": "conditional",
+          "native": "planned"
+        },
+        {
+          "keys": ["add-terminal-tab"],
+          "tasks": ["ND23"],
+          "entry": "navigation.md#nav-quickpick-add-terminal-tab",
+          "scenario": "navigation.md#sc-nav-09-terminal-toggles-and-quickpick-terminal-entries",
+          "classic": "conditional",
+          "native": "planned"
+        },
+        {
+          "keys": ["add-browser-tab"],
+          "tasks": ["ND28"],
+          "entry": "navigation.md#nav-quickpick-add-browser-tab",
+          "scenario": "navigation.md#sc-nav-10-browser-side-pane-entry-points-and-unsupported-shells",
+          "classic": "conditional",
+          "native": "planned"
+        },
+        {
+          "keys": ["add-review-tab"],
+          "tasks": ["ND22"],
+          "entry": "navigation.md#nav-quickpick-add-review-tab",
+          "scenario": "navigation.md#sc-nav-22-review-tab-quickpick-command-and-office-gate",
+          "classic": "conditional",
+          "native": "planned"
+        },
+        {
+          "keys": ["settings"],
+          "tasks": ["ND31"],
+          "entry": "navigation.md#nav-quickpick-settings",
+          "scenario": "navigation.md#sc-nav-12-settings-entry-channels-and-section-intents",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["switch-theme"],
+          "tasks": ["ND31"],
+          "entry": "navigation.md#nav-quickpick-switch-theme",
+          "scenario": "navigation.md#sc-nav-11-theme-switch-across-shortcut-quickpick-and-footer-menu",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["skills-settings"],
+          "tasks": ["ND35"],
+          "entry": "navigation.md#nav-quickpick-skills-settings",
+          "scenario": "navigation.md#sc-nav-12-settings-entry-channels-and-section-intents",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["mcp-settings"],
+          "tasks": ["ND35"],
+          "entry": "navigation.md#nav-quickpick-mcp-settings",
+          "scenario": "navigation.md#sc-nav-12-settings-entry-channels-and-section-intents",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["feedback"],
+          "tasks": ["ND42"],
+          "entry": "navigation.md#nav-quickpick-feedback",
+          "scenario": "navigation.md#sc-nav-23-auxiliary-quickpick-entries",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["community"],
+          "tasks": ["ND42"],
+          "entry": "navigation.md#nav-quickpick-community",
+          "scenario": "navigation.md#sc-nav-23-auxiliary-quickpick-entries",
+          "classic": "conditional",
+          "native": "planned"
+        },
+        {
+          "keys": ["product-docs"],
+          "tasks": ["ND42"],
+          "entry": "navigation.md#nav-quickpick-product-docs",
+          "scenario": "navigation.md#sc-nav-23-auxiliary-quickpick-entries",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["logout"],
+          "tasks": ["ND42"],
+          "entry": "navigation.md#nav-quickpick-logout",
+          "scenario": "navigation.md#sc-nav-23-auxiliary-quickpick-entries",
+          "classic": "conditional",
+          "native": "planned"
+        }
+      ]
+    },
+    {
+      "id": "quick-pick-sections",
+      "source": "packages/ui/src/quickpick/quickPickCommands.ts",
+      "symbol": "QUICK_PICK_SECTION_ORDER",
+      "metadata": {
+        "suggested": {},
+        "chat": {},
+        "navigation": {},
+        "panels": {},
+        "configure": {},
+        "app": {}
+      },
+      "groups": [
+        {
+          "keys": ["suggested"],
+          "tasks": ["ND09"],
+          "entry": "navigation.md#nav-quickpick-section-suggested-suggested",
+          "scenario": "navigation.md#sc-nav-02-command-scope-routing-and-quickpick-command-execution",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["chat"],
+          "tasks": ["ND09"],
+          "entry": "navigation.md#nav-quickpick-section-chat-chat",
+          "scenario": "navigation.md#sc-nav-02-command-scope-routing-and-quickpick-command-execution",
+          "classic": "hidden",
+          "native": "planned"
+        },
+        {
+          "keys": ["navigation"],
+          "tasks": ["ND09"],
+          "entry": "navigation.md#nav-quickpick-section-navigation-navigation",
+          "scenario": "navigation.md#sc-nav-02-command-scope-routing-and-quickpick-command-execution",
+          "classic": "hidden",
+          "native": "planned"
+        },
+        {
+          "keys": ["panels"],
+          "tasks": ["ND10"],
+          "entry": "navigation.md#nav-quickpick-section-panels-panels",
+          "scenario": "navigation.md#sc-nav-02-command-scope-routing-and-quickpick-command-execution",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["configure"],
+          "tasks": ["ND31"],
+          "entry": "navigation.md#nav-quickpick-section-configure-configure",
+          "scenario": "navigation.md#sc-nav-12-settings-entry-channels-and-section-intents",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["app"],
+          "tasks": ["ND42"],
+          "entry": "navigation.md#nav-quickpick-section-app-app",
+          "scenario": "navigation.md#sc-nav-23-auxiliary-quickpick-entries",
+          "classic": "implemented",
+          "native": "planned"
+        }
+      ]
+    },
+    {
+      "id": "workspace-main-views",
+      "source": "packages/ui/src/app-shell/types.ts",
+      "symbol": "WorkspaceMainView",
+      "metadata": {
+        "chat": {},
+        "automations": {},
+        "plugin-store": {}
+      },
+      "groups": [
+        {
+          "keys": ["chat"],
+          "tasks": ["ND09"],
+          "entry": "navigation.md#nav-mainview-chat-chat",
+          "scenario": "navigation.md#sc-nav-14-new-task-channels-and-read-only-gates",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["automations"],
+          "tasks": ["ND40"],
+          "entry": "navigation.md#nav-mainview-automations-automations",
+          "scenario": "navigation.md#sc-nav-06-task-history-back-and-forward-with-dynamic-targets",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["plugin-store"],
+          "tasks": ["ND34"],
+          "entry": "navigation.md#nav-mainview-plugin-store-plugin-store",
+          "scenario": "navigation.md#sc-nav-06-task-history-back-and-forward-with-dynamic-targets",
+          "classic": "implemented",
+          "native": "planned"
+        }
+      ]
+    },
+    {
+      "id": "side-panes",
+      "source": "packages/ui/src/lib/workspaceSidePane.ts",
+      "symbol": "WorkspaceSidePaneTab",
+      "metadata": {
+        "bash-output": {},
+        "browser": {},
+        "git": {},
+        "code-viewer": {},
+        "treemapping": {},
+        "whiteboard": {},
+        "model-trajectory": {},
+        "developer-tools": {},
+        "terminal": {},
+        "browser-use": {},
+        "subagent-session": {},
+        "subagent-directory": {},
+        "selection-side-chat": {},
+        "plan-detail": {},
+        "workflow-run": {},
+        "workflow-directory": {},
+        "workflow-actor-session": {},
+        "workflow-workspace": {},
+        "workflow-artifact": {}
+      },
+      "groups": [
+        {
+          "keys": ["bash-output"],
+          "tasks": ["ND23"],
+          "entry": "panes.md#pane-bash-output-background-bash-output",
+          "scenario": "panes.md#sc-pane-20-background-bash-output-pane",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["browser"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-human-browser",
+          "scenario": "panes.md#sc-pane-02-human-browser-pane-navigation-and-authority",
+          "classic": "conditional",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["git"],
+          "tasks": ["ND22"],
+          "entry": "panes.md#pane-git-git-review",
+          "scenario": "panes.md#sc-pane-06-git-pane-lifecycle-and-scope",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["code-viewer"],
+          "tasks": ["ND24"],
+          "entry": "panes.md#pane-code-viewer-code-and-file-viewer",
+          "scenario": "panes.md#sc-pane-07-code-viewer-sources-and-toolbar-interactions",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["treemapping"],
+          "tasks": ["ND43"],
+          "entry": "panes.md#pane-treemapping-treemapping",
+          "scenario": "panes.md#sc-pane-16-treemapping-hidden-invariant",
+          "classic": "hidden",
+          "native": "planned"
+        },
+        {
+          "keys": ["whiteboard"],
+          "tasks": ["ND43"],
+          "entry": "panes.md#pane-whiteboard-whiteboard",
+          "scenario": "panes.md#sc-pane-17-whiteboard-hidden-invariant",
+          "classic": "hidden",
+          "native": "planned"
+        },
+        {
+          "keys": ["model-trajectory"],
+          "tasks": ["ND43"],
+          "entry": "panes.md#pane-model-trajectory-model-trajectory",
+          "scenario": "panes.md#sc-pane-18-model-trajectory-pane-bridge-and-content",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["developer-tools"],
+          "tasks": ["ND43"],
+          "entry": "panes.md#pane-developer-tools-developer-tools",
+          "scenario": "panes.md#sc-pane-19-developer-tools-gate-and-data-isolation",
+          "classic": "conditional",
+          "native": "planned"
+        },
+        {
+          "keys": ["terminal"],
+          "tasks": ["ND23"],
+          "entry": "panes.md#pane-terminal-side-terminal",
+          "scenario": "panes.md#sc-pane-10-side-terminal-persistence-and-disposal",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["browser-use"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-use-agent-browser-view",
+          "scenario": "panes.md#sc-pane-03-browser-use-pane-residency-and-claimhandoff-surface",
+          "classic": "conditional",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["subagent-session"],
+          "tasks": ["ND20"],
+          "entry": "panes.md#pane-subagent-session-subagent-session",
+          "scenario": "panes.md#sc-pane-12-subagent-session-and-directory-panes",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["subagent-directory"],
+          "tasks": ["ND20"],
+          "entry": "panes.md#pane-subagent-directory-subagent-directory",
+          "scenario": "panes.md#sc-pane-12-subagent-session-and-directory-panes",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["selection-side-chat"],
+          "tasks": ["ND19"],
+          "entry": "panes.md#pane-selection-side-chat-selection-side-chat",
+          "scenario": "panes.md#sc-pane-13-selection-side-chat-ordinals-and-cleanup",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["plan-detail"],
+          "tasks": ["ND16"],
+          "entry": "panes.md#pane-plan-detail-plan-detail",
+          "scenario": "panes.md#sc-pane-14-plan-detail-source-and-fallback",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["workflow-run"],
+          "tasks": ["ND30"],
+          "entry": "panes.md#pane-workflow-run-workflow-run-detail",
+          "scenario": "panes.md#sc-pane-15-workflow-run-directory-actor-script-and-artifact-panes",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["workflow-directory"],
+          "tasks": ["ND30"],
+          "entry": "panes.md#pane-workflow-directory-workflow-run-directory",
+          "scenario": "panes.md#sc-pane-15-workflow-run-directory-actor-script-and-artifact-panes",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["workflow-actor-session"],
+          "tasks": ["ND30"],
+          "entry": "panes.md#pane-workflow-actor-session-workflow-actor-session",
+          "scenario": "panes.md#sc-pane-15-workflow-run-directory-actor-script-and-artifact-panes",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["workflow-workspace"],
+          "tasks": ["ND30"],
+          "entry": "panes.md#pane-workflow-workspace-workflow-script-transcript",
+          "scenario": "panes.md#sc-pane-15-workflow-run-directory-actor-script-and-artifact-panes",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["workflow-artifact"],
+          "tasks": ["ND30"],
+          "entry": "panes.md#pane-workflow-artifact-workflow-artifact",
+          "scenario": "panes.md#sc-pane-15-workflow-run-directory-actor-script-and-artifact-panes",
+          "classic": "implemented",
+          "native": "planned"
+        }
+      ]
+    },
+    {
+      "id": "preview-sources",
+      "source": "packages/ui/src/lib/codeViewer.ts",
+      "symbol": "CodeViewerSource",
+      "metadata": {
+        "file": {},
+        "code-review": {},
+        "text": {},
+        "patch": {},
+        "multi-file-diff": {},
+        "image": {},
+        "media": {},
+        "pdf": {},
+        "pptx": {}
+      },
+      "groups": [
+        {
+          "keys": ["file"],
+          "tasks": ["ND24"],
+          "entry": "panes.md#pane-content-file-file",
+          "scenario": "panes.md#sc-pane-07-code-viewer-sources-and-toolbar-interactions",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["code-review"],
+          "tasks": ["ND24"],
+          "entry": "panes.md#pane-content-code-review-code-review",
+          "scenario": "panes.md#sc-pane-07-code-viewer-sources-and-toolbar-interactions",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["text"],
+          "tasks": ["ND24"],
+          "entry": "panes.md#pane-content-text-text",
+          "scenario": "panes.md#sc-pane-07-code-viewer-sources-and-toolbar-interactions",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["patch"],
+          "tasks": ["ND24"],
+          "entry": "panes.md#pane-content-patch-patch",
+          "scenario": "panes.md#sc-pane-07-code-viewer-sources-and-toolbar-interactions",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["multi-file-diff"],
+          "tasks": ["ND24"],
+          "entry": "panes.md#pane-content-multi-file-diff-multi-file-diff",
+          "scenario": "panes.md#sc-pane-07-code-viewer-sources-and-toolbar-interactions",
+          "classic": "hidden",
+          "native": "planned"
+        },
+        {
+          "keys": ["image"],
+          "tasks": ["ND24"],
+          "entry": "panes.md#pane-content-image-image",
+          "scenario": "panes.md#sc-pane-07-code-viewer-sources-and-toolbar-interactions",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["media"],
+          "tasks": ["ND24"],
+          "entry": "panes.md#pane-content-media-media",
+          "scenario": "panes.md#sc-pane-07-code-viewer-sources-and-toolbar-interactions",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["pdf"],
+          "tasks": ["ND25"],
+          "entry": "panes.md#pane-content-pdf-pdf",
+          "scenario": "panes.md#sc-pane-08-pdf-preview-interactions-and-range-reads",
+          "classic": "implemented",
+          "native": "blocked:B02"
+        },
+        {
+          "keys": ["pptx"],
+          "tasks": ["ND27"],
+          "entry": "panes.md#pane-content-pptx-pptx",
+          "scenario": "panes.md#sc-pane-09-pptx-preview-element-reference-and-watch",
+          "classic": "implemented",
+          "native": "blocked:B02"
+        }
+      ]
+    },
+    {
+      "id": "image-formats",
+      "source": "packages/ui/src/lib/codeViewer.ts",
+      "symbol": "IMAGE_EXTENSION_TO_MEDIA_TYPE",
+      "metadata": {
+        "apng": {},
+        "avif": {},
+        "bmp": {},
+        "gif": {},
+        "ico": {},
+        "jpeg": {},
+        "jpg": {},
+        "png": {},
+        "svg": {},
+        "webp": {}
+      },
+      "groups": [
+        {
+          "keys": ["apng"],
+          "tasks": ["ND24"],
+          "entry": "panes.md#pane-format-image-extensions-image-extension-keys",
+          "scenario": "panes.md#sc-pane-07-code-viewer-sources-and-toolbar-interactions",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["avif"],
+          "tasks": ["ND24"],
+          "entry": "panes.md#pane-format-image-extensions-image-extension-keys",
+          "scenario": "panes.md#sc-pane-07-code-viewer-sources-and-toolbar-interactions",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["bmp"],
+          "tasks": ["ND24"],
+          "entry": "panes.md#pane-format-image-extensions-image-extension-keys",
+          "scenario": "panes.md#sc-pane-07-code-viewer-sources-and-toolbar-interactions",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["gif"],
+          "tasks": ["ND24"],
+          "entry": "panes.md#pane-format-image-extensions-image-extension-keys",
+          "scenario": "panes.md#sc-pane-07-code-viewer-sources-and-toolbar-interactions",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["ico"],
+          "tasks": ["ND24"],
+          "entry": "panes.md#pane-format-image-extensions-image-extension-keys",
+          "scenario": "panes.md#sc-pane-07-code-viewer-sources-and-toolbar-interactions",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["jpeg"],
+          "tasks": ["ND24"],
+          "entry": "panes.md#pane-format-image-extensions-image-extension-keys",
+          "scenario": "panes.md#sc-pane-07-code-viewer-sources-and-toolbar-interactions",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["jpg"],
+          "tasks": ["ND24"],
+          "entry": "panes.md#pane-format-image-extensions-image-extension-keys",
+          "scenario": "panes.md#sc-pane-07-code-viewer-sources-and-toolbar-interactions",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["png"],
+          "tasks": ["ND24"],
+          "entry": "panes.md#pane-format-image-extensions-image-extension-keys",
+          "scenario": "panes.md#sc-pane-07-code-viewer-sources-and-toolbar-interactions",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["svg"],
+          "tasks": ["ND24"],
+          "entry": "panes.md#pane-format-image-extensions-image-extension-keys",
+          "scenario": "panes.md#sc-pane-07-code-viewer-sources-and-toolbar-interactions",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["webp"],
+          "tasks": ["ND24"],
+          "entry": "panes.md#pane-format-image-extensions-image-extension-keys",
+          "scenario": "panes.md#sc-pane-07-code-viewer-sources-and-toolbar-interactions",
+          "classic": "implemented",
+          "native": "planned"
+        }
+      ]
+    },
+    {
+      "id": "media-formats",
+      "source": "packages/shared/src/media-preview.ts",
+      "symbol": "MEDIA_PREVIEW_FORMATS",
+      "metadata": {
+        ".mp4": {
+          "kind": "video",
+          "mediaType": "video/mp4"
+        },
+        ".mov": {
+          "kind": "video",
+          "mediaType": "video/quicktime"
+        },
+        ".webm": {
+          "kind": "video",
+          "mediaType": "video/webm"
+        },
+        ".m4v": {
+          "kind": "video",
+          "mediaType": "video/x-m4v"
+        },
+        ".mp3": {
+          "kind": "audio",
+          "mediaType": "audio/mpeg"
+        },
+        ".wav": {
+          "kind": "audio",
+          "mediaType": "audio/wav"
+        },
+        ".m4a": {
+          "kind": "audio",
+          "mediaType": "audio/mp4"
+        },
+        ".ogg": {
+          "kind": "audio",
+          "mediaType": "audio/ogg"
+        },
+        ".opus": {
+          "kind": "audio",
+          "mediaType": "audio/opus"
+        },
+        ".flac": {
+          "kind": "audio",
+          "mediaType": "audio/flac"
+        },
+        ".weba": {
+          "kind": "audio",
+          "mediaType": "audio/webm"
+        }
+      },
+      "groups": [
+        {
+          "keys": [".mp4"],
+          "tasks": ["ND24"],
+          "entry": "panes.md#pane-format-media-extensions-media-extension-keys",
+          "scenario": "panes.md#sc-pane-07-code-viewer-sources-and-toolbar-interactions",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": [".mov"],
+          "tasks": ["ND24"],
+          "entry": "panes.md#pane-format-media-extensions-media-extension-keys",
+          "scenario": "panes.md#sc-pane-07-code-viewer-sources-and-toolbar-interactions",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": [".webm"],
+          "tasks": ["ND24"],
+          "entry": "panes.md#pane-format-media-extensions-media-extension-keys",
+          "scenario": "panes.md#sc-pane-07-code-viewer-sources-and-toolbar-interactions",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": [".m4v"],
+          "tasks": ["ND24"],
+          "entry": "panes.md#pane-format-media-extensions-media-extension-keys",
+          "scenario": "panes.md#sc-pane-07-code-viewer-sources-and-toolbar-interactions",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": [".mp3"],
+          "tasks": ["ND24"],
+          "entry": "panes.md#pane-format-media-extensions-media-extension-keys",
+          "scenario": "panes.md#sc-pane-07-code-viewer-sources-and-toolbar-interactions",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": [".wav"],
+          "tasks": ["ND24"],
+          "entry": "panes.md#pane-format-media-extensions-media-extension-keys",
+          "scenario": "panes.md#sc-pane-07-code-viewer-sources-and-toolbar-interactions",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": [".m4a"],
+          "tasks": ["ND24"],
+          "entry": "panes.md#pane-format-media-extensions-media-extension-keys",
+          "scenario": "panes.md#sc-pane-07-code-viewer-sources-and-toolbar-interactions",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": [".ogg"],
+          "tasks": ["ND24"],
+          "entry": "panes.md#pane-format-media-extensions-media-extension-keys",
+          "scenario": "panes.md#sc-pane-07-code-viewer-sources-and-toolbar-interactions",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": [".opus"],
+          "tasks": ["ND24"],
+          "entry": "panes.md#pane-format-media-extensions-media-extension-keys",
+          "scenario": "panes.md#sc-pane-07-code-viewer-sources-and-toolbar-interactions",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": [".flac"],
+          "tasks": ["ND24"],
+          "entry": "panes.md#pane-format-media-extensions-media-extension-keys",
+          "scenario": "panes.md#sc-pane-07-code-viewer-sources-and-toolbar-interactions",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": [".weba"],
+          "tasks": ["ND24"],
+          "entry": "panes.md#pane-format-media-extensions-media-extension-keys",
+          "scenario": "panes.md#sc-pane-07-code-viewer-sources-and-toolbar-interactions",
+          "classic": "implemented",
+          "native": "planned"
+        }
+      ]
+    },
+    {
+      "id": "excel-formats",
+      "source": "packages/ui/src/lib/officeFilePreview.ts",
+      "symbol": "EXCEL_FILE_EXTENSIONS",
+      "metadata": {
+        ".xlsx": {},
+        ".xlsm": {},
+        ".xls": {}
+      },
+      "groups": [
+        {
+          "keys": [".xlsx"],
+          "tasks": ["ND26"],
+          "entry": "panes.md#pane-format-office-extensions-office-extension-keys",
+          "scenario": "panes.md#sc-pane-22-office-document-previews-docx-doc-xlsx-xlsm-xls",
+          "classic": "implemented",
+          "native": "blocked:B02"
+        },
+        {
+          "keys": [".xlsm"],
+          "tasks": ["ND26"],
+          "entry": "panes.md#pane-format-office-extensions-office-extension-keys",
+          "scenario": "panes.md#sc-pane-22-office-document-previews-docx-doc-xlsx-xlsm-xls",
+          "classic": "implemented",
+          "native": "blocked:B02"
+        },
+        {
+          "keys": [".xls"],
+          "tasks": ["ND26"],
+          "entry": "panes.md#pane-format-office-extensions-office-extension-keys",
+          "scenario": "panes.md#sc-pane-22-office-document-previews-docx-doc-xlsx-xlsm-xls",
+          "classic": "implemented",
+          "native": "blocked:B02"
+        }
+      ]
+    },
+    {
+      "id": "docx-formats",
+      "source": "packages/ui/src/lib/officeFilePreview.ts",
+      "symbol": "DOCX_FILE_EXTENSIONS",
+      "metadata": {
+        ".docx": {}
+      },
+      "groups": [
+        {
+          "keys": [".docx"],
+          "tasks": ["ND26"],
+          "entry": "panes.md#pane-format-office-extensions-office-extension-keys",
+          "scenario": "panes.md#sc-pane-22-office-document-previews-docx-doc-xlsx-xlsm-xls",
+          "classic": "implemented",
+          "native": "blocked:B02"
+        }
+      ]
+    },
+    {
+      "id": "legacy-doc-formats",
+      "source": "packages/ui/src/lib/officeFilePreview.ts",
+      "symbol": "LEGACY_DOC_FILE_EXTENSIONS",
+      "metadata": {
+        ".doc": {}
+      },
+      "groups": [
+        {
+          "keys": [".doc"],
+          "tasks": ["ND26"],
+          "entry": "panes.md#pane-format-office-extensions-office-extension-keys",
+          "scenario": "panes.md#sc-pane-22-office-document-previews-docx-doc-xlsx-xlsm-xls",
+          "classic": "implemented",
+          "native": "blocked:B02"
+        }
+      ]
+    },
+    {
+      "id": "v4-commands",
+      "source": "packages/shared/src/zcode-protocol-v4/command.ts",
+      "symbol": "commandPayloadSchemas",
+      "metadata": {
+        "createSession": {},
+        "createSelectionSideSession": {},
+        "sendText": {},
+        "sendGoalCommand": {},
+        "stop": {},
+        "compact": {},
+        "forkAssistant": {},
+        "applyFileRewind": {},
+        "editUserQuery": {},
+        "retryTurn": {},
+        "setAssistantFeedback": {},
+        "sendQueuedNow": {},
+        "editQueueItem": {},
+        "reorderQueueItem": {},
+        "deleteQueueItem": {},
+        "setAutoDrain": {},
+        "resolveInteraction": {},
+        "respondWorkspaceHookReview": {},
+        "toggleWorkspaceHookReviewItem": {},
+        "revokeWorkspaceHookTrust": {},
+        "requestWorkspaceHookReview": {},
+        "snoozeInteractionAutoResolution": {},
+        "switchModelConfig": {},
+        "switchCollaborationMode": {},
+        "setFollowupMode": {},
+        "setOrchestration": {},
+        "cancelOrchestrationRun": {},
+        "pauseGoal": {},
+        "resumeGoal": {},
+        "cancelBackgroundWork": {},
+        "resumeWorkflowRun": {},
+        "startSavedWorkflow": {},
+        "amendWorkflowRunSettings": {},
+        "renameSession": {},
+        "deleteSession": {},
+        "purgeSession": {},
+        "discardSharedContext": {}
+      },
+      "groups": [
+        {
+          "keys": ["createSession"],
+          "tasks": ["ND15"],
+          "entry": "commands.md#cmd-createsession-createsession",
+          "scenario": "commands.md#sc-cmd-01-createsession-draft-config-first-input-and-idempotency",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["createSelectionSideSession"],
+          "tasks": ["ND19"],
+          "entry": "commands.md#cmd-createselectionsidesession-createselectionsidesession",
+          "scenario": "commands.md#sc-cmd-03-createselectionsidesession-inheritance-and-parent-isolation",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["sendText"],
+          "tasks": ["ND15"],
+          "entry": "commands.md#cmd-sendtext-sendtext",
+          "scenario": "commands.md#sc-cmd-02-sendtext-busy-delivery-held-choice-and-frozen-intent",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["sendGoalCommand"],
+          "tasks": ["ND20"],
+          "entry": "commands.md#cmd-sendgoalcommand-sendgoalcommand",
+          "scenario": "commands.md#sc-cmd-04-sendgoalcommand-queue-replace-and-plan-exclusivity",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["stop"],
+          "tasks": ["ND15"],
+          "entry": "commands.md#cmd-stop-stop",
+          "scenario": "commands.md#sc-cmd-05-stop-target-fencing-and-queue-hold",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["compact"],
+          "tasks": ["ND15"],
+          "entry": "commands.md#cmd-compact-compact",
+          "scenario": "commands.md#sc-cmd-06-compact-fifo-lock-and-restart-fact",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["forkAssistant"],
+          "tasks": ["ND18"],
+          "entry": "commands.md#cmd-forkassistant-forkassistant",
+          "scenario": "commands.md#sc-cmd-07-forkassistant-stable-boundary-no-parent-mutation",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["applyFileRewind"],
+          "tasks": ["ND18"],
+          "entry": "commands.md#cmd-applyfilerewind-applyfilerewind",
+          "scenario": "commands.md#sc-cmd-08-applyfilerewind-files-only-safety",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["editUserQuery"],
+          "tasks": ["ND18"],
+          "entry": "commands.md#cmd-edituserquery-edituserquery",
+          "scenario": "commands.md#sc-cmd-09-edituserquery-latest-only-preserve-vs-rewind",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["retryTurn"],
+          "tasks": ["ND18"],
+          "entry": "commands.md#cmd-retryturn-retryturn",
+          "scenario": "commands.md#sc-cmd-10-retryturn-frozen-original-intent",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["setAssistantFeedback"],
+          "tasks": ["ND19"],
+          "entry": "commands.md#cmd-setassistantfeedback-setassistantfeedback",
+          "scenario": "commands.md#sc-cmd-11-setassistantfeedback-durable-first-projection",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["sendQueuedNow"],
+          "tasks": ["ND15"],
+          "entry": "commands.md#cmd-sendqueuednow-sendqueuednow",
+          "scenario": "commands.md#sc-cmd-12-sendqueuednow-promotion-transaction",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["editQueueItem"],
+          "tasks": ["ND15"],
+          "entry": "commands.md#cmd-editqueueitem-editqueueitem",
+          "scenario": "commands.md#sc-cmd-13-editqueueitem-in-place-and-compact-rejection",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["reorderQueueItem"],
+          "tasks": ["ND15"],
+          "entry": "commands.md#cmd-reorderqueueitem-reorderqueueitem",
+          "scenario": "commands.md#sc-cmd-14-reorderqueueitem-order-and-missing-target",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["deleteQueueItem"],
+          "tasks": ["ND15"],
+          "entry": "commands.md#cmd-deletequeueitem-deletequeueitem",
+          "scenario": "commands.md#sc-cmd-15-deletequeueitem-concurrent-drain",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["setAutoDrain"],
+          "tasks": ["ND15"],
+          "entry": "commands.md#cmd-setautodrain-setautodrain",
+          "scenario": "commands.md#sc-cmd-16-setautodrain-busy-arm-vs-idle-promote",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["resolveInteraction"],
+          "tasks": ["ND16"],
+          "entry": "commands.md#cmd-resolveinteraction-resolveinteraction",
+          "scenario": "commands.md#sc-cmd-17-resolveinteraction-first-wins-and-full-access",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["respondWorkspaceHookReview"],
+          "tasks": ["ND36"],
+          "entry": "commands.md#cmd-respondworkspacehookreview-respondworkspacehookreview",
+          "scenario": "commands.md#sc-cmd-18-respondworkspacehookreview-exact-trust",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["toggleWorkspaceHookReviewItem"],
+          "tasks": ["ND36"],
+          "entry": "commands.md#cmd-toggleworkspacehookreviewitem-toggleworkspacehookreviewitem",
+          "scenario": "commands.md#sc-cmd-19-toggleworkspacehookreviewitem-no-implicit-trust",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["revokeWorkspaceHookTrust"],
+          "tasks": ["ND36"],
+          "entry": "commands.md#cmd-revokeworkspacehooktrust-revokeworkspacehooktrust",
+          "scenario": "commands.md#sc-cmd-20-revokeworkspacehooktrust-scope-isolation",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["requestWorkspaceHookReview"],
+          "tasks": ["ND36"],
+          "entry": "commands.md#cmd-requestworkspacehookreview-requestworkspacehookreview",
+          "scenario": "commands.md#sc-cmd-21-requestworkspacehookreview-open-or-reuse",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["snoozeInteractionAutoResolution"],
+          "tasks": ["ND16"],
+          "entry": "commands.md#cmd-snoozeinteractionautoresolution-snoozeinteractionautoresolution",
+          "scenario": "commands.md#sc-cmd-22-snoozeinteractionautoresolution-first-action-only",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["switchModelConfig"],
+          "tasks": ["ND20"],
+          "entry": "commands.md#cmd-switchmodelconfig-switchmodelconfig",
+          "scenario": "commands.md#sc-cmd-23-switchmodelconfig-serialization-and-noop",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["switchCollaborationMode"],
+          "tasks": ["ND20"],
+          "entry": "commands.md#cmd-switchcollaborationmode-switchcollaborationmode",
+          "scenario": "commands.md#sc-cmd-24-switchcollaborationmode-mode-and-plan",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["setFollowupMode"],
+          "tasks": ["ND15"],
+          "entry": "commands.md#cmd-setfollowupmode-setfollowupmode",
+          "scenario": "commands.md#sc-cmd-25-setfollowupmode-future-routing-only",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["setOrchestration"],
+          "tasks": ["ND29"],
+          "entry": "commands.md#cmd-setorchestration-setorchestration",
+          "scenario": "commands.md#sc-cmd-26-setorchestration-schema-and-next-turn-effect",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["cancelOrchestrationRun"],
+          "tasks": ["ND29"],
+          "entry": "commands.md#cmd-cancelorchestrationrun-cancelorchestrationrun",
+          "scenario": "commands.md#sc-cmd-27-cancelorchestrationrun-scoped-fencing",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["pauseGoal"],
+          "tasks": ["ND20"],
+          "entry": "commands.md#cmd-pausegoal-pausegoal",
+          "scenario": "commands.md#sc-cmd-28-pausegoal-target-first-abort",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["resumeGoal"],
+          "tasks": ["ND20"],
+          "entry": "commands.md#cmd-resumegoal-resumegoal",
+          "scenario": "commands.md#sc-cmd-29-resumegoal-guards-and-one-continuation",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["cancelBackgroundWork"],
+          "tasks": ["ND29"],
+          "entry": "commands.md#cmd-cancelbackgroundwork-cancelbackgroundwork",
+          "scenario": "commands.md#sc-cmd-30-cancelbackgroundwork-authority-reason",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["resumeWorkflowRun"],
+          "tasks": ["ND29"],
+          "entry": "commands.md#cmd-resumeworkflowrun-resumeworkflowrun",
+          "scenario": "commands.md#sc-cmd-31-resumeworkflowrun-resumable-set",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["startSavedWorkflow"],
+          "tasks": ["ND29"],
+          "entry": "commands.md#cmd-startsavedworkflow-startsavedworkflow",
+          "scenario": "commands.md#sc-cmd-32-startsavedworkflow-dedicated-launch",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["amendWorkflowRunSettings"],
+          "tasks": ["ND30"],
+          "entry": "commands.md#cmd-amendworkflowrunsettings-amendworkflowrunsettings",
+          "scenario": "commands.md#sc-cmd-33-amendworkflowrunsettings-three-state-preflight",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["renameSession"],
+          "tasks": ["ND09"],
+          "entry": "commands.md#cmd-renamesession-renamesession",
+          "scenario": "commands.md#sc-cmd-34-renamesession-custom-title-stickiness",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["deleteSession"],
+          "tasks": ["ND09"],
+          "entry": "commands.md#cmd-deletesession-deletesession",
+          "scenario": "commands.md#sc-cmd-35-deletesession-close-retains-history",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["purgeSession"],
+          "tasks": ["ND38"],
+          "entry": "commands.md#cmd-purgesession-purgesession",
+          "scenario": "commands.md#sc-cmd-36-purgesession-confirmation-and-irreversible-delete",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["discardSharedContext"],
+          "tasks": ["ND19"],
+          "entry": "commands.md#cmd-discardsharedcontext-discardsharedcontext",
+          "scenario": "commands.md#sc-cmd-37-discardsharedcontext-pending-only",
+          "classic": "implemented",
+          "native": "planned"
+        }
+      ]
+    },
+    {
+      "id": "v4-cas-commands",
+      "source": "packages/shared/src/zcode-protocol-v4/command.ts",
+      "symbol": "COMMANDS_REQUIRING_BASE_REVISION",
+      "metadata": {
+        "applyFileRewind": {},
+        "forkAssistant": {},
+        "editUserQuery": {},
+        "retryTurn": {},
+        "setAssistantFeedback": {},
+        "sendQueuedNow": {},
+        "editQueueItem": {},
+        "reorderQueueItem": {},
+        "deleteQueueItem": {},
+        "setAutoDrain": {},
+        "switchModelConfig": {},
+        "switchCollaborationMode": {},
+        "setFollowupMode": {},
+        "pauseGoal": {},
+        "resumeGoal": {}
+      },
+      "groups": [
+        {
+          "keys": ["applyFileRewind"],
+          "tasks": ["ND18"],
+          "entry": "commands.md#cmd-applyfilerewind-applyfilerewind",
+          "scenario": "commands.md#sc-cmd-08-applyfilerewind-files-only-safety",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["forkAssistant"],
+          "tasks": ["ND18"],
+          "entry": "commands.md#cmd-forkassistant-forkassistant",
+          "scenario": "commands.md#sc-cmd-07-forkassistant-stable-boundary-no-parent-mutation",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["editUserQuery"],
+          "tasks": ["ND18"],
+          "entry": "commands.md#cmd-edituserquery-edituserquery",
+          "scenario": "commands.md#sc-cmd-09-edituserquery-latest-only-preserve-vs-rewind",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["retryTurn"],
+          "tasks": ["ND18"],
+          "entry": "commands.md#cmd-retryturn-retryturn",
+          "scenario": "commands.md#sc-cmd-10-retryturn-frozen-original-intent",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["setAssistantFeedback"],
+          "tasks": ["ND19"],
+          "entry": "commands.md#cmd-setassistantfeedback-setassistantfeedback",
+          "scenario": "commands.md#sc-cmd-11-setassistantfeedback-durable-first-projection",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["sendQueuedNow"],
+          "tasks": ["ND15"],
+          "entry": "commands.md#cmd-sendqueuednow-sendqueuednow",
+          "scenario": "commands.md#sc-cmd-12-sendqueuednow-promotion-transaction",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["editQueueItem"],
+          "tasks": ["ND15"],
+          "entry": "commands.md#cmd-editqueueitem-editqueueitem",
+          "scenario": "commands.md#sc-cmd-13-editqueueitem-in-place-and-compact-rejection",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["reorderQueueItem"],
+          "tasks": ["ND15"],
+          "entry": "commands.md#cmd-reorderqueueitem-reorderqueueitem",
+          "scenario": "commands.md#sc-cmd-14-reorderqueueitem-order-and-missing-target",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["deleteQueueItem"],
+          "tasks": ["ND15"],
+          "entry": "commands.md#cmd-deletequeueitem-deletequeueitem",
+          "scenario": "commands.md#sc-cmd-15-deletequeueitem-concurrent-drain",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["setAutoDrain"],
+          "tasks": ["ND15"],
+          "entry": "commands.md#cmd-setautodrain-setautodrain",
+          "scenario": "commands.md#sc-cmd-16-setautodrain-busy-arm-vs-idle-promote",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["switchModelConfig"],
+          "tasks": ["ND20"],
+          "entry": "commands.md#cmd-switchmodelconfig-switchmodelconfig",
+          "scenario": "commands.md#sc-cmd-23-switchmodelconfig-serialization-and-noop",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["switchCollaborationMode"],
+          "tasks": ["ND20"],
+          "entry": "commands.md#cmd-switchcollaborationmode-switchcollaborationmode",
+          "scenario": "commands.md#sc-cmd-24-switchcollaborationmode-mode-and-plan",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["setFollowupMode"],
+          "tasks": ["ND15"],
+          "entry": "commands.md#cmd-setfollowupmode-setfollowupmode",
+          "scenario": "commands.md#sc-cmd-25-setfollowupmode-future-routing-only",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["pauseGoal"],
+          "tasks": ["ND20"],
+          "entry": "commands.md#cmd-pausegoal-pausegoal",
+          "scenario": "commands.md#sc-cmd-28-pausegoal-target-first-abort",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["resumeGoal"],
+          "tasks": ["ND20"],
+          "entry": "commands.md#cmd-resumegoal-resumegoal",
+          "scenario": "commands.md#sc-cmd-29-resumegoal-guards-and-one-continuation",
+          "classic": "implemented",
+          "native": "planned"
+        }
+      ]
+    },
+    {
+      "id": "v4-row-commands",
+      "source": "packages/shared/src/zcode-protocol-v4/command.ts",
+      "symbol": "ROW_TARGETING_COMMANDS",
+      "metadata": {
+        "applyFileRewind": {},
+        "forkAssistant": {},
+        "editUserQuery": {},
+        "retryTurn": {},
+        "setAssistantFeedback": {}
+      },
+      "groups": [
+        {
+          "keys": ["applyFileRewind"],
+          "tasks": ["ND18"],
+          "entry": "commands.md#cmd-applyfilerewind-applyfilerewind",
+          "scenario": "commands.md#sc-cmd-08-applyfilerewind-files-only-safety",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["forkAssistant"],
+          "tasks": ["ND18"],
+          "entry": "commands.md#cmd-forkassistant-forkassistant",
+          "scenario": "commands.md#sc-cmd-07-forkassistant-stable-boundary-no-parent-mutation",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["editUserQuery"],
+          "tasks": ["ND18"],
+          "entry": "commands.md#cmd-edituserquery-edituserquery",
+          "scenario": "commands.md#sc-cmd-09-edituserquery-latest-only-preserve-vs-rewind",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["retryTurn"],
+          "tasks": ["ND18"],
+          "entry": "commands.md#cmd-retryturn-retryturn",
+          "scenario": "commands.md#sc-cmd-10-retryturn-frozen-original-intent",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["setAssistantFeedback"],
+          "tasks": ["ND19"],
+          "entry": "commands.md#cmd-setassistantfeedback-setassistantfeedback",
+          "scenario": "commands.md#sc-cmd-11-setassistantfeedback-durable-first-projection",
+          "classic": "implemented",
+          "native": "planned"
+        }
+      ]
+    },
+    {
+      "id": "browser-methods",
+      "source": "packages/shared/src/browser-use/command-metadata.ts",
+      "symbol": "browserCommandMethodSchema",
+      "metadata": {
+        "navigate": {},
+        "back": {},
+        "forward": {},
+        "reload": {},
+        "snapshot": {},
+        "click": {},
+        "fill": {},
+        "type": {},
+        "press": {},
+        "cuaKeypress": {},
+        "scroll": {},
+        "cuaScroll": {},
+        "domCuaScroll": {},
+        "hover": {},
+        "select": {},
+        "check": {},
+        "drag": {},
+        "cuaDrag": {},
+        "screenshot": {},
+        "getState": {},
+        "elementInfo": {},
+        "evaluate": {},
+        "getDialog": {},
+        "handleDialog": {},
+        "waitFor": {},
+        "playwright": {},
+        "playwrightWaitForTimeout": {},
+        "capabilities": {},
+        "browserVisibilityGet": {},
+        "browserVisibilitySet": {},
+        "browserViewportSet": {},
+        "browserViewportReset": {},
+        "recordingStart": {},
+        "recordingStatus": {},
+        "recordingCancel": {},
+        "activateTab": {},
+        "newTab": {},
+        "finalize": {},
+        "finalizeTabs": {},
+        "listUserTabs": {},
+        "claimTab": {},
+        "markDeliverable": {},
+        "markHandoff": {},
+        "nameSession": {},
+        "turnEnded": {},
+        "closeSession": {},
+        "cancelRequest": {},
+        "close": {},
+        "list": {}
+      },
+      "groups": [
+        {
+          "keys": ["navigate"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-navigate-navigate",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["back"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-back-back",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["forward"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-forward-forward",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["reload"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-reload-reload",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["snapshot"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-snapshot-snapshot",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["click"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-click-click",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["fill"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-fill-fill",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "conditional",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["type"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-type-type",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["press"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-press-press",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["cuaKeypress"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-cuakeypress-cuakeypress",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["scroll"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-scroll-scroll",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["cuaScroll"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-cuascroll-cuascroll",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["domCuaScroll"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-domcuascroll-domcuascroll",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["hover"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-hover-hover",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["select"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-select-select",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["check"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-check-check",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["drag"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-drag-drag",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["cuaDrag"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-cuadrag-cuadrag",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["screenshot"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-screenshot-screenshot",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["getState"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-getstate-getstate",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["elementInfo"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-elementinfo-elementinfo",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["evaluate"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-evaluate-evaluate",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["getDialog"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-getdialog-getdialog",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["handleDialog"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-handledialog-handledialog",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["waitFor"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-waitfor-waitfor",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "conditional",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["playwright"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-playwright-playwright",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["playwrightWaitForTimeout"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-playwrightwaitfortimeout-playwrightwaitfortimeout",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["capabilities"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-capabilities-capabilities",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "unavailable",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["browserVisibilityGet"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-browservisibilityget-browservisibilityget",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["browserVisibilitySet"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-browservisibilityset-browservisibilityset",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["browserViewportSet"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-browserviewportset-browserviewportset",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["browserViewportReset"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-browserviewportreset-browserviewportreset",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["recordingStart"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-recordingstart-recordingstart",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["recordingStatus"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-recordingstatus-recordingstatus",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["recordingCancel"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-recordingcancel-recordingcancel",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["activateTab"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-activatetab-activatetab",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["newTab"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-newtab-newtab",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["finalize"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-finalize-finalize",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["finalizeTabs"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-finalizetabs-finalizetabs",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["listUserTabs"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-listusertabs-listusertabs",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["claimTab"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-claimtab-claimtab",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["markDeliverable"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-markdeliverable-markdeliverable",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["markHandoff"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-markhandoff-markhandoff",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["nameSession"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-namesession-namesession",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["turnEnded"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-turnended-turnended",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["closeSession"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-closesession-closesession",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["cancelRequest"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-cancelrequest-cancelrequest",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["close"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-close-close",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        },
+        {
+          "keys": ["list"],
+          "tasks": ["ND28"],
+          "entry": "panes.md#pane-browser-list-list",
+          "scenario": "panes.md#sc-pane-04-browser-methods-gates-errors-cancel-and-finalize",
+          "classic": "implemented",
+          "native": "blocked:B01"
+        }
+      ]
+    },
+    {
+      "id": "bot-providers",
+      "source": "packages/ui/src/botsUi.ts",
+      "symbol": "BOT_PROVIDERS",
+      "metadata": {
+        "weixin": {
+          "implemented": true
+        },
+        "feishu": {
+          "implemented": true
+        },
+        "lark": {
+          "implemented": true
+        },
+        "telegram": {
+          "implemented": true
+        },
+        "dingding": {
+          "implemented": false
+        },
+        "discord": {
+          "implemented": false
+        },
+        "wecom": {
+          "implemented": false
+        },
+        "webhook": {
+          "implemented": true
+        }
+      },
+      "groups": [
+        {
+          "keys": ["weixin"],
+          "tasks": ["ND41"],
+          "entry": "auxiliary.md#aux-bot-weixin-weixin",
+          "scenario": "auxiliary.md#sc-aux-08-bots-provider-gates-and-lifecycle",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["feishu"],
+          "tasks": ["ND41"],
+          "entry": "auxiliary.md#aux-bot-feishu-feishu",
+          "scenario": "auxiliary.md#sc-aux-08-bots-provider-gates-and-lifecycle",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["lark"],
+          "tasks": ["ND41"],
+          "entry": "auxiliary.md#aux-bot-lark-lark",
+          "scenario": "auxiliary.md#sc-aux-08-bots-provider-gates-and-lifecycle",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["telegram"],
+          "tasks": ["ND41"],
+          "entry": "auxiliary.md#aux-bot-telegram-telegram",
+          "scenario": "auxiliary.md#sc-aux-08-bots-provider-gates-and-lifecycle",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["dingding"],
+          "tasks": ["ND41"],
+          "entry": "auxiliary.md#aux-bot-dingding-dingtalk",
+          "scenario": "auxiliary.md#sc-aux-08-bots-provider-gates-and-lifecycle",
+          "classic": "unavailable",
+          "native": "planned"
+        },
+        {
+          "keys": ["discord"],
+          "tasks": ["ND41"],
+          "entry": "auxiliary.md#aux-bot-discord-discord",
+          "scenario": "auxiliary.md#sc-aux-08-bots-provider-gates-and-lifecycle",
+          "classic": "unavailable",
+          "native": "planned"
+        },
+        {
+          "keys": ["wecom"],
+          "tasks": ["ND41"],
+          "entry": "auxiliary.md#aux-bot-wecom-wecom",
+          "scenario": "auxiliary.md#sc-aux-08-bots-provider-gates-and-lifecycle",
+          "classic": "unavailable",
+          "native": "planned"
+        },
+        {
+          "keys": ["webhook"],
+          "tasks": ["ND41"],
+          "entry": "auxiliary.md#aux-bot-webhook-webhook",
+          "scenario": "auxiliary.md#sc-aux-08-bots-provider-gates-and-lifecycle",
+          "classic": "hidden",
+          "native": "planned"
+        }
+      ]
+    },
+    {
+      "id": "bot-reply-modes",
+      "source": "packages/ui/src/botsUi.ts",
+      "symbol": "BOT_REPLY_GRANULARITIES",
+      "metadata": {
+        "assistant_changes": {
+          "labelId": "bots.replyGranularity.assistantChanges",
+          "descriptionId": "bots.replyGranularity.assistantChanges.description"
+        },
+        "assistant_toolcalls_changes": {
+          "labelId": "bots.replyGranularity.assistantToolcallsChanges",
+          "descriptionId": "bots.replyGranularity.assistantToolcallsChanges.description"
+        },
+        "summary_changes": {
+          "labelId": "bots.replyGranularity.summaryChanges",
+          "descriptionId": "bots.replyGranularity.summaryChanges.description"
+        },
+        "streaming_card": {
+          "labelId": "bots.replyGranularity.streamingCard",
+          "descriptionId": "bots.replyGranularity.streamingCard.description"
+        }
+      },
+      "groups": [
+        {
+          "keys": ["assistant_changes"],
+          "tasks": ["ND41"],
+          "entry": "auxiliary.md#aux-bot-reply-modes-reply-granularities",
+          "scenario": "auxiliary.md#sc-aux-08-bots-provider-gates-and-lifecycle",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["assistant_toolcalls_changes"],
+          "tasks": ["ND41"],
+          "entry": "auxiliary.md#aux-bot-reply-modes-reply-granularities",
+          "scenario": "auxiliary.md#sc-aux-08-bots-provider-gates-and-lifecycle",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["summary_changes"],
+          "tasks": ["ND41"],
+          "entry": "auxiliary.md#aux-bot-reply-modes-reply-granularities",
+          "scenario": "auxiliary.md#sc-aux-08-bots-provider-gates-and-lifecycle",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["streaming_card"],
+          "tasks": ["ND41"],
+          "entry": "auxiliary.md#aux-bot-reply-modes-reply-granularities",
+          "scenario": "auxiliary.md#sc-aux-08-bots-provider-gates-and-lifecycle",
+          "classic": "implemented",
+          "native": "planned"
+        }
+      ]
+    },
+    {
+      "id": "remote-control-bot-entries",
+      "source": "packages/ui/src/WebRemoteControlDialog.tsx",
+      "symbol": "REMOTE_CONTROL_BOT_ENTRIES",
+      "metadata": {
+        "weixin": {},
+        "feishu": {},
+        "lark": {},
+        "telegram": {}
+      },
+      "groups": [
+        {
+          "keys": ["weixin"],
+          "tasks": ["ND41"],
+          "entry": "auxiliary.md#aux-bot-weixin-weixin",
+          "scenario": "auxiliary.md#sc-aux-09-bots-channels-versus-phone-remote-boundary",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["feishu"],
+          "tasks": ["ND41"],
+          "entry": "auxiliary.md#aux-bot-feishu-feishu",
+          "scenario": "auxiliary.md#sc-aux-09-bots-channels-versus-phone-remote-boundary",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["lark"],
+          "tasks": ["ND41"],
+          "entry": "auxiliary.md#aux-bot-lark-lark",
+          "scenario": "auxiliary.md#sc-aux-09-bots-channels-versus-phone-remote-boundary",
+          "classic": "implemented",
+          "native": "planned"
+        },
+        {
+          "keys": ["telegram"],
+          "tasks": ["ND41"],
+          "entry": "auxiliary.md#aux-bot-telegram-telegram",
+          "scenario": "auxiliary.md#sc-aux-09-bots-channels-versus-phone-remote-boundary",
+          "classic": "implemented",
+          "native": "planned"
+        }
+      ]
+    }
+  ]
+}
