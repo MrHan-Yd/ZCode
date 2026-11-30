@@ -5,6 +5,8 @@ import {
   IMediaPreviewService,
   IGitService,
   IGitCheckpointService,
+  IGitWorktreeService,
+  IGithubChangeRequestService,
   ISystemService,
   ITerminalService,
   ISettingService,
@@ -316,6 +318,8 @@ export function createRemoteWorkspaceServiceCollection(params: {
     .register(IFileService, params.connectionServices.fileService)
     .register(IGitService, params.connectionServices.gitService)
     .register(IGitCheckpointService, params.connectionServices.gitCheckpointService)
+    .register(IGitWorktreeService, params.connectionServices.gitWorktreeService)
+    .register(IGithubChangeRequestService, params.connectionServices.githubChangeRequestService)
     .register(ISystemService, params.connectionServices.systemService)
     .register(ITerminalService, params.connectionServices.terminalService)
     .register(ISettingService, localSettingService)

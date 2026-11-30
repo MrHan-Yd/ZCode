@@ -4,6 +4,7 @@ import {
   IMediaPreviewService,
   IGitService,
   IGitCheckpointService,
+  IGitWorktreeService,
   ISystemService,
   ITerminalService,
   ISettingService,
@@ -39,6 +40,7 @@ import {
   IMemoryService,
   IModelSmartConfigService,
   IGithubAuthService,
+  IGithubChangeRequestService,
   ISettingsSyncService,
   IFeedbackService,
   IPromptAttachmentTransferService,
@@ -57,6 +59,7 @@ export class RemoteServiceAccess implements IServiceAccessor {
   readonly mediaPreviewService: IMediaPreviewService;
   readonly gitService: IGitService;
   readonly gitCheckpointService: IGitCheckpointService;
+  readonly gitWorktreeService: IGitWorktreeService;
   readonly systemService: ISystemService;
   readonly terminalService: ITerminalService;
   readonly settingService: ISettingService;
@@ -96,6 +99,7 @@ export class RemoteServiceAccess implements IServiceAccessor {
   readonly memoryService: IMemoryService;
   readonly modelSmartConfigService: IModelSmartConfigService;
   readonly githubAuthService: IGithubAuthService;
+  readonly githubChangeRequestService: IGithubChangeRequestService;
   readonly settingsSyncService: ISettingsSyncService;
   readonly feedbackService: IFeedbackService;
   readonly promptAttachmentTransferService: IPromptAttachmentTransferService;
@@ -115,6 +119,9 @@ export class RemoteServiceAccess implements IServiceAccessor {
     );
     this.gitCheckpointService = ProxyChannel.toService<IGitCheckpointService>(
       channelClient.getChannel(IGitCheckpointService.channelName),
+    );
+    this.gitWorktreeService = ProxyChannel.toService<IGitWorktreeService>(
+      channelClient.getChannel(IGitWorktreeService.channelName),
     );
     this.systemService = ProxyChannel.toService<ISystemService>(
       channelClient.getChannel(ISystemService.channelName),
@@ -226,6 +233,9 @@ export class RemoteServiceAccess implements IServiceAccessor {
     );
     this.githubAuthService = ProxyChannel.toService<IGithubAuthService>(
       channelClient.getChannel(IGithubAuthService.channelName),
+    );
+    this.githubChangeRequestService = ProxyChannel.toService<IGithubChangeRequestService>(
+      channelClient.getChannel(IGithubChangeRequestService.channelName),
     );
     this.settingsSyncService = ProxyChannel.toService<ISettingsSyncService>(
       channelClient.getChannel(ISettingsSyncService.channelName),

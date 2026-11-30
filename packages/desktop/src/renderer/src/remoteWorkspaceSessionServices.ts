@@ -10,6 +10,7 @@ export function buildRemoteWorkspaceSessionServices(
     mediaPreviewService: remoteServices.mediaPreviewService,
     gitService: remoteServices.gitService,
     gitCheckpointService: remoteServices.gitCheckpointService,
+    gitWorktreeService: remoteServices.gitWorktreeService,
     systemService: remoteServices.systemService,
     terminalService: remoteServices.terminalService,
     // 远端附件必须由当前 workspace host 上传并改写路径；沿用本地服务会把
@@ -48,5 +49,7 @@ export function buildRemoteWorkspaceSessionServices(
     // 无法读取远端待审 Hook。
     // hooks 读写（loadHooks/saveHooks）与 grantWorkspaceHookTrust 授权都必须打到远端 host。
     hooksService: remoteServices.hooksService,
+    // gh 运行在 workspace Host 上：远端 workspace 必须读远端机器的 gh 与账号状态。
+    githubChangeRequestService: remoteServices.githubChangeRequestService,
   };
 }

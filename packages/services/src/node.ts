@@ -73,6 +73,8 @@ export {
   ZCODE_WINDOWS_APP_INSTALL_DIR_ENV,
 } from "./paths.js";
 export { createGitService } from "./git/gitService.js";
+export { createGitWorktreeService } from "./git/gitWorktreeService.js";
+export { createGithubChangeRequestService } from "./github/githubChangeRequestService.js";
 export { GitCommitMessageGenerator } from "./git/gitCommitMessageGenerator.js";
 export { createGitCheckpointService } from "./git/gitCheckpointService.js";
 export { createSystemService } from "./system/systemService.js";
@@ -298,6 +300,7 @@ import { IFileService } from "./file/file.js";
 import { IMediaPreviewService } from "./media-preview/mediaPreview.js";
 import { IGitService } from "./git/git.js";
 import { IGitCheckpointService } from "./git/gitCheckpoint.js";
+import { IGitWorktreeService } from "./git/gitWorktree.js";
 import { ISystemService } from "./system/system.js";
 import { ITerminalService } from "./terminal/terminal.js";
 import { ISettingService } from "./setting/setting.js";
@@ -338,6 +341,7 @@ import { IHooksService } from "./hooks/hooks.js";
 import { IMemoryService } from "./memory/memory.js";
 import { IModelSmartConfigService } from "./model-provider/modelSmartConfig.js";
 import { IGithubAuthService } from "./github/githubAuth.js";
+import { IGithubChangeRequestService } from "./github/githubChangeRequest.js";
 import { ISettingsSyncService } from "./settings-sync/settingsSync.js";
 import { IFeedbackService } from "./feedback/feedback.js";
 import { IPromptAttachmentTransferService } from "./prompt-attachment-transfer/promptAttachmentTransfer.js";
@@ -352,6 +356,11 @@ import { createGitEnvironmentProvider } from "./git/providers/gitEnvironmentProv
 import { GitCommitMessageGenerator } from "./git/gitCommitMessageGenerator.js";
 import { createPromptEnhanceService } from "./prompt/promptEnhance.js";
 import { createGitCheckpointService } from "./git/gitCheckpointService.js";
+import { createGitWorktreeService } from "./git/gitWorktreeService.js";
+import { createGitWorktreeRepo } from "./git/repo/gitWorktreeRepo.js";
+import { createGithubChangeRequestService } from "./github/githubChangeRequestService.js";
+import { createGhCommandProvider } from "./github/providers/ghCommandProvider.js";
+import { createGithubTokenProvider } from "./github/githubTokenProvider.js";
 import { createSystemService } from "./system/systemService.js";
 import { createTerminalService } from "./terminal/terminalService.js";
 import { createSettingServiceWithMigrations } from "./setting/settingService.js";
@@ -2384,13 +2393,32 @@ export function createLocalServices(options: {
       });
     return gitNetworkEnvPromise;
   };
+  // git / worktree / gh 共用同一套命令执行器与环境解析，避免三份二进制探测和代理策略。
+  const gitEnvironmentProvider = createGitEnvironmentProvider({ networkEnv: resolveGitNetworkEnv });
+  const gitCommandProvider = createGitCommandProvider({
+    environmentProvider: gitEnvironmentProvider,
+  });
   const gitService = createGitService({
-    repo: createGitCliRepo({
-      commandProvider: createGitCommandProvider({
-        environmentProvider: createGitEnvironmentProvider({ networkEnv: resolveGitNetworkEnv }),
-      }),
-    }),
+    repo: createGitCliRepo({ commandProvider: gitCommandProvider }),
     commitMessageGenerator: gitCommitMessageGenerator,
+  });
+  const gitWorktreeService = createGitWorktreeService({
+    repo: createGitWorktreeRepo({ commandProvider: gitCommandProvider }),
+    isGitAvailable: async () => (await gitCommandProvider.resolveGitBinary()) !== null,
+  });
+  // 变更请求只读：优先用 gh 自己的登录态；ZCode 的 GitHub 账号 token 存在时注入 GH_TOKEN。
+  const githubTokenProvider = createGithubTokenProvider({
+    credentialService,
+    fetchImpl: hostApiNetworkTransport.fetch,
+  });
+  const githubChangeRequestService = createGithubChangeRequestService({
+    provider: createGhCommandProvider({
+      getToken: async () => {
+        const result = await githubTokenProvider.getAccessToken();
+        return result.status === "ok" ? result.token : null;
+      },
+      networkEnv: resolveGitNetworkEnv,
+    }),
   });
   const promptEnhanceService = createPromptEnhanceService({
     textGenerator: {
@@ -2519,7 +2547,9 @@ export function createLocalServices(options: {
     .register(IFileService, fileService)
     .register(IMediaPreviewService, mediaPreviewService)
     .register(IGitService, gitService)
+    .register(IGitWorktreeService, gitWorktreeService)
     .register(IGitCheckpointService, gitCheckpointService)
+    .register(IGithubChangeRequestService, githubChangeRequestService)
     .register(ISystemService, systemService)
     .register(ITerminalService, createTerminalService({ settingService }))
     .register(ISettingService, settingService)

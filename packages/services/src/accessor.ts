@@ -3,6 +3,7 @@ import type { IFileService } from "./file/file.js";
 import type { IMediaPreviewService } from "./media-preview/mediaPreview.js";
 import type { IGitService } from "./git/git.js";
 import type { IGitCheckpointService } from "./git/gitCheckpoint.js";
+import type { IGitWorktreeService } from "./git/gitWorktree.js";
 import type { ISystemService } from "./system/system.js";
 import type { ITerminalService } from "./terminal/terminal.js";
 import type { ISettingService } from "./setting/setting.js";
@@ -42,6 +43,7 @@ import type { IWindowControllerService } from "./window-controller/windowControl
 import type { IOnboardingRecordService } from "./onboarding/onboardingRecord.js";
 import type { IModelSmartConfigService } from "./model-provider/modelSmartConfig.js";
 import type { IGithubAuthService } from "./github/githubAuth.js";
+import type { IGithubChangeRequestService } from "./github/githubChangeRequest.js";
 import type { IConversationShareService } from "./conversation-share/conversationShare.js";
 
 /** UI 层消费的统一服务接口 */
@@ -50,6 +52,7 @@ export interface IServiceAccessor {
   readonly mediaPreviewService?: IMediaPreviewService;
   readonly gitService: IGitService;
   readonly gitCheckpointService: IGitCheckpointService;
+  readonly gitWorktreeService: IGitWorktreeService;
   readonly systemService: ISystemService;
   readonly terminalService: ITerminalService;
   readonly settingService: ISettingService;
@@ -106,4 +109,6 @@ export interface IServiceAccessor {
    * UI 侧仍可保留 `if (!service)` 兜底——那是对旧 host / 测试替身的防御性检查，并不表示本字段可选。
    */
   readonly githubAuthService: IGithubAuthService;
+  /** GitHub 变更请求（只读）；走 workspace Host 的 gh CLI。 */
+  readonly githubChangeRequestService: IGithubChangeRequestService;
 }

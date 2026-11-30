@@ -62,6 +62,7 @@ export type { MediaPreviewPreparation } from "./media-preview/mediaPreview.js";
 // Git service — IGitService is both a type (interface) and value (descriptor)
 export { IGitService } from "./git/git.js";
 export { IGitCheckpointService } from "./git/gitCheckpoint.js";
+export { IGitWorktreeService } from "./git/gitWorktree.js";
 
 // System service — ISystemService is both a type (interface) and value (descriptor)
 export { ISystemService } from "./system/system.js";
@@ -231,6 +232,7 @@ export type {
 
 // GithubAuth service — IGithubAuthService is both a type (interface) and value (descriptor).
 export { IGithubAuthService } from "./github/githubAuth.js";
+export { IGithubChangeRequestService } from "./github/githubChangeRequest.js";
 export type {
   GithubAuthAccount,
   GithubAuthAccountState,

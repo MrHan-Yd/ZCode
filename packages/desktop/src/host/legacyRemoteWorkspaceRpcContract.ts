@@ -8,6 +8,7 @@ const LEGACY_REMOTE_WORKSPACE_RPC_CHANNELS = [
   "fileService",
   "gitService",
   "gitCheckpointService",
+  "gitWorktreeService",
   "systemService",
   "terminalService",
   "zcodeTaskService",
@@ -22,6 +23,7 @@ const LEGACY_REMOTE_WORKSPACE_RPC_CHANNELS = [
   "pluginManagementService",
   "commandsService",
   "hooksService",
+  "githubChangeRequestService",
   "modelSelectionService",
   "providerSettingsService",
 ] as const satisfies readonly (keyof IServiceAccessor)[];
