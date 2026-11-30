@@ -24,21 +24,21 @@
 
 续作在 `native/mygo` 重新执行，实际退出码如下：
 
-| 验证                                                  | 真实结果                                     | 说明                                                  |
-| ----------------------------------------------------- | -------------------------------------------- | ----------------------------------------------------- |
-| `node scripts/check-workspace-freshness.mjs`          | passed，退出 0                               | 仅核对 Git 基线，不替代覆盖校验                       |
-| `node --test scripts/native-baseline/test/*.test.mjs` | passed，53/53，退出 0                        | 与交付时同一套正式测试                                |
-| `pnpm exec oxlint scripts/native-baseline`            | passed，0 warnings / 0 errors，退出 0        | 校验模块本身                                          |
-| `pnpm architecture:check --changed`                   | passed，violations/baseline/new 均 0，退出 0 | managed 模块与层级边界                                |
-| `pnpm typecheck`                                      | passed，退出 0                               | 根 TypeScript references 与登记测试工程               |
-| `pnpm lint`                                           | passed，退出 0；69 warnings / 0 errors       | warning 全部位于既有产品文件                          |
-| `node scripts/native-baseline/check.mjs`              | **FAILED，退出 1**                           | 唯一错误 `baseline: classic main worktree is missing` |
+| 验证                                                  | 真实结果                                               | 说明                                                                                                       |
+| ----------------------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `node scripts/check-workspace-freshness.mjs`          | passed，退出 0                                         | 仅核对 Git 基线，不替代覆盖校验                                                                            |
+| `node --test scripts/native-baseline/test/*.test.mjs` | passed，53/53，退出 0                                  | 与交付时同一套正式测试                                                                                     |
+| `pnpm exec oxlint scripts/native-baseline`            | passed，0 warnings / 0 errors，退出 0                  | 校验模块本身                                                                                               |
+| `pnpm architecture:check --changed`                   | passed，violations/baseline/new 均 0，退出 0           | managed 模块与层级边界                                                                                     |
+| `pnpm typecheck`                                      | passed，退出 0                                         | 根 TypeScript references 与登记测试工程                                                                    |
+| `pnpm lint`                                           | passed，退出 0；69 warnings / 0 errors                 | warning 全部位于既有产品文件                                                                               |
+| `node scripts/native-baseline/check.mjs`              | 先 FAILED（退出 1），恢复 worktree 后 **OK（退出 0）** | 失败仅因 `baseline: classic main worktree is missing`；恢复后 24 组注册、302 条映射、77 个引用场景全部匹配 |
 
-覆盖校验在失败前已完成注册与映射比对：24 组注册、302 条映射、77 个被引用场景全部匹配，169 个正式场景字段、标题、状态与本地链接无新增错误；失败只来自 Git worktree 前提。
+本次复跑 `node scripts/check-workspace-freshness.mjs` 时 GitHub 不可达（`git fetch` 报 `SSL_ERROR_SYSCALL`），属当前网络环境限制；此前在同一工作树的运行结果为 passed，本地 tracked/untracked 为空。
 
-原因与边界：2026-11-30 `F:/Han/demo/test01/ZCode-classic` 已被检出到 `feat/worktree-change-request-mvp`（HEAD `7962b41d`，工作区干净），仓库内不再有 `refs/heads/main` 的 worktree；`main` 与 `origin/main` 仍指向冻结提交 `f78689fd`。这是交付后对原版副本的主动切换，不是产品源码、版本或协议漂移，也不表示基线需要重新接受。
+失败原因与边界：复核开始时 `F:/Han/demo/test01/ZCode-classic` 已检出到 `feat/worktree-change-request-mvp`（HEAD `7962b41d`，工作区干净），仓库内没有 `refs/heads/main` 的 worktree；`main` 与 `origin/main` 仍指向冻结提交 `f78689fd`。这是交付后对原版副本的主动切换，不是产品源码、版本或协议漂移，也不表示基线需要重新接受。
 
-处理：不自动切换或重置该 worktree，不修改校验器“必须存在干净 main worktree”的 fail-closed 规则；在恢复 main worktree 或用户显式接受新基线之前，覆盖校验保持失败。本次续作没有新增账本/校验缺陷，也没有把任何正式场景从 `planned`/`source-reviewed` 提升为 `passed`。
+处理：经用户确认后，将该 worktree 切回干净的 `main`（HEAD `f78689fd`，无 tracked/untracked 改动），未重置分支、未改动原版源码；重跑覆盖校验 **OK，退出 0**，24 组注册、302 条映射、77 个被引用场景全部匹配，169 个正式场景字段、标题、状态与本地链接无新增错误。校验器“必须存在干净 main worktree”的 fail-closed 规则保持不变。本次续作没有新增账本/校验缺陷，也没有把任何正式场景从 `planned`/`source-reviewed` 提升为 `passed`。
 
 ## Actually executed gates
 

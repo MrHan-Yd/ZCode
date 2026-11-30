@@ -202,11 +202,17 @@ test(
 );
 
 test(
-  "allows only the exact native README and rejects other native source",
+  "allows the native README and qualification module but rejects other native source",
   { timeout: 60000 },
   () =>
     withFixture(async (fixture) => {
       await write(fixture.currentDir, "apps/zcode-native/README.md", "# updated native\n");
+      await write(fixture.currentDir, "apps/zcode-native/qualification/go.mod", "module fixture\n");
+      await write(
+        fixture.currentDir,
+        "apps/zcode-native/qualification/ui_test.go",
+        "package qualification\n",
+      );
       assert.deepEqual(await check(fixture), []);
 
       await write(fixture.currentDir, "apps/zcode-native/main.go", "package main\n");

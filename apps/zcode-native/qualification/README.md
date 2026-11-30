@@ -1,0 +1,37 @@
+# zcode-native qualification
+
+ND01 的 MyGo 资格验证模块。**不是产品代码**，只用于固定版本、无窗口交互断言和终端/窗口冒烟。正式 `apps/zcode-native` Go module、构建命令和架构登记属于 ND02，届时会把这里的能力迁入正式测试。
+
+## 内容
+
+- `ui_test.go`：组合输入、快捷键 guard、Unicode、10,000 行虚拟列表、流式更新、可访问性树、live region、缩放几何、文件拖放、可变行高树列表。
+- `terminal_test.go`：固定 Ghostty 库加载、ConPTY 启动/输出/Unicode/1 MB 输出、OSC 52 剪贴板写入、Ctrl+C 输入送达与已知缺口复现。
+- `cmd/smoke/main.go`：最小原生窗口，用于 D3D11、无 WebView、启动和空壳内存冒烟。
+
+当前共 16 个 Go 测试。缩放、拖放、OSC 52 只覆盖 headless 框架路径，不代表真实显示器、系统拖放或系统剪贴板已通过。
+
+## 运行
+
+工具链固定在 `apps/zcode-native/qualification/.toolchain/go1.27.3`，通过同目录的 `go-nd01.sh` 使用；该目录已被 `.gitignore` 排除。
+
+```bash
+cd apps/zcode-native/qualification
+
+# UI / 列表 / 可访问性测试（无需终端库）
+./.toolchain/go-nd01.sh test ./...
+
+# 全部测试，含终端
+MYGO_GHOSTTY_VT="$PWD/.toolchain/natives/ghostty-vt.dll" \
+  ./.toolchain/go-nd01.sh test -v ./...
+
+# 构建原生冒烟窗口
+./.toolchain/go-nd01.sh build -o ./.toolchain/bin/smoke.exe ./cmd/smoke
+```
+
+`TestConPTYCtrlCGap` 会刻意复现 MyGo v0.10.0 在 Windows 上 Ctrl+C 不中断控制台程序的缺口；如果以后修好，该测试会失败并提示更新 ND01 记录。
+
+## 边界
+
+- 不复制原版用户数据库、凭据或真实历史。
+- 不在 `main` 或 `ZCode-classic` 中运行或修改。
+- 不把这里的通过当作原生功能、真实 IME、性能或 B01–B03 通过。

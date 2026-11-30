@@ -9,7 +9,18 @@
 - 当前工作目录：`F:/Han/demo/test01/ZCode`。
 - 原版 worktree：`F:/Han/demo/test01/ZCode-classic`，分支 `main`；原版提交、源码与发行流程保持不变。
 - 基线：ZCode 4.1.3，`f78689fd243dc02be37e38d6b34afa2137bdb4ac`。
-- 本目录当前只包含说明。没有 `go.mod`、MyGo 依赖、窗口实现、协议适配、Go 测试或原生安装包。
+- 本目录当前包含说明和 ND01 资格验证模块；没有正式产品 `go.mod`、窗口实现、协议适配、正式 Go 测试入口或原生安装包。ND01 的试验模块见 [`qualification/`](qualification/README.md)，正式模块与构建属于 ND02。
+
+## ND01 资格验证（进行中）
+
+2026-11-30 在 Windows x64 完成首轮实测：项目内 Go 1.27.3、MyGo v0.10.0、D3D11 原生窗口、headless 输入法/快捷键/虚拟列表/可访问性/缩放/拖放、Ghostty/ConPTY 与 OSC 52。真实系统输入法、DPI/多显示器、Narrator/NVDA 和 B01–B03 实物保真尚未完成。
+
+```bash
+cd apps/zcode-native/qualification
+./.toolchain/go-nd01.sh test ./...
+```
+
+工具链固定在 `apps/zcode-native/qualification/.toolchain/`（忽略，不入库），完整命令、版本、hash 和结果见 [ND01 记录](../../specs/native-desktop/nd01/README.md)。
 
 ## 规格与阶段
 

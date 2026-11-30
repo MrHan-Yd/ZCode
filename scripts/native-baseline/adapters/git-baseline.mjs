@@ -7,8 +7,12 @@ const execute = promisify(execFile);
 const GIT_OPTIONS = { windowsHide: true, maxBuffer: 8 * 1024 * 1024 };
 
 // 本轮允许新增的文档与验证入口；其余 tracked/untracked 变化都视为产品、协议或工具链漂移。
-// ND00 未授权任何 Go/原生实现，apps/zcode-native 只能保留准备阶段的 README。
-const WORKTREE_ALLOWED_PREFIXES = ["specs/native-desktop/", "scripts/native-baseline/"];
+// ND01 只授权 qualification 资格模块；正式原生应用、协议和构建仍不得进入该分支。
+const WORKTREE_ALLOWED_PREFIXES = [
+  "specs/native-desktop/",
+  "scripts/native-baseline/",
+  "apps/zcode-native/qualification/",
+];
 const WORKTREE_ALLOWED_FILES = new Set(["architecture-policy.yaml", "apps/zcode-native/README.md"]);
 // 原版提交到原生起点之间按合同只允许这五份准备文档；验证脚本不得混入起点提交。
 const NATIVE_START_ALLOWED_FILES = new Set([
