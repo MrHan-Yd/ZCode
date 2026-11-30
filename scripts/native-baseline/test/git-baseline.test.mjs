@@ -213,6 +213,9 @@ test(
         "apps/zcode-native/qualification/ui_test.go",
         "package qualification\n",
       );
+      await write(fixture.currentDir, "scripts/nd01/manual-evidence.ps1", "Write-Output 1\n");
+      await write(fixture.currentDir, "scripts/nd01-content/probe.mjs", "export {};\n");
+      await write(fixture.currentDir, "scripts/nd01-perf/run.mjs", "export {};\n");
       assert.deepEqual(await check(fixture), []);
 
       await write(fixture.currentDir, "apps/zcode-native/main.go", "package main\n");

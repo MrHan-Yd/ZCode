@@ -3,6 +3,7 @@ package qualification
 import (
 	"encoding/base64"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -124,17 +125,31 @@ func TestOSC52ClipboardWrite(t *testing.T) {
 	}
 }
 
-// ND01-T2 已知缺口：MyGo v0.10.0 的 ConPTY 下，0x03 不会中断正在运行的控制台程序。
-// 该测试锁定缺口：如果未来的版本修好了，这里会失败并提示更新 ND01 记录。
-func TestConPTYCtrlCGap(t *testing.T) {
+// ND01-T4：Ctrl+C 必须中断正在运行的控制台程序。
+//
+// 这里不是 MyGo 的缺口：进程默认继承父进程的“忽略 Ctrl+C”属性。
+// 本测试从 Git Bash/受限进程树启动时该属性为真，ConPTY 子进程也会继承，
+// 于是 0x03 只成为普通输入。先在测试进程里清掉它，再验证 ConPTY 的
+// 0x03 → CTRL_C_EVENT 路径；GUI 应用不从受限父进程启动，但也应在启动时
+// 调用 SetConsoleCtrlHandler(NULL, FALSE) 以防继承。
+func TestConPTYCtrlCInterruptsProgram(t *testing.T) {
+	enableConsoleCtrlC(t)
 	term := newTerminal(t, "cmd.exe", "/d", "/c", "ping -n 30 127.0.0.1")
 	defer term.Close()
 	time.Sleep(2 * time.Second)
 	term.Send([]byte{0x03})
-	select {
-	case <-term.Done():
-		t.Fatalf("缺口已消失：Ctrl+C 现在会中断程序（退出码 %d），请更新 ND01 记录", term.ExitCode())
-	case <-time.After(3 * time.Second):
-		t.Log("复现缺口：0x03 未中断 ping；需要上游修复或应用层 GenerateConsoleCtrlEvent")
+	waitDone(t, term, 10*time.Second)
+	t.Logf("Ctrl+C 已中断 ping，退出码 %d", term.ExitCode())
+}
+
+// enableConsoleCtrlC clears an inherited ignore-Ctrl+C attribute so that
+// processes spawned afterwards (the ConPTY shell and its children) receive
+// console control events.
+func enableConsoleCtrlC(t *testing.T) {
+	t.Helper()
+	kernel32 := syscall.NewLazyDLL("kernel32.dll")
+	setHandler := kernel32.NewProc("SetConsoleCtrlHandler")
+	if r, _, e := setHandler.Call(0, 0); r == 0 {
+		t.Fatalf("SetConsoleCtrlHandler(NULL, FALSE): %v", e)
 	}
 }

@@ -11,6 +11,9 @@ const GIT_OPTIONS = { windowsHide: true, maxBuffer: 8 * 1024 * 1024 };
 const WORKTREE_ALLOWED_PREFIXES = [
   "specs/native-desktop/",
   "scripts/native-baseline/",
+  "scripts/nd01/",
+  "scripts/nd01-content/",
+  "scripts/nd01-perf/",
   "apps/zcode-native/qualification/",
 ];
 const WORKTREE_ALLOWED_FILES = new Set(["architecture-policy.yaml", "apps/zcode-native/README.md"]);

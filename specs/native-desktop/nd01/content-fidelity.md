@@ -33,6 +33,27 @@
 
 当前 `TestFidelityFixtures` 只校验样本“结构有效”（zip 部件、XML 标记、PDF xref/EOF），**不校验渲染保真**。PDF-CJK 与 DOCX-DOC 仍需有许可的真实样本。
 
+## 3. 引擎探针实测（2026-11-30）
+
+`scripts/nd01-content/probe.mjs` 用仓库安装的 Playwright Chromium headless shell 渲染同一样本，记录 DOM、选区、链接、错误态、PDF 文本/画布和页面错误。证据写到 `ND01_EVIDENCE_DIR`（默认 `%TEMP%/nd01-content-evidence`），截图不入库。
+
+```bash
+node scripts/nd01-content/probe.mjs
+```
+
+| 样本      | 结果                                                                                     | 状态              |
+| --------- | ---------------------------------------------------------------------------------------- | ----------------- |
+| WEB-BASIC | 标题/表格 2 行/链接 `https://example.com/docs?q=nd01`/选区文本/Cookie `ok`/可编辑/滚动 531 | passed（engine）  |
+| MMD-BASIC | SVG 16,360 字符，flowchart 正常渲染                                                       | passed（engine）  |
+| MMD-ERROR | 非法语法被 `mermaid.parse` 拒绝，错误可读                                                 | passed（engine）  |
+| TEX-BASIC | KaTeX 正常渲染块级公式                                                                   | passed（engine）  |
+| TEX-ERROR | 非法公式被 KaTeX 拒绝，错误可读                                                          | passed（engine）  |
+| PDF-BASIC | 1 页、文本 `ND01 PDF sample`、1,938,816 个绘制像素、URI 链接 `https://example.com/`       | passed（engine）  |
+
+实测环境：Chromium `153.0.8010.12`（Playwright headless shell），Windows 11 build 26200。控制台错误、页面错误、失败请求和外网请求均为 0。
+
+仍未覆盖：WEB-DOM 拾取、Cookie 弹窗/持久化之外的浏览器行为、PDF-CJK、DOCX/DOCX-DOC/XLSX/PPTX 渲染、原版 Electron 参考端采集、CEF 打包与分发。这些不能由引擎探针派生为 B01/B02/B03 放行。
+
 ## 3. 对照方法
 
 1. **参考端**：原版 ZCode（Electron/Chromium）打开同一样本，记录截图、DOM 文本、选区文本、链接目标、搜索命中数、导出字节。
@@ -69,6 +90,6 @@
 ## 6. 当前阻断
 
 - 尚未固定 Chromium/CEF 构建与分发方式。
-- 尚无内嵌浏览器探针，无法产生候选端证据。
+- 已有引擎级 Chromium 探针；尚无内嵌 CEF surface，也没有原版 Electron 参考端采集。
 - 原版参考端采集脚本尚未建立。
-- PDF-CJK 与 legacy DOC 需要合格样本。
+- PDF-CJK 与 legacy DOC 需要合格样本；Office/PPTX 的渲染器探针留给 ND26/ND27。
