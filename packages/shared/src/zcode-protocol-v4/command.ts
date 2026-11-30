@@ -75,6 +75,9 @@ export const commandPayloadSchemas = {
     offPeakToolEnabled: z.boolean().optional(),
     // 动态工作流灰度 flag，与 offPeakToolEnabled 同一模式。
     dynamicWorkflowEnabled: z.boolean().optional(),
+    // 会话运行目录（worktree）。additive：旧 CLI 的 z.object 会静默丢弃该键，
+    // 此时 cwd 回落到 workspaceId 对应的仓库路径。
+    workingDirectory: z.string().optional(),
   }),
   // 父会话由 envelope.sessionId 指定；服务端从父 record 派生完整运行配置。
   // firstInput 存在时，child 创建完成后立即启动首条普通输入；缺省则保持空副屏。

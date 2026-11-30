@@ -393,3 +393,51 @@ export interface GitCheckpointRestoreResult {
   conflicts?: GitCheckpointConflict[];
   restoredPaths?: string[];
 }
+
+// ── Git worktree（会话级 worktree）──
+
+export interface GitWorktreeInfo {
+  path: string;
+  head: string | null;
+  branch: string | null;
+  isDetached: boolean;
+  isMain: boolean;
+  isPrunable: boolean;
+}
+
+export type GitWorktreeFailureCode =
+  | "git-unavailable"
+  | "not-repository"
+  | "path-already-exists"
+  | "branch-already-exists"
+  | "invalid-path"
+  | "command-failed";
+
+export interface GitWorktreeSuggestion {
+  path: string;
+  branchName: string;
+}
+
+export interface GitWorktreeCreateRequest extends GitRepositoryRequest {
+  /** 缺省时由服务按仓库 hash + 时间生成。 */
+  path?: string;
+  /** 缺省时生成 `zcode/<yyyyMMdd-HHmmss>`。 */
+  branchName?: string;
+  /** 缺省为当前 HEAD。 */
+  startPoint?: string;
+}
+
+export type GitWorktreeCreateResult =
+  | { ok: true; worktree: GitWorktreeInfo; branchName: string; path: string }
+  | { ok: false; code: GitWorktreeFailureCode; message: string };
+
+export interface GitWorktreeRemoveRequest extends GitRepositoryRequest {
+  path: string;
+  force?: boolean;
+}
+
+export interface GitWorktreeMutationResult {
+  ok: boolean;
+  code?: GitWorktreeFailureCode;
+  message?: string;
+}

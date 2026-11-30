@@ -81,6 +81,8 @@ export const ServiceChannels = {
   Git: "git",
   /** Git checkpoint 服务 */
   GitCheckpoint: "git-checkpoint",
+  /** 会话级 Git worktree 服务 */
+  GitWorktree: "git-worktree",
   Setting: "setting",
   /** 凭据管理（从 main IPC 迁移到 host RPC） */
   Credential: "credential",
@@ -157,6 +159,8 @@ export const ServiceChannels = {
   ModelSmartConfig: "model-smart-config",
   /** GitHub 账号授权：OAuth Device Flow 登录 / 查账号 / 退出登录 */
   GithubAuth: "github-auth",
+  /** GitHub 变更请求（只读，经本地 gh CLI） */
+  GithubChangeRequest: "github-change-request",
 } as const;
 
 export type ServiceChannelName = (typeof ServiceChannels)[keyof typeof ServiceChannels];

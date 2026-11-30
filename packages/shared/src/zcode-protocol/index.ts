@@ -1583,6 +1583,9 @@ export const zcodeSessionCreateParamsSchema = z
     // 动态工作流灰度：与 offPeakToolEnabled 同一
     // 模式——host 裁决后下发，缺省不下发 = 不注册工作流工具簇（fail-closed）。
     dynamicWorkflowEnabled: z.boolean().optional(),
+    // 会话运行目录（如 worktree）。缺省时 cwd = workspace.workspacePath；
+    // 身份隔离仍使用 workspace，不能把该路径当成 workspace 身份。
+    workingDirectory: nonEmptyString.optional(),
   })
   .strict();
 export type ZCodeSessionCreateParams = z.infer<typeof zcodeSessionCreateParamsSchema>;
@@ -1601,6 +1604,8 @@ export const zcodeSessionResumeParamsSchema = z
     offPeakToolEnabled: z.boolean().optional(),
     // 与 create 同语义；resume 不带会导致冷恢复丢工作流工具簇。
     dynamicWorkflowEnabled: z.boolean().optional(),
+    // 冷恢复由 Host 从 session_entry 还原后注入；调用方无需手动传。
+    workingDirectory: nonEmptyString.optional(),
   })
   .strict();
 export type ZCodeSessionResumeParams = z.infer<typeof zcodeSessionResumeParamsSchema>;

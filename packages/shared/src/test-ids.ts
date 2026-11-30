@@ -672,6 +672,16 @@ export const TID_V4_COMPOSER_PROMPT_ENHANCE = "v4-composer-prompt-enhance";
 export const TID_V4_COMPOSER_CLEAR_QUEUE_SEND = "v4-composer-clear-queue-send";
 /** v4 暂停队列发送确认：保留队列并发送 */
 export const TID_V4_COMPOSER_KEEP_QUEUE_SEND = "v4-composer-keep-queue-send";
+/** v4 composer Worktree 开关 */
+export const TID_V4_COMPOSER_WORKTREE_TOGGLE = "v4-composer-worktree-toggle";
+/** 会话头部变更请求入口 */
+export const TID_CHANGE_REQUEST_ENTRY = "change-request-entry";
+/** 侧栏变更请求面板 */
+export const TID_CHANGE_REQUEST_PANE = "change-request-pane";
+/** 变更请求 PR 列表容器 */
+export const TID_CHANGE_REQUEST_LIST = "change-request-list";
+/** 变更请求降级提示（gh 不可用） */
+export const TID_CHANGE_REQUEST_UNAVAILABLE = "change-request-unavailable";
 /** v4 暂停队列发送确认弹窗 */
 export const TID_V4_PAUSED_QUEUE_SEND_DIALOG = "v4-paused-queue-send-dialog";
 /** V4 composer 附件 chip（动态后缀为附件 id） */
