@@ -6,9 +6,10 @@ ND01 的 MyGo 资格验证模块。**不是产品代码**，只用于固定版�
 
 - `ui_test.go`：组合输入、快捷键 guard、Unicode、10,000 行虚拟列表、流式更新、可访问性树、live region、缩放几何、文件拖放、可变行高树列表。
 - `terminal_test.go`：固定 Ghostty 库加载、ConPTY 启动/输出/Unicode/1 MB 输出、OSC 52 剪贴板写入、Ctrl+C 输入送达与已知缺口复现。
+- `content_fixtures_test.go`：B01–B03 样本结构校验；静态 HTML/Mermaid/公式样本在 `testdata/fidelity/`，DOCX/XLSX/PPTX/PDF 在测试临时目录生成。只验证结构有效，不验证渲染保真。
 - `cmd/smoke/main.go`：最小原生窗口，用于 D3D11、无 WebView、启动和空壳内存冒烟。
 
-当前共 16 个 Go 测试。缩放、拖放、OSC 52 只覆盖 headless 框架路径，不代表真实显示器、系统拖放或系统剪贴板已通过。
+当前共 17 个 Go 测试。缩放、拖放、OSC 52 只覆盖 headless 框架路径，样本只覆盖结构有效；不代表真实显示器、系统拖放、系统剪贴板或内容保真已通过。
 
 ## 运行
 

@@ -26,6 +26,7 @@
 | I5  | 文件拖放          | 两个路径按顺序送达 Drop 目标                                                                                      | passed（headless）       |
 | V3  | 可变行高树列表    | 10,000 节点首帧构建 13 行；10 次滚动后仍 13 行                                                                    | passed（headless）       |
 | T5  | OSC 52 剪贴板写   | 程序 OSC 52 写入经视图进入剪贴板；`NoClipboardWrite` 阻断                                                         | passed（headless）       |
+| B0  | B01–B03 样本集    | 8 个静态样本 + 测试生成的 DOCX/XLSX/PPTX/PDF；zip 部件、XML 标记、PDF xref/EOF 结构校验通过                      | passed（结构，非保真）   |
 
 ## 关键结论
 
@@ -35,6 +36,7 @@
 4. **终端可用但 Ctrl+C 有缺口**：ConPTY 启动、输出、Unicode、1 MB 输出通过；`0x03` 能作为输入送达（`pause` 响应），但不会中断 `ping` 这类控制台程序。该缺口已在 `TestConPTYCtrlCGap` 锁定，若上游修复测试会失败并提示更新记录。ZCode 终端“停止当前命令”不能在此版本上直接放行。OSC 52 解析与视图写入路径已用 `TestOSC52ClipboardWrite` 验证，但它不触达真实系统剪贴板。
 5. **可访问性树结构可读**：角色、名称、焦点和公告可被测试器读取，但真实 Narrator/NVDA 朗读、焦点环和选区仍需手动验证。
 6. **缩放与拖放只验证了框架路径**：`SetScale` 下的 DIP 几何、命中测试与设备像素换算通过，外部文件拖放能送达原生目标；真实 150%/200% 显示器、混合缩放、跨屏拖动和系统级拖放仍未执行。
+7. **B01–B03 样本合同已建立，但实物保真未验证**：静态网页/图形/公式样本和生成的 DOCX/XLSX/PPTX/PDF 已通过结构校验，验收维度与对照方法已落盘；内嵌 Chromium/CEF 探针和原版参考采集尚未建立，所有保真项仍为 `blocked`。
 
 ## 未执行
 
@@ -42,7 +44,7 @@
 - 150%/200% DPI、多显示器、混合缩放、跨屏拖动（S3 只验证缩放几何，不代表真实显示器）。
 - Narrator/NVDA 实读、键盘焦点可见性、高对比主题。
 - 系统剪贴板（文本/图片）、文件拖放、终端宽字符选区与 OSC 52 的真实系统动作（I5/T5 只覆盖 headless 路径）。
-- CEF/Chromium、PDF/Office/Mermaid 的实物保真。
+- CEF/Chromium、PDF/Office/Mermaid 的实物保真；样本与验收合同见 [内容保真合同](content-fidelity.md)。
 - 原版同场景性能基线与 5 轮交替对比。
 
 未执行项保持 planned，不因本表局部通过而提升为通过。

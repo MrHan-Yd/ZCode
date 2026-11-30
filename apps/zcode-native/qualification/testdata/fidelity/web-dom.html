@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>ND01 DOM 拾取样本</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; padding: 16px; }
+      .card { border: 1px solid #d0d7de; padding: 12px; margin: 8px 0; }
+    </style>
+  </head>
+  <body>
+    <main id="root" data-role="root">
+      <section class="card" id="card-a" data-element-id="card-a" data-node-type="container">
+        <h2 id="card-a-title">卡片 A</h2>
+        <p id="card-a-body" data-text-id="a-body">卡片 A 的正文，用于验证选中与引用。</p>
+        <button id="card-a-action" data-action="inspect">检查 A</button>
+      </section>
+      <section class="card" id="card-b" data-element-id="card-b" data-node-type="container">
+        <h2 id="card-b-title">卡片 B</h2>
+        <ul id="card-b-list">
+          <li data-item-id="b-1">条目 B-1</li>
+          <li data-item-id="b-2">条目 B-2</li>
+        </ul>
+      </section>
+    </main>
+    <script>
+      // 记录最后一次点击的目标，供拾取探针读取。
+      document.addEventListener("click", function (event) {
+        var target = event.target.closest("[data-element-id]");
+        document.documentElement.dataset.picked = target ? target.id : "";
+      });
+    </script>
+  </body>
+</html>

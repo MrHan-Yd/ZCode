@@ -13,7 +13,7 @@
 
 ## ND01 资格验证（进行中）
 
-2026-11-30 在 Windows x64 完成首轮实测：项目内 Go 1.27.3、MyGo v0.10.0、D3D11 原生窗口、headless 输入法/快捷键/虚拟列表/可访问性/缩放/拖放、Ghostty/ConPTY 与 OSC 52。真实系统输入法、DPI/多显示器、Narrator/NVDA 和 B01–B03 实物保真尚未完成。
+2026-11-30 在 Windows x64 完成首轮实测：项目内 Go 1.27.3、MyGo v0.10.0、D3D11 原生窗口、headless 输入法/快捷键/虚拟列表/可访问性/缩放/拖放、Ghostty/ConPTY 与 OSC 52。B01–B03 样本与验收合同已建立；真实系统输入法、DPI/多显示器、Narrator/NVDA 和内容实物保真尚未完成。
 
 ```bash
 cd apps/zcode-native/qualification

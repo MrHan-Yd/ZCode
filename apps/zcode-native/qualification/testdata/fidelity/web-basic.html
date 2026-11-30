@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ND01 网页样本</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 24px;
+        font: 16px/1.6 system-ui, "Microsoft YaHei", sans-serif;
+        color: #1f2328;
+        background: #ffffff;
+      }
+      h1 { font-size: 28px; }
+      h2 { font-size: 20px; margin-top: 32px; }
+      table { border-collapse: collapse; }
+      th, td { border: 1px solid #d0d7de; padding: 6px 10px; text-align: left; }
+      th { background: #f6f8fa; }
+      pre { background: #f6f8fa; padding: 12px; overflow: auto; }
+      .scroll { height: 120px; overflow: auto; border: 1px solid #d0d7de; padding: 8px; }
+      .editable { border: 1px dashed #8c959f; padding: 8px; min-height: 48px; }
+      form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    </style>
+  </head>
+  <body>
+    <h1 id="title" data-testid="page-title">ND01 网页样本</h1>
+    <p id="intro">
+      这是一个自包含的本地页面，用于验证导航、<strong>粗体</strong>、<em>斜体</em>、
+      <a id="external-link" href="https://example.com/docs?q=nd01">外部链接</a>、
+      中文换行与长文本选择。
+    </p>
+
+    <h2>列表</h2>
+    <ul id="unordered">
+      <li>第一项</li>
+      <li>第二项，包含 <code>inline code</code></li>
+      <li>第三项 😀 全角：／＠＄＃；</li>
+    </ul>
+    <ol id="ordered">
+      <li>步骤一</li>
+      <li>步骤二</li>
+    </ol>
+
+    <h2>表格</h2>
+    <table id="sample-table">
+      <thead>
+        <tr><th>名称</th><th>数量</th><th>说明</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>苹果</td><td>3</td><td>红色</td></tr>
+        <tr><td>香蕉</td><td>5</td><td>黄色</td></tr>
+      </tbody>
+    </table>
+
+    <h2>代码</h2>
+    <pre><code id="code-block">func main() {
+    fmt.Println("ND01")
+}</code></pre>
+
+    <h2>图片</h2>
+    <img
+      id="inline-image"
+      alt="1x1 测试图"
+      width="64"
+      height="64"
+      src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Z1z8AAAAASUVORK5CYII="
+    />
+
+    <h2>表单</h2>
+    <form id="sample-form">
+      <label>文本 <input id="text-input" name="text" value="ND01" /></label>
+      <label>选择
+        <select id="select-input" name="select">
+          <option value="a">选项 A</option>
+          <option value="b">选项 B</option>
+        </select>
+      </label>
+      <label><input id="checkbox-input" type="checkbox" name="check" /> 勾选</label>
+      <button id="submit-button" type="button">提交</button>
+    </form>
+
+    <h2>富文本选区</h2>
+    <div id="editable" class="editable" contenteditable="true">
+      可编辑区域：选择这段文字、复制并粘贴，验证选区与输入。
+    </div>
+
+    <h2>滚动区域</h2>
+    <div id="scroll-region" class="scroll">
+      <p>滚动行 1</p><p>滚动行 2</p><p>滚动行 3</p><p>滚动行 4</p>
+      <p>滚动行 5</p><p>滚动行 6</p><p>滚动行 7</p><p>滚动行 8</p>
+      <p>滚动行 9</p><p>滚动行 10</p><p>滚动行 11</p><p>滚动行 12</p>
+    </div>
+
+    <script>
+      // 同源 Cookie 读写；不依赖服务器。
+      document.cookie = "nd01_cookie=1; path=/; SameSite=Lax";
+      document.documentElement.dataset.cookie = document.cookie.includes("nd01_cookie=1")
+        ? "ok"
+        : "missing";
+      document.getElementById("submit-button").addEventListener("click", function () {
+        document.documentElement.dataset.submitted = "1";
+      });
+    </script>
+  </body>
+</html>

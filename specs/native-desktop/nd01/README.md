@@ -28,7 +28,7 @@ ND01 只回答“MyGo v0.10.0 能否在 Windows 上忠实承载 ZCode 的交互�
 | W3 列表/流式 | 10,000 行首帧只建 24 行；1,001 行流式每帧 22 行                             | [验证矩阵](qualification-matrix.md)         |
 | W4 终端      | 加载固定 Ghostty 库；ConPTY 输出、Unicode、1 MB 通过；**Ctrl+C 不中断程序** | [验证矩阵](qualification-matrix.md)         |
 | W5 可访问性  | 标题/输入框/按钮角色与名称、live region 公告可读                            | [验证矩阵](qualification-matrix.md)         |
-| W6 内容引擎  | B01–B03 采用共享 Chromium + 免费开源渲染器                                  | [内容引擎决策](content-engine-decisions.md) |
+| W6 内容引擎  | B01–B03 采用共享 Chromium + 免费开源渲染器；样本与验收合同已建立，实物保真未验证 | [内容引擎决策](content-engine-decisions.md)、[内容保真合同](content-fidelity.md) |
 | W7 所有权    | MyGo 主线程/goroutine 模型与 ZCode 映射                                     | [Ownership](ownership.md)                   |
 
 ## 本轮明确未完成
@@ -37,7 +37,7 @@ ND01 只回答“MyGo v0.10.0 能否在 Windows 上忠实承载 ZCode 的交互�
 - **DPI/多显示器**：本机当前 96 DPI（100%），未测 150%/200%、跨屏拖动和混合缩放；headless 缩放几何（1.0/1.5/2.0）已补测，但不代表真实显示器。
 - **屏幕阅读器**：只验证无窗口可访问性树，未用 Narrator/NVDA 实读。
 - **剪贴板/文件拖放/终端宽字符选区**：未做真实系统动作；headless 拖放与 OSC 52 写入路径已补测，系统剪贴板和系统级拖放仍未验证。
-- **B01–B03 实物**：CEF/Chromium 尚未接入，PDF/Office/Mermaid 的保真、选择、复制、搜索、导出未验证。
+- **B01–B03 实物**：CEF/Chromium 尚未接入，PDF/Office/Mermaid 的保真、选择、复制、搜索、导出未验证。样本集与验收合同见 [内容保真合同](content-fidelity.md)；样本只通过结构校验，不代表渲染通过。
 - **完整性能矩阵与两版对比**：只测了空壳窗口和合成列表/终端，未建立原版同场景基线。
 
 这些缺口使 ND01 不能标记完成；按任务书由后续实测和 ND02 补充，不能由本页的局部通过派生为原生功能通过。
@@ -47,5 +47,6 @@ ND01 只回答“MyGo v0.10.0 能否在 Windows 上忠实承载 ZCode 的交互�
 - [工具链与版本固定](toolchain.md)
 - [资格验证矩阵](qualification-matrix.md)
 - [B01–B03 内容引擎决策](content-engine-decisions.md)
+- [B01–B03 内容保真合同](content-fidelity.md)
 - [线程/所有权与首次测量](ownership.md)
 - [qualification 模块](../../../apps/zcode-native/qualification/README.md)

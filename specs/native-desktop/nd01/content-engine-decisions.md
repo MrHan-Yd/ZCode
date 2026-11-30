@@ -4,22 +4,31 @@
 
 ## 许可核对
 
-| 组件                    | 许可              | 结论                                        |
-| ----------------------- | ----------------- | ------------------------------------------- |
-| MyGo v0.10.0            | MIT               | 可用                                        |
-| Ghostty / libghostty-vt | MIT（Ghostty 源） | 可用，固定构建来源                          |
-| Chromium / CEF          | BSD-3             | 可用；仍需保留 Chromium 第三方许可与 NOTICE |
-| PDFium                  | BSD-3             | 可用，PDF 的原生免费选项                    |
-| pdfjs-dist              | Apache-2.0        | 可用，浏览器内核内 PDF 选项                 |
-| docx-preview            | Apache-2.0        | 可用                                        |
-| react-xlsx              | MIT               | 可用                                        |
-| pptx-renderer           | Apache-2.0        | 可用                                        |
-| mermaid / katex / shiki | MIT               | 可用                                        |
-| LibreOffice             | MPL-2.0           | 可用但体积大，作为 Office 备选              |
-| MuPDF                   | AGPL-3.0          | **排除**，与商业分发不兼容                  |
-| WebView2                | 专有可分发        | **不作为本轮主选**：不满足“免费开源”约束    |
+以下版本来自当前检出的 `packages/ui/package.json` 与实际安装的 `node_modules`，不是估计值。
 
-当前原版渲染器全部为 Apache/MIT，但它们依赖 DOM/JS；复用它们需要浏览器内核，这正是 B01 已放行的边界。
+| 组件                                       | 版本     | 许可       | 结论                                        |
+| ------------------------------------------ | -------- | ---------- | ------------------------------------------- |
+| MyGo                                       | 0.10.0   | MIT        | 可用                                        |
+| Ghostty / libghostty-vt                    | 固定构建 | MIT        | 可用，固定来源与 hash                       |
+| Chromium / CEF                             | 待固定   | BSD-3      | 可用；需保留 Chromium 第三方许可与 NOTICE   |
+| PDFium                                     | 可选     | BSD-3      | 可用，PDF 的原生免费选项                    |
+| pdfjs-dist                                 | 5.4.296  | Apache-2.0 | 可用，浏览器内核内 PDF 选项                 |
+| react-pdf                                  | 10.4.1   | MIT        | 可用，当前 PDF 视图封装                     |
+| docx-preview                               | 0.4.0    | Apache-2.0 | 可用，DOCX 当前渲染器                       |
+| @extend-ai/react-docx                      | 0.8.1    | MIT        | 可用，legacy DOC（WASM）当前渲染器          |
+| @extend-ai/react-xlsx                      | 0.16.0   | MIT        | 可用，Excel（WASM）当前渲染器               |
+| @aiden0z/pptx-renderer                     | 1.2.4    | Apache-2.0 | 可用，PPTX 当前渲染器                       |
+| @streamdown/mermaid                        | 1.0.2    | Apache-2.0 | 可用，包装 mermaid                          |
+| mermaid                                    | 11.14.0  | MIT        | 可用                                        |
+| @streamdown/math                           | 1.0.2    | Apache-2.0 | 可用，包装 katex / rehype-katex / remark-math |
+| katex                                      | 0.16.45  | MIT        | 可用                                        |
+| shiki                                      | 3.23.0   | MIT        | 可用                                        |
+| streamdown                                 | 2.5.0    | Apache-2.0 | 可用，当前 Markdown 流式渲染壳              |
+| LibreOffice                                | 可选     | MPL-2.0    | 可用但体积大，作为 Office 备选              |
+| MuPDF                                      | —        | AGPL-3.0   | **排除**，与商业分发不兼容                  |
+| WebView2                                   | —        | 专有可分发 | **排除**，不满足“免费开源”约束              |
+
+当前原版渲染器全部为 Apache/MIT，但依赖 DOM/JS；复用它们需要浏览器内核，这正是 B01 已放行的边界。逐项样本与验收要求见 [内容保真合同](content-fidelity.md)。
 
 ## B01：内置浏览器与元素选取
 
