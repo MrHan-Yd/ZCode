@@ -42,9 +42,13 @@ export type GithubChangeRequestUnavailableReason =
   | "timeout"
   | "unknown";
 
+export type GithubChangeRequestSource = "api" | "gh";
+
 export type GithubChangeRequestListResult =
   | {
       available: true;
+      /** 本次数据的来源：ZCode GitHub 账号 API 或本机 gh CLI。 */
+      source: GithubChangeRequestSource;
       repository: string | null;
       pullRequests: GithubChangeRequestSummary[];
     }

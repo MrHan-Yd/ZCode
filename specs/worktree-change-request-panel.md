@@ -131,7 +131,7 @@ type GithubChangeRequestUnavailableReason =
   | "unknown";
 
 type GithubChangeRequestListResult =
-  | { available: true; repository: string | null; pullRequests: GithubChangeRequestSummary[] }
+  | { available: true; source: "api" | "gh"; repository: string | null; pullRequests: GithubChangeRequestSummary[] }
   | { available: false; reason: GithubChangeRequestUnavailableReason; message: string };
 
 interface IGithubChangeRequestService {

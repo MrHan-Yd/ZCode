@@ -142,6 +142,8 @@ const zhCN: Record<string, string> = {
   "changeRequest.title": "变更请求",
   "changeRequest.repository": "仓库",
   "changeRequest.branch": "分支",
+  "changeRequest.source.api": "来源：GitHub API（ZCode 账号）",
+  "changeRequest.source.gh": "来源：GitHub CLI（gh）",
   "changeRequest.pullRequests": "Pull requests",
   "changeRequest.empty": "这个仓库还没有 Pull request。",
   "changeRequest.refresh": "刷新",

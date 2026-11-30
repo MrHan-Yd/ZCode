@@ -62,6 +62,7 @@ export type GithubApiListOutcome =
       kind: "ok";
       result: {
         available: true;
+        source: "api";
         repository: string | null;
         pullRequests: GithubChangeRequestSummary[];
       };
@@ -292,6 +293,7 @@ export function createGithubApiChangeRequest(
         kind: "ok",
         result: {
           available: true,
+          source: "api",
           repository: parsed.repository,
           pullRequests: parsed.pullRequests,
         },

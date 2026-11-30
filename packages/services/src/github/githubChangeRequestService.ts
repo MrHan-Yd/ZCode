@@ -85,6 +85,7 @@ export function createGithubChangeRequestService(
 
     return {
       available: true,
+      source: "gh",
       repository,
       pullRequests: parsePullRequestListJson(listResult.stdout),
     };

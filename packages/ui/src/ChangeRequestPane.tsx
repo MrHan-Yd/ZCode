@@ -139,7 +139,10 @@ export function ChangeRequestPane({
           className="rounded-xl border border-card-border bg-surface px-3 py-3 text-sm text-muted-foreground"
           data-testid={TID_CHANGE_REQUEST_UNAVAILABLE}
         >
-          {intl.formatMessage({ id: `changeRequest.unavailable.${result.reason}` })}
+          <div>{intl.formatMessage({ id: `changeRequest.unavailable.${result.reason}` })}</div>
+          {result.message ? (
+            <div className="mt-1 break-words text-[11px] opacity-70">{result.message}</div>
+          ) : null}
         </div>
       );
     }
@@ -161,6 +164,7 @@ export function ChangeRequestPane({
 
   const repository =
     state.status === "ready" && state.result.available ? state.result.repository : null;
+  const source = state.status === "ready" && state.result.available ? state.result.source : null;
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid={TID_CHANGE_REQUEST_PANE}>
@@ -193,6 +197,9 @@ export function ChangeRequestPane({
           <span>
             {intl.formatMessage({ id: "changeRequest.branch" })}: {branchName}
           </span>
+        ) : null}
+        {source ? (
+          <span>{intl.formatMessage({ id: `changeRequest.source.${source}` })}</span>
         ) : null}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">{body}</div>

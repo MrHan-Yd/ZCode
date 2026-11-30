@@ -151,6 +151,8 @@ const enUS: Record<string, string> = {
   "changeRequest.title": "Change requests",
   "changeRequest.repository": "Repository",
   "changeRequest.branch": "Branch",
+  "changeRequest.source.api": "via GitHub API (ZCode account)",
+  "changeRequest.source.gh": "via GitHub CLI (gh)",
   "changeRequest.pullRequests": "Pull requests",
   "changeRequest.empty": "No pull requests in this repository.",
   "changeRequest.refresh": "Refresh",
