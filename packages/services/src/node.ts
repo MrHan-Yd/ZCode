@@ -359,6 +359,8 @@ import { createGitCheckpointService } from "./git/gitCheckpointService.js";
 import { createGitWorktreeService } from "./git/gitWorktreeService.js";
 import { createGitWorktreeRepo } from "./git/repo/gitWorktreeRepo.js";
 import { createGithubChangeRequestService } from "./github/githubChangeRequestService.js";
+import { createGithubApiChangeRequest } from "./github/githubApiChangeRequest.js";
+import { createGitRemoteRepositoryResolver } from "./github/repositoryResolver.js";
 import { createGhCommandProvider } from "./github/providers/ghCommandProvider.js";
 import { createGithubTokenProvider } from "./github/githubTokenProvider.js";
 import { createSystemService } from "./system/systemService.js";
@@ -2412,6 +2414,13 @@ export function createLocalServices(options: {
     fetchImpl: hostApiNetworkTransport.fetch,
   });
   const githubChangeRequestService = createGithubChangeRequestService({
+    // 优先用 ZCode 已登录的 GitHub 账号直接调 GraphQL，不要求安装 gh；
+    // 没有账号或调用失败时再回退到本机 gh CLI。
+    api: createGithubApiChangeRequest({
+      tokenProvider: githubTokenProvider,
+      resolveRepository: createGitRemoteRepositoryResolver(gitCommandProvider),
+      fetchImpl: hostApiNetworkTransport.fetch,
+    }),
     provider: createGhCommandProvider({
       getToken: async () => {
         const result = await githubTokenProvider.getAccessToken();

@@ -161,6 +161,8 @@ const zhCN: Record<string, string> = {
     "这台机器没有安装 GitHub CLI（gh）。安装后即可查看 Pull request。",
   "changeRequest.unavailable.gh-not-authenticated":
     "GitHub CLI 尚未登录。请在这台机器执行 `gh auth login`。",
+  "changeRequest.unavailable.github-not-configured":
+    "没有可用的 GitHub 凭据：账号可能没有仓库权限，或本机 GitHub CLI（gh）不可用。请在 设置 → 同步配置 登录 GitHub（公开仓库可直接使用，私有仓库需要 gh 或仓库权限），或安装并登录 gh。",
   "changeRequest.unavailable.not-github-repository": "当前工作区没有连接 GitHub 仓库。",
   "changeRequest.unavailable.timeout": "GitHub 请求超时，请稍后重试。",
   "changeRequest.unavailable.unknown": "无法读取 Pull request。",

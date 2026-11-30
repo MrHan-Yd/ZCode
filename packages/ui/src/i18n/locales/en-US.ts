@@ -170,6 +170,8 @@ const enUS: Record<string, string> = {
     "GitHub CLI (gh) is not installed on this host. Install gh to see pull requests.",
   "changeRequest.unavailable.gh-not-authenticated":
     "GitHub CLI is not signed in. Run `gh auth login` on this host.",
+  "changeRequest.unavailable.github-not-configured":
+    "No usable GitHub credentials: the connected account may lack repository access, or GitHub CLI (gh) is unavailable. Sign in to GitHub in Settings → Sync (public repositories work immediately; private ones need gh or repository permission), or install and sign in to gh.",
   "changeRequest.unavailable.not-github-repository":
     "This workspace is not connected to a GitHub repository.",
   "changeRequest.unavailable.timeout": "GitHub request timed out. Try again later.",

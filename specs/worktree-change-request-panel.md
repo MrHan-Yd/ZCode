@@ -14,8 +14,8 @@ DSH 的 `@deepseek-ai/dsh-experimental-forge-bundle` 为 Git 仓库中的 Sessio
 4. **目录与分支**：默认目录 `~/.zcode/worktrees/<repo-hash>/<slug>`，分支名 `zcode/<yyyyMMdd-HHmmss>`，从当前 HEAD 创建。目录已存在、分支冲突或权限失败时返回稳定错误码，不覆盖任何已有目录。
 5. **不复制未提交改动**：worktree 从 HEAD 创建，未提交改动不出现在新会话中。UI 必须说明这一点。MVP 不自动删除 worktree。
 6. **冷恢复保持 cwd**：创建会话时把 worktree 路径持久化为 `session_entry` 的 `runtime/working_directory`。恢复时若目录仍存在则继续使用；不存在则回退仓库根并给出告警，不阻塞会话。
-7. **变更请求面板只读**：通过 Host 本地 `gh` CLI 读取 `pr list` / `repo view`，不创建、合并或编辑 PR。`gh` 未安装、未登录、非 GitHub 仓库或超时都必须降级为「只显示分支 + 提示」，不阻塞会话。
-8. **远程边界**：`gh` 服务注册在每个 workspace Host 上，随 workspace 走；远程 workspace 读取远端机器的 `gh` 与账号状态，不把远端路径拿到本机查询。`gitWorktreeService` 同样随 workspace Host 走：远程 workspace 的 worktree 创建在远端机器上，返回远端路径。
+7. **变更请求面板只读**：优先使用 ZCode 已登录的 GitHub 账号直接调用 GitHub GraphQL API（`owner/repo` 从 git `origin` 解析）；没有账号或调用失败时，回退到 Host 的 `gh` CLI。不创建、合并或编辑 PR。两种数据源都不可用时降级为「只显示分支 + 提示」，不阻塞会话。
+8. **远程边界**：GitHub API 与 `gh` 都注册在每个 workspace Host 上，随 workspace 走；远程 workspace 使用远端机器的凭据与命令，不把远端路径拿到本机查询。`gitWorktreeService` 同样随 workspace Host 走：远程 workspace 的 worktree 创建在远端机器上，返回远端路径。
 9. **面板可见性**：只有活动会话的 cwd 位于 Git 仓库时才渲染头部入口；非 Git 会话不显示。侧栏 tab 按 `workspaceKey` 隔离。
 10. **文件树与 Git 面板不跟随 worktree**（MVP 已知限制）：工作区文件树、Git 面板仍以仓库根为根；面板需显式展示会话 worktree 路径与分支。
 
@@ -43,8 +43,9 @@ draft(toggle) ──send──▶ gitWorktreeService.create
                           ▼
                    session_entry[runtime/working_directory] = worktree
 
-header button ─▶ side pane tab ─▶ changeRequestStore ─▶ IGithubChangeRequestService
-                                                        └─ gh pr list --json (只读)
+header button ─▶ side pane tab ─▶ useGithubChangeRequest ─▶ IGithubChangeRequestService
+                                                              ├─ GitHub GraphQL API（ZCode 账号 token）
+                                                              └─ gh pr list --json（兜底）
 ```
 
 ## 接口
@@ -138,6 +139,9 @@ interface IGithubChangeRequestService {
 }
 ```
 
+数据源顺序：`GitHub GraphQL API（ZCode 账号 token）` → `gh CLI` → `available: false`。
+API 路径从 `git remote get-url origin` 解析 `owner/repo`；非 `github.com` 直接判定 `not-github-repository`。
+
 ## 验收场景
 
 1. Git 仓库草稿态打开 Worktree 并发送：会话 `pwd` 为 worktree，分支为新建 `zcode/*`，`workspacePath` 仍为仓库根。
@@ -145,7 +149,7 @@ interface IGithubChangeRequestService {
 3. worktree 目录已存在 / 分支冲突 / 权限失败：显示稳定错误，不创建会话，草稿保留。
 4. 冷恢复后 cwd 仍为 worktree；worktree 被删除时回退仓库根并提示。
 5. Git 会话显示头部入口；点击打开侧栏「变更请求」tab；非 Git 会话不显示。
-6. `gh` 已登录：显示 PR 列表、checks 汇总、review 结论；未安装 / 未登录 / 非 GitHub：只显示分支与提示。
+6. ZCode GitHub 账号已登录（或 `gh` 已登录）：显示 PR 列表、checks 汇总、review 结论；两者都不可用：只显示分支与提示。
 7. 切换工作区或关闭会话后，标签页与缓存按 `workspaceKey` 隔离。
 8. 桌面与 Web 均可创建 worktree 会话；远程 workspace 的 worktree 与 `gh` 查询都在远端 Host 执行。
 9. 旧客户端（不带 `workingDirectory`）创建会话行为不变；新字段缺省时 cwd 等于 `workspacePath`。
@@ -163,5 +167,5 @@ interface IGithubChangeRequestService {
 - 文件树、Git 面板仍以仓库根为根，不跟随 worktree。
 - 变更请求面板展示仓库根分支与仓库级 PR 列表，MVP 未按 worktree 分支过滤。
 - worktree 不包含未提交改动，且不会自动清理。
-- `gh` 只支持 `github.com` 与本地 workspace，不做写操作。
+- 变更请求只支持 `github.com` 与本地 workspace，不做写操作；GitLab/Gitee 等不支持。
 - 不实现 DSH/Cordis bundle 加载。

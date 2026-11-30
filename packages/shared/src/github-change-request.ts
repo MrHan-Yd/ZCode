@@ -37,6 +37,7 @@ export interface GithubChangeRequestSummary {
 export type GithubChangeRequestUnavailableReason =
   | "gh-not-installed"
   | "gh-not-authenticated"
+  | "github-not-configured"
   | "not-github-repository"
   | "timeout"
   | "unknown";

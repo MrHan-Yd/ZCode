@@ -48,7 +48,7 @@ function asString(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
-function mapState(value: unknown, isDraft: boolean): GithubChangeRequestState {
+export function mapPullRequestState(value: unknown, isDraft: boolean): GithubChangeRequestState {
   if (isDraft) return "draft";
   const normalized = asString(value).toLowerCase();
   if (normalized === "merged" || normalized === "closed" || normalized === "open") {
@@ -127,7 +127,7 @@ export function parsePullRequestListJson(stdout: string): GithubChangeRequestSum
       number,
       title: asString(raw.title),
       url: asString(raw.url),
-      state: mapState(raw.state, isDraft),
+      state: mapPullRequestState(raw.state, isDraft),
       headRefName: asString(raw.headRefName),
       baseRefName: asString(raw.baseRefName),
       author: raw.author?.login ?? null,
