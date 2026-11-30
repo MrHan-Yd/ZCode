@@ -2,6 +2,7 @@
 import { createUuid, type BrowserTabResidencyState } from "@zcode/shared";
 import { inferMediaPreview, isPptxPreviewPath, type CodeViewerSource } from "@/lib/codeViewer.js";
 import { normalizeCodeViewerSource } from "@/lib/codeViewerSource.js";
+import { WORKTREE_CHANGE_REQUEST_ENABLED } from "@/lib/experimentalWorktreeChangeRequest.js";
 
 export interface BrowserSidePaneTab {
   id: string;
@@ -579,7 +580,12 @@ export function normalizeWorkspaceSidePaneState(
 
   // Treemapping 当前需要从侧边栏隐藏。旧版本可能已经把 treemapping tab
   // 写进了 workspace 级 side pane 记忆，这里在状态边界统一过滤，避免恢复后入口继续出现。
-  const filteredTabs = current.tabs.filter((tab) => tab.type !== "treemapping");
+  // 变更请求面板同理：实验开关关闭时丢弃旧 tab，避免恢复出一个只剩隐藏 tab 的空侧栏。
+  const filteredTabs = current.tabs.filter(
+    (tab) =>
+      tab.type !== "treemapping" &&
+      (WORKTREE_CHANGE_REQUEST_ENABLED || tab.type !== "change-request"),
+  );
   if (filteredTabs.length === 0) {
     return null;
   }
@@ -1122,6 +1128,7 @@ function getVisibleSidePaneTabsByScope(
 ): WorkspaceSidePaneTab[] {
   const ownerKey = sidePaneOwnerKey(scope.ownerTaskId);
   return tabs.filter((tab) => {
+    if (!WORKTREE_CHANGE_REQUEST_ENABLED && tab.type === "change-request") return false;
     if (!sidePaneTabMatchesWorkspace(tab, scope.workspaceKey)) return false;
     if (isWorkspaceGlobalSidePaneTab(tab)) return true;
     if (tab.type === "browser-use") return tab.sessionId === scope.ownerTaskId;
@@ -1921,6 +1928,9 @@ export function isSidePaneTabVisibleForParent(
   tab: WorkspaceSidePaneTab,
   parentSessionId: string | null,
 ): boolean {
+  if (!WORKTREE_CHANGE_REQUEST_ENABLED && tab.type === "change-request") {
+    return false;
+  }
   if (tab.type === "browser-use") {
     return tab.sessionId === parentSessionId;
   }

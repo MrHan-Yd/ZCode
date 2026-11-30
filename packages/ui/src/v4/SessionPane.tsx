@@ -104,6 +104,7 @@ import {
   type ComposerSubmissionConfig,
 } from "@/v4/composer/composerSubmissionConfig.js";
 import { useCreateGitWorktree } from "@/hooks/useGitWorktree.js";
+import { WORKTREE_CHANGE_REQUEST_ENABLED } from "@/lib/experimentalWorktreeChangeRequest.js";
 import { V4ComposerWorktreeControl } from "@/v4/composer/V4ComposerWorktreeControl.js";
 import { projectSessionConfigToTaskConfigOptions } from "@/v4/composer/sessionConfigTaskCache.js";
 import { useDraftSessionPrewarm } from "@/v4/composer/useDraftSessionPrewarm.js";
@@ -1279,7 +1280,8 @@ export function SessionPane({
     remoteSessionId,
   });
   const worktreeCwdRef = useRef<string | null>(null);
-  const worktreeEnabled = sessionId === null && composerDraft.worktreeEnabled === true;
+  const worktreeEnabled =
+    WORKTREE_CHANGE_REQUEST_ENABLED && sessionId === null && composerDraft.worktreeEnabled === true;
   useEffect(() => {
     // 会话切换或关闭开关后，旧 worktree 路径不再属于下一份草稿。
     worktreeCwdRef.current = null;
@@ -4802,7 +4804,7 @@ export function SessionPane({
 
   const worktreeControl = useMemo(
     () =>
-      isDraft && !readOnly ? (
+      WORKTREE_CHANGE_REQUEST_ENABLED && isDraft && !readOnly ? (
         <V4ComposerWorktreeControl
           workspacePath={workspacePath}
           workspaceIdentity={workspaceIdentity}

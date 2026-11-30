@@ -4,9 +4,16 @@ import {
   activateChangeRequestSidePane,
   closeChangeRequestSidePane,
   getActiveSidePaneTab,
+  getVisibleSidePaneTabs,
   toggleChangeRequestSidePane,
   type WorkspaceSidePaneState,
 } from "../src/lib/workspaceSidePane.js";
+
+test("change-request tab：实验开关关闭时不参与可见性计算", () => {
+  const opened = activateChangeRequestSidePane(null);
+  assert.equal(opened.tabs.length, 1);
+  assert.equal(getVisibleSidePaneTabs(opened, "__draft__").length, 0);
+});
 
 test("change-request tab：打开后成为活动 tab，再次 toggle 关闭", () => {
   const opened = activateChangeRequestSidePane(null);

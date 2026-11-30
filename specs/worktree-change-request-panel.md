@@ -6,6 +6,10 @@ DSH 的 `@deepseek-ai/dsh-experimental-forge-bundle` 为 Git 仓库中的 Sessio
 
 参考实现：`@deepseek-ai/dsh-experimental-forge-bundle`（MIT，`deepseek-harness` 的 `packages/experimental/forge-bundle`）。本仓库不引入其依赖，也不实现 Cordis/DSH 兼容层。
 
+## 当前状态
+
+用户入口当前通过 `packages/ui/src/lib/experimentalWorktreeChangeRequest.ts` 的 `WORKTREE_CHANGE_REQUEST_ENABLED = false` 隐藏：composer 不渲染 Worktree 开关，标题栏不渲染变更请求入口，侧栏残留 tab 不参与可见性并在状态恢复时丢弃。实现、协议与后端服务保留，后续把开关改为 `true` 即可恢复。
+
 ## 产品规则
 
 1. **Worktree 只作用于新会话的草稿态**。已存在的会话不迁移目录；切换会话不改变 worktree。

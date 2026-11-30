@@ -6,6 +6,7 @@ import type { WorkspaceHeaderActionSectionProps } from "@/WorkspaceHeaderSection
 import { WorkspaceHelpMenuButton } from "@/WorkspaceHelpMenuButton.js";
 import { WorkspaceGitToolsEntry } from "@/WorkspaceGitToolsEntry.js";
 import { WorkspaceChangeRequestEntry } from "@/WorkspaceChangeRequestEntry.js";
+import { WORKTREE_CHANGE_REQUEST_ENABLED } from "@/lib/experimentalWorktreeChangeRequest.js";
 import { WorkspaceStatusEntry } from "@/WorkspaceStatusEntry.js";
 import { ConversationShareMenu } from "@/ConversationShareMenu.js";
 import { DesktopWindowControls } from "@/DesktopWindowControls.js";
@@ -96,7 +97,7 @@ export function WorkspaceHeaderActionSection({
       ) : null}
       {/* 会话状态入口紧邻 Git 图标右侧：有 active session 就常驻，点击唤醒/收起状态面板。
           面板内容由 SessionPane 提供，这里只负责唤醒（与 Git 工具同一套交互）。 */}
-      {activeSessionId && gitTools && onToggleChangeRequest ? (
+      {WORKTREE_CHANGE_REQUEST_ENABLED && activeSessionId && gitTools && onToggleChangeRequest ? (
         <WorkspaceChangeRequestEntry
           open={changeRequestOpen}
           onToggle={onToggleChangeRequest}
