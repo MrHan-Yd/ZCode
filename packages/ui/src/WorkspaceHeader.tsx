@@ -53,6 +53,8 @@ export function WorkspaceHeader({
   onGitToolsPanelOpenChange,
   gitWorktreeReviewSourceId,
   onOpenGitReview,
+  changeRequestOpen = false,
+  onToggleChangeRequest,
   isMacDesktop,
   isMacFullscreen,
   isWindowsDesktop,
@@ -104,6 +106,8 @@ export function WorkspaceHeader({
   onGitToolsPanelOpenChange?: (open: boolean) => void;
   gitWorktreeReviewSourceId?: GitChangeSourceId | null;
   onOpenGitReview?: (sourceId?: GitChangeSourceId) => void;
+  changeRequestOpen?: boolean;
+  onToggleChangeRequest?: () => void;
   isMacDesktop?: boolean;
   isMacFullscreen?: boolean;
   isWindowsDesktop?: boolean;
@@ -239,6 +243,8 @@ export function WorkspaceHeader({
           activeTaskChangeSummary={activeTaskChangeSummary}
           onRefreshGit={onRefreshGit}
           onOpenGitReview={onOpenGitReview}
+          changeRequestOpen={changeRequestOpen}
+          onToggleChangeRequest={onToggleChangeRequest}
           // 面板操作按钮沿用 macOS 紧凑样式，Windows/Linux 窗控跟随最右侧 Header。
           onSelectedEditorChange={setSelectedEditor}
         />

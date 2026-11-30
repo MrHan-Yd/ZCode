@@ -30,6 +30,11 @@ export interface V4ComposerDraft {
   subagentPool?: string[];
   /** 用户显式操作过编排；用于阻止运行时查询结果覆盖用户意图。 */
   orchestrationTouched?: boolean;
+  /**
+   * 下一次新会话是否在独立 worktree 中运行。
+   * 只影响草稿态首发；会话创建后不再读取，也不写入已有会话 scope。
+   */
+  worktreeEnabled?: boolean;
   /** 首次分享导入等待公共新任务初始化；不能由空 Session snapshot 抢先填充。 */
   initializeFromNewTask?: true;
   updatedAt: number;
@@ -154,6 +159,9 @@ function readDraft(value: unknown): V4ComposerDraft | null {
     ...(typeof value.orchestrationEnabled === "boolean"
       ? { orchestrationEnabled: value.orchestrationEnabled }
       : {}),
+    ...(typeof value.worktreeEnabled === "boolean"
+      ? { worktreeEnabled: value.worktreeEnabled }
+      : {}),
     ...(subagentPool && subagentPool.length > 0 ? { subagentPool: subagentPool.slice(0, 8) } : {}),
     ...(value.orchestrationTouched === true ? { orchestrationTouched: true } : {}),
     ...(value.initializeFromNewTask === true && !mode.success
@@ -212,6 +220,7 @@ export function persistV4ComposerDraft(
     !draft.mode &&
     !draft.modelSelection &&
     !draft.orchestrationEnabled &&
+    !draft.worktreeEnabled &&
     !draft.subagentPool?.length &&
     !draft.initializeFromNewTask
   ) {

@@ -90,4 +90,8 @@ export interface WorkspaceHeaderActionSectionProps {
   activeTaskChangeSummary?: ZCodeTaskChangeSummary | null;
   onRefreshGit?: () => void;
   onOpenGitReview?: (sourceId?: GitChangeSourceId) => void;
+  /** 变更请求面板是否打开；仅在 Git 会话渲染入口。 */
+  changeRequestOpen?: boolean;
+  /** 切换变更请求面板。 */
+  onToggleChangeRequest?: () => void;
 }

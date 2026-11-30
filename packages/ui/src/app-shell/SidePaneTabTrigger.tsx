@@ -8,6 +8,7 @@ import {
   BugIcon,
   FileCode2Icon,
   FileDiffIcon,
+  GitPullRequestIcon,
   MapIcon,
   MessageSquareTextIcon,
   ListTreeIcon,
@@ -312,6 +313,10 @@ export function SidePaneTabIcon({ tab }: { tab: WorkspaceSidePaneTab }) {
     return <FileDiffIcon className="size-3.5" />;
   }
 
+  if (tab.type === "change-request") {
+    return <GitPullRequestIcon className="size-3.5" />;
+  }
+
   if (tab.type === "treemapping") {
     return <MapIcon className="size-3.5" />;
   }
@@ -518,6 +523,10 @@ export function getSidePaneTabTitle(
 
   if (tab.type === "git") {
     return formatMessage({ id: "sidePane.review" });
+  }
+
+  if (tab.type === "change-request") {
+    return formatMessage({ id: "sidePane.changeRequest" });
   }
 
   if (tab.type === "treemapping") {

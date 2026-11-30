@@ -310,6 +310,7 @@ export const WorkspaceShellLayout = memo(function WorkspaceShellLayoutComponent(
   handleOpenDeveloperTools,
   handleOpenTerminalTab,
   handleToggleGit,
+  handleToggleChangeRequest,
   handleOpenGitReview,
   handleToggleSidePane,
   handleOpenBrowserUrl,
@@ -1771,6 +1772,12 @@ export const WorkspaceShellLayout = memo(function WorkspaceShellLayoutComponent(
                           isTerminalOpen={isTerminalOpen}
                           isSidePaneOpen={isSidePaneOpen}
                           onRefreshGit={handleRefreshGit}
+                          changeRequestOpen={
+                            isSidePaneOpen &&
+                            (sidePaneState?.tabs.some((tab) => tab.type === "change-request") ??
+                              false)
+                          }
+                          onToggleChangeRequest={handleToggleChangeRequest}
                           onToggleTerminal={handleToggleTerminal}
                           onToggleBrowser={handleToggleBrowser}
                           onToggleSidePane={handleToggleSidePane}

@@ -50,6 +50,8 @@ export { useZCodeAgentService } from "./useZCodeAgentService.js";
 export { useGitAutoRefresh } from "./useGitAutoRefresh.js";
 export { useGitRepository } from "./useGitRepository.js";
 export { useGitActions } from "./useGitActions.js";
+export { useGitWorktree, useCreateGitWorktree } from "./useGitWorktree.js";
+export { useGithubChangeRequest } from "./useGithubChangeRequest.js";
 // workspace provider 配置路径
 export { useTaskNativeSessionLogFile } from "./useTaskNativeSessionLogFile.js";
 export { useTaskSessionFilePath } from "./useTaskSessionFilePath.js";

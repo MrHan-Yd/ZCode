@@ -229,6 +229,7 @@ export function App({
     handleToggleBrowser,
     handleOpenBrowserTab,
     handleToggleGit,
+    handleToggleChangeRequest,
     handleOpenGit,
     handleOpenTreemapping,
     handleOpenWhiteboard,
@@ -1244,6 +1245,7 @@ export function App({
         handleOpenDeveloperTools={handleOpenDeveloperTools}
         handleOpenTerminalTab={handleOpenTerminalTabIfWritable}
         handleToggleGit={handleToggleGitIfWritable}
+        handleToggleChangeRequest={handleToggleChangeRequest}
         handleToggleSidePane={handleToggleSidePane}
         handleOpenBrowserUrl={handleOpenBrowserUrl}
         handleOpenCodeViewer={handleOpenCodeViewerIfWritable}

@@ -43,6 +43,7 @@
     "test/fixtures/gitGraphFiltersRaces.ts",
     "test/fixtures/gitGraphFiltersService.ts",
     "test/gitToolsEntryVisibility.test.ts",
+    "test/changeRequestSidePane.test.ts",
     "test/gitToolsModel.test.ts",
     "test/statusPanelOverlayStore.test.ts",
     "test/statusPanelSendAutoOpen.test.ts",

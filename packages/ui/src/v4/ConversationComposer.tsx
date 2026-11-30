@@ -387,6 +387,8 @@ interface ConversationComposerProps {
    * 仅草稿态由宿主下发；会话建立后为空。
    */
   contextHeader?: ReactNode;
+  /** 草稿态 Worktree 开关；由 SessionPane 注入，非草稿或非 Git 工作区不渲染。 */
+  worktreeControl?: ReactNode;
   /** 居中草稿布局（旧 shouldUseCenteredDraftChatLayout）：收窄 max-w-2xl、去 sticky。 */
   centered?: boolean;
   /**
@@ -508,6 +510,7 @@ function ConversationComposerImpl({
   createSubmissionFromComposer,
   telemetryDraftConfig,
   contextHeader,
+  worktreeControl,
   centered = false,
   blockingRequestId = null,
   disabled = false,
@@ -2202,6 +2205,7 @@ function ConversationComposerImpl({
   const leadingActionsNode = useMemo(
     () => (
       <>
+        {worktreeControl}
         <V4ComposerModeSwitch
           workspacePath={workspacePath}
           workspaceIdentity={workspaceIdentity}
@@ -2251,6 +2255,7 @@ function ConversationComposerImpl({
       snapshot?.backgroundWorks,
       workspaceIdentity,
       workspacePath,
+      worktreeControl,
     ],
   );
   const isBlockedByInteraction = blockingRequestId !== null;

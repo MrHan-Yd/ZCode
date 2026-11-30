@@ -55,6 +55,7 @@ import {
   syncSubagentSessionSidePaneTabs,
   toggleBrowserSidePane,
   toggleGitSidePane,
+  toggleChangeRequestSidePane,
   updateBrowserSidePaneTab,
   stampSidePaneTabsOwnership,
   type BrowserSidePaneMetadata,
@@ -719,6 +720,27 @@ export function useAppPanels(options: {
     });
   }, [
     isOfficeMode,
+    commitOpenedSidePaneState,
+    revealSidePaneForCurrentOwner,
+    syncSidePaneCollapsedWithTabs,
+    workspaceAbsPath,
+  ]);
+
+  const handleToggleChangeRequest = useCallback(() => {
+    commitOpenedSidePaneState((current) => {
+      const closingActive = getActiveSidePaneTab(current)?.type === "change-request";
+      const next = toggleChangeRequestSidePane(current);
+      if (closingActive) {
+        syncSidePaneCollapsedWithTabs(next);
+      } else {
+        revealSidePaneForCurrentOwner();
+      }
+      logger.info(
+        `[App] 切换变更请求面板 workspace=${workspaceAbsPath} tabs=${next?.tabs.length ?? 0}`,
+      );
+      return next;
+    });
+  }, [
     commitOpenedSidePaneState,
     revealSidePaneForCurrentOwner,
     syncSidePaneCollapsedWithTabs,
@@ -1584,6 +1606,7 @@ export function useAppPanels(options: {
     handleOpenBrowserTab,
     handleToggleGit,
     handleOpenGit,
+    handleToggleChangeRequest,
     handleOpenTreemapping,
     handleOpenWhiteboard,
     handleOpenDeveloperTools,

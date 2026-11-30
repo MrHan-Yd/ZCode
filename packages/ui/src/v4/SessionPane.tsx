@@ -103,8 +103,10 @@ import {
   createComposerSubmissionConfig,
   type ComposerSubmissionConfig,
 } from "@/v4/composer/composerSubmissionConfig.js";
-import { useDraftSessionPrewarm } from "@/v4/composer/useDraftSessionPrewarm.js";
+import { useCreateGitWorktree } from "@/hooks/useGitWorktree.js";
+import { V4ComposerWorktreeControl } from "@/v4/composer/V4ComposerWorktreeControl.js";
 import { projectSessionConfigToTaskConfigOptions } from "@/v4/composer/sessionConfigTaskCache.js";
+import { useDraftSessionPrewarm } from "@/v4/composer/useDraftSessionPrewarm.js";
 import { useDraftRuntimeRebuildGate } from "@/v4/composer/useDraftRuntimeRebuildGate.js";
 import { useDraftModelReadinessGate } from "@/v4/composer/useDraftModelReadinessGate.js";
 import { useSettings } from "@/hooks/useSettingService.js";
@@ -1254,6 +1256,7 @@ export function SessionPane({
     handleDraftSetOrchestrationEnabled,
     handleDraftSetOrchestrationTeam,
     handleDraftSeedOrchestration,
+    handleDraftSetWorktreeEnabled,
     promoteComposerDraft,
     captureAcceptedModelSelection,
     replaceComposerDraft,
@@ -1268,6 +1271,36 @@ export function SessionPane({
     modelSelectionService,
     registerModelSelection: focused && telemetryVisible && !readOnly && !selectionSideChat,
   });
+  // 草稿态 Worktree：开关只写 draft；真正的 worktree 在发送首条消息前创建，
+  // 路径仅作为 createSession 的 workingDirectory，workspaceKey 仍指向仓库根。
+  const createDraftWorktree = useCreateGitWorktree({
+    workspacePath,
+    workspaceIdentity,
+    remoteSessionId,
+  });
+  const worktreeCwdRef = useRef<string | null>(null);
+  const worktreeEnabled = sessionId === null && composerDraft.worktreeEnabled === true;
+  useEffect(() => {
+    // 会话切换或关闭开关后，旧 worktree 路径不再属于下一份草稿。
+    worktreeCwdRef.current = null;
+  }, [sessionId, worktreeEnabled]);
+  const ensureDraftWorktree = useCallback(async (): Promise<boolean> => {
+    if (!worktreeEnabled) return true;
+    if (worktreeCwdRef.current) return true;
+    try {
+      const created = await createDraftWorktree();
+      if (!created.ok) {
+        toast(created.message);
+        return false;
+      }
+      worktreeCwdRef.current = created.path;
+      return true;
+    } catch (error) {
+      toast(error instanceof Error ? error.message : String(error));
+      return false;
+    }
+  }, [createDraftWorktree, worktreeEnabled]);
+
   const modelSelectionView =
     modelSelectionRead.state.status === "ready" ? modelSelectionRead.state.view : null;
   const draftModelSelectionRevisionRef = useRef<number | null>(null);
@@ -2481,7 +2514,7 @@ export function SessionPane({
   // pane 未绑定会话时后台建 phase=draft 会话作预热载体：配置写 CAS 直达、首发复用。
   // 对外绑定语义不变（shell activeTaskId 仍 null），预热会话只是 pane 内部 effective 订阅目标。
   const { binding: prewarmBinding } = useDraftSessionPrewarm({
-    enabled: sessionId === null && draftAgentStartupAllowed,
+    enabled: sessionId === null && draftAgentStartupAllowed && !worktreeEnabled,
     workspaceKey,
     paneId,
     invalidationVersion: draftRuntimeInvalidationVersion,
@@ -2731,6 +2764,10 @@ export function SessionPane({
     ) => {
       let onAcceptedSelection: (() => void) | undefined;
       const dispatchSubmissionCommand = async (...args: Parameters<typeof dispatchCommand>) => {
+        if (args[0] === "createSession" && worktreeCwdRef.current) {
+          // 只注入执行 cwd；workspaceId 仍是仓库根，避免把 worktree 当成新 workspace。
+          args[1] = { ...args[1], workingDirectory: worktreeCwdRef.current };
+        }
         const ack = await dispatchCommand(...args);
         acceptStatusPanelSend(statusPanelTicket, args[0], args[1], args[2], ack);
         // 在原 accepted 边界写回推荐选择，早于新 Session 的草稿转移；失败不改用户意图。
@@ -2764,6 +2801,11 @@ export function SessionPane({
       }
 
       if (!(await ensureDraftModelReadyForSend())) {
+        return "blocked" as const;
+      }
+
+      // worktree 必须在任何 createSession 之前建好：失败就中止发送并保留草稿。
+      if (!(await ensureDraftWorktree())) {
         return "blocked" as const;
       }
 
@@ -2880,7 +2922,8 @@ export function SessionPane({
           );
           return;
         }
-        const prewarm = prewarmBindingRef.current;
+        // worktree 会话必须走 createSession 注入 cwd；预热会话没有 worktree 路径。
+        const prewarm = worktreeEnabled ? null : prewarmBindingRef.current;
         if (prewarm?.beginPromotion()) {
           try {
             const consumed = await dispatchSlashCommand(
@@ -2957,7 +3000,8 @@ export function SessionPane({
       if (!sessionId) {
         // 草稿附件在 composer 中已绑定预热 session 完成预传。
         // 这里只提交 ready ref，禁止在 send click 内再启动上传。
-        const prewarm = prewarmBindingRef.current;
+        // worktree 会话必须走 createSession 注入 cwd；预热会话没有 worktree 路径。
+        const prewarm = worktreeEnabled ? null : prewarmBindingRef.current;
         if (prewarm?.beginPromotion()) {
           try {
             await syncOrchestrationBeforeSend(prewarm.sessionId);
@@ -3139,6 +3183,7 @@ export function SessionPane({
       captureAcceptedModelSelection,
       dispatchSlashCommand,
       ensureDraftModelReadyForSend,
+      ensureDraftWorktree,
       availableSelectionSideSlashCommandNames,
       appSlashCommands,
       appFollowupMode,
@@ -3155,6 +3200,7 @@ export function SessionPane({
       workspaceIdentity,
       workspaceKey,
       workspacePath,
+      worktreeEnabled,
     ],
   );
 
@@ -4754,6 +4800,28 @@ export function SessionPane({
       });
   }, [dispatchCommand, handleDraftSessionCreated, recoverableCommand, workspaceKey]);
 
+  const worktreeControl = useMemo(
+    () =>
+      isDraft && !readOnly ? (
+        <V4ComposerWorktreeControl
+          workspacePath={workspacePath}
+          workspaceIdentity={workspaceIdentity}
+          remoteSessionId={remoteSessionId}
+          enabled={composerDraft.worktreeEnabled === true}
+          onEnabledChange={handleDraftSetWorktreeEnabled}
+        />
+      ) : undefined,
+    [
+      composerDraft.worktreeEnabled,
+      handleDraftSetWorktreeEnabled,
+      isDraft,
+      readOnly,
+      remoteSessionId,
+      workspaceIdentity,
+      workspacePath,
+    ],
+  );
+
   // subagent 右侧 child tab 是观察视图；复用普通 SessionPane 时
   // 若仍创建 composer，会让用户误以为可以直接向 child session 继续输入。
   const composerNode = readOnly ? null : (
@@ -4774,6 +4842,7 @@ export function SessionPane({
       updateComposerContent={updateComposerContent}
       createSubmissionFromComposer={createSubmissionFromComposer}
       contextHeader={isDraft ? draftComposerHeader : undefined}
+      worktreeControl={worktreeControl}
       centered={isDraft}
       blockingRequestId={blockingInteractionId}
       listenAddToChatEvents={focused}

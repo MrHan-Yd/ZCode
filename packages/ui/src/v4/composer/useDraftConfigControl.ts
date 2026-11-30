@@ -105,6 +105,8 @@ interface DraftConfigControl {
   handleDraftSetOrchestrationTeam: (team: readonly string[]) => void;
   /** 从运行时查询种子恢复；用户显式操作后不再覆盖。 */
   handleDraftSeedOrchestration: (input: { enabled: boolean; team: readonly string[] }) => void;
+  /** 下一次新会话是否在 worktree 中运行；只写草稿，不触碰已有会话。 */
+  handleDraftSetWorktreeEnabled: (enabled: boolean) => void;
 }
 
 export function useDraftConfigControl(params: {
@@ -523,6 +525,17 @@ export function useDraftConfigControl(params: {
     [updateComposerDraft],
   );
 
+  const handleDraftSetWorktreeEnabled = useCallback(
+    (enabled: boolean) => {
+      updateComposerDraft((current) => ({
+        ...current,
+        worktreeEnabled: enabled,
+        initializeFromNewTask: undefined,
+      }));
+    },
+    [updateComposerDraft],
+  );
+
   const handleDraftSeedOrchestration = useCallback(
     (input: { enabled: boolean; team: readonly string[] }) => {
       updateComposerDraft((current) => {
@@ -559,6 +572,7 @@ export function useDraftConfigControl(params: {
     handleDraftSetOrchestrationEnabled,
     handleDraftSetOrchestrationTeam,
     handleDraftSeedOrchestration,
+    handleDraftSetWorktreeEnabled,
   };
 }
 

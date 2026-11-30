@@ -36,6 +36,8 @@ const groups = [
     files: [
       { path: "packages/services/test/gitCommitGraphFilters.test.ts", suite: "git" },
       { path: "packages/services/test/gitCommitGraphSafety.test.ts", suite: "git" },
+      { path: "packages/services/test/worktreeChangeRequest.test.ts", suite: "git" },
+      { path: "packages/services/test/gitWorktreeService.test.ts", suite: "git" },
     ],
   },
   {
@@ -51,6 +53,7 @@ const groups = [
       { path: "packages/ui/test/gitCommitMessageModel.browser.test.ts", suite: "git" },
       { path: "packages/ui/test/gitToolsPanelAlignment.browser.test.ts", suite: "git" },
       { path: "packages/ui/test/gitToolsEntryVisibility.test.ts", suite: "git" },
+      { path: "packages/ui/test/changeRequestSidePane.test.ts", suite: "git" },
       { path: "packages/ui/test/gitToolsModel.test.ts", suite: "git" },
       { path: "packages/ui/test/gitGraphFilters.test.ts", suite: "git" },
       { path: "packages/ui/test/gitGraphFilters.browser.test.ts", suite: "git" },

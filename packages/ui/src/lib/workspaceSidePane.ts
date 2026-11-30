@@ -33,6 +33,14 @@ export interface GitSidePaneTab {
   openedAt?: number;
 }
 
+export interface ChangeRequestSidePaneTab {
+  id: "change-request";
+  type: "change-request";
+  ownerTaskId?: string | null;
+  workspaceKey?: string | null;
+  openedAt?: number;
+}
+
 export interface CodeViewerSidePaneTab {
   id: string;
   type: "code-viewer";
@@ -517,6 +525,7 @@ export type WorkspaceSidePaneTab =
   | BackgroundBashSidePaneTab
   | BrowserSidePaneTab
   | GitSidePaneTab
+  | ChangeRequestSidePaneTab
   | CodeViewerSidePaneTab
   | TreemappingSidePaneTab
   | WhiteboardSidePaneTab
@@ -648,6 +657,10 @@ function createBrowserSidePaneTab(options?: {
 
 function createGitSidePaneTab(): GitSidePaneTab {
   return { id: "git", type: "git", openedAt: Date.now() };
+}
+
+function createChangeRequestSidePaneTab(): ChangeRequestSidePaneTab {
+  return { id: "change-request", type: "change-request", openedAt: Date.now() };
 }
 
 function createModelTrajectorySidePaneTab(options: {
@@ -1053,6 +1066,7 @@ export function sidePaneOwnerKey(taskId: string | null | undefined): string {
 
 const WORKSPACE_GLOBAL_SIDE_PANE_TAB_TYPES = new Set<WorkspaceSidePaneTab["type"]>([
   "git",
+  "change-request",
   "developer-tools",
   "treemapping",
 ]);
@@ -1558,6 +1572,12 @@ export function activateGitSidePane(
   current: WorkspaceSidePaneState | null,
 ): WorkspaceSidePaneState {
   return activateSidePaneTab(current, createGitSidePaneTab());
+}
+
+export function activateChangeRequestSidePane(
+  current: WorkspaceSidePaneState | null,
+): WorkspaceSidePaneState {
+  return activateSidePaneTab(current, createChangeRequestSidePaneTab());
 }
 
 export function openWhiteboardSidePane(
@@ -2185,6 +2205,23 @@ export function toggleGitSidePane(
   }
 
   return activateGitSidePane(current);
+}
+
+export function toggleChangeRequestSidePane(
+  current: WorkspaceSidePaneState | null,
+): WorkspaceSidePaneState | null {
+  const activeTab = getActiveSidePaneTab(current);
+  if (activeTab?.type === "change-request") {
+    return closeSidePaneTab(current, activeTab.id);
+  }
+
+  return activateChangeRequestSidePane(current);
+}
+
+export function closeChangeRequestSidePane(
+  current: WorkspaceSidePaneState | null,
+): WorkspaceSidePaneState | null {
+  return closeSidePaneTab(current, "change-request");
 }
 
 export function closeCodeViewerSidePane(

@@ -5,6 +5,7 @@ import { cn } from "@/components/lib/utils.js";
 import type { WorkspaceHeaderActionSectionProps } from "@/WorkspaceHeaderSections/shared.js";
 import { WorkspaceHelpMenuButton } from "@/WorkspaceHelpMenuButton.js";
 import { WorkspaceGitToolsEntry } from "@/WorkspaceGitToolsEntry.js";
+import { WorkspaceChangeRequestEntry } from "@/WorkspaceChangeRequestEntry.js";
 import { WorkspaceStatusEntry } from "@/WorkspaceStatusEntry.js";
 import { ConversationShareMenu } from "@/ConversationShareMenu.js";
 import { DesktopWindowControls } from "@/DesktopWindowControls.js";
@@ -41,6 +42,8 @@ export function WorkspaceHeaderActionSection({
   activeTaskChangeSummary,
   onRefreshGit,
   onOpenGitReview,
+  changeRequestOpen = false,
+  onToggleChangeRequest,
 }: WorkspaceHeaderActionSectionProps) {
   const readCommitMessageModelSelection = useComposerModelSelectionReader({
     workspacePath: workspaceAbsPath,
@@ -93,6 +96,12 @@ export function WorkspaceHeaderActionSection({
       ) : null}
       {/* 会话状态入口紧邻 Git 图标右侧：有 active session 就常驻，点击唤醒/收起状态面板。
           面板内容由 SessionPane 提供，这里只负责唤醒（与 Git 工具同一套交互）。 */}
+      {activeSessionId && gitTools && onToggleChangeRequest ? (
+        <WorkspaceChangeRequestEntry
+          open={changeRequestOpen}
+          onToggle={onToggleChangeRequest}
+        />
+      ) : null}
       {activeSessionId ? (
         <WorkspaceStatusEntry
           sessionId={activeSessionId}
