@@ -15,11 +15,14 @@ import (
 // ErrInstanceLocked 表示同一身份已有存活实例持有锁。
 var ErrInstanceLocked = errors.New("原生实例已在运行")
 
-// LockHolder 记录锁持有者，用于诊断与陈旧锁判定。
+// LockHolder 记录锁持有者，用于诊断、陈旧锁判定与第二实例参数转发。
 type LockHolder struct {
 	AppID     string    `json:"appId"`
 	PID       int       `json:"pid"`
 	StartedAt time.Time `json:"startedAt"`
+	// RelayAddress/RelayToken 由首个实例在获取锁前发布，供后启动实例转发命令行。
+	RelayAddress string `json:"relayAddress,omitempty"`
+	RelayToken   string `json:"relayToken,omitempty"`
 }
 
 // InstanceLock 是已获取的独占锁句柄。
@@ -46,6 +49,12 @@ func NewInstanceGuard(layout contracts.RootPaths) *InstanceGuard {
 			StartedAt: time.Now().UTC(),
 		},
 	}
+}
+
+// SetRelay 发布中继地址与令牌；必须在 Acquire 之前调用。
+func (g *InstanceGuard) SetRelay(address, token string) {
+	g.Holder.RelayAddress = address
+	g.Holder.RelayToken = token
 }
 
 // Acquire 实现 ports.InstanceGuard。

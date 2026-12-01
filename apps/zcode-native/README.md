@@ -2,7 +2,7 @@
 
 ## 当前状态
 
-这是原生重构版的入口。ND02 已建立正式 Go module、最小入口、正式测试与架构纳管；ND03 已完成设计 token、主题色板与高对比适配、核心控件/覆盖层，并通过自动化与真实窗口 UIA 矩阵；ND04 已打通 Go↔Node 服务兼容桥竖切（独立 Node Host 打包、握手、最小 Channel 编解码、`system.info` 调用、`file-watcher` 事件流、取消/关闭/错误保真与开销记录）；ND05 已完成 V4 物理帧（wire3）与逻辑帧的严格编解码、CRC32/base64、分片/重组、限额与失败原子性、序列水位/epoch 与 `subscribe → ACK → activate` 屏障原语，并用真实 TS codec 生成的 golden vectors 做跨语言对账（真实 Host 端到端订阅随 ND08）；ND06 已完成原生身份/根布局/单实例锁/原版根只读盘点与记忆、技能、子代理显式导入（历史库与凭据/设置导入延期）。产品 UI、窗口级 desktop 语义（ND07）与安装包仍未实现。
+这是原生重构版的入口。ND02 已建立正式 Go module、最小入口、正式测试与架构纳管；ND03 已完成设计 token、主题色板与高对比适配、核心控件/覆盖层，并通过自动化与真实窗口 UIA 矩阵；ND04 已打通 Go↔Node 服务兼容桥竖切（独立 Node Host 打包、握手、最小 Channel 编解码、`system.info` 调用、`file-watcher` 事件流、取消/关闭/错误保真与开销记录）；ND05 已完成 V4 物理帧（wire3）与逻辑帧的严格编解码、CRC32/base64、分片/重组、限额与失败原子性、序列水位/epoch 与 `subscribe → ACK → activate` 屏障原语，并用真实 TS codec 生成的 golden vectors 做跨语言对账（真实 Host 端到端订阅随 ND08）；ND06 已完成原生身份/根布局/单实例锁/原版根只读盘点与记忆、技能、子代理显式导入（历史库与凭据/设置导入延期）；ND07 已完成窗口生命周期竖切（MyGo `StateKey` 窗口状态、启动阶段与写门禁、关闭到托盘判定、规范退出顺序、单实例参数转发与 workspace/open 深链解析；托盘需显式 `--tray-icon`）。产品 UI、窗口级 Host（ND08）与安装包仍未实现。
 
 - 技术方向：MyGo / Go 原生 UI，工作台不使用 WebView。
 - 当前分支：`native/mygo`。
@@ -96,6 +96,24 @@ ND06 固定原生版身份与根布局，原版目录全程只读：
 | 缓存根     | `%LOCALAPPDATA%/ZCode Native/Cache`        | 缓存，不作为业务事实  |
 
 延期（如实登记）：原版历史库导入随 ND15；凭据、`v2/setting.json` 与 `cli/config.json` 随 ND31；更新通道 feed 与深链注册随 ND07/ND49。详见 [ND06 记录](../../specs/native-desktop/nd06/README.md)。
+
+## ND07 原生窗口、启动与退出（已完成：生命周期竖切，含延期项）
+
+ND07 把窗口与进程生命周期从入口脚手架变为可测试状态机：
+
+- `internal/contracts/window.go`：默认 1200×800 / 最小 480×640、`main` StateKey、隐藏系统标题栏；关闭判定对齐原版（Windows 托盘可用隐藏、macOS 隐藏窗口、最后窗口退出、强制/显式退出跳过托盘）。
+- `internal/contracts/startup.go`、`internal/app/startup.go`：Booting → Loading → WorkspacePending → Ready 迁移，只有 `Ready` 允许写入；阶段错误与 panic 被隔离并保持写门禁关闭；就绪前收到的深链按序排队。
+- `internal/contracts/exit.go`、`internal/app/exit.go`：退出步骤固定为 阻止新工作 → 解除 attachment → 持久化 → 停止子进程；幂等、单步 5s 超时、失败不跳过后续步骤。
+- `internal/contracts/launch.go`、`internal/platform/launch_args.go`：`zcode-native://workspace/open?path=`、`--open-workspace <path>` 与目录参数解析；拒绝原版 `zcode:` scheme 与延期回调。
+- `internal/platform/instance_relay.go`：首个实例在 `instance.lock` 发布回环中继地址与一次性令牌；后启动实例校验锁并转发参数后退出。
+- `cmd/zcode-native`：MyGo `SetPath` 把用户数据/缓存/日志根落到 ND06 隔离根；窗口/托盘/关闭/退出/深链接线，`--tray-icon` 启用托盘，`--register-deep-link` 显式注册 scheme。
+
+```bash
+pnpm native:test         # 覆盖关闭矩阵、启动门禁、退出顺序、深链解析与单实例转发
+bash ../../scripts/native/go-native.sh run ./cmd/zcode-native --identity-check
+```
+
+延期（如实登记）：Host 解绑/子进程退出随 ND08；多窗口与布局恢复随 ND10；系统菜单/通知/全局键/对话框/剪贴板等系统集成随 ND08/ND31/ND39；内置托盘图标与深链注册随 ND49；macOS `open-url` 与多显示器人工矩阵随打包。详见 [ND07 记录](../../specs/native-desktop/nd07/README.md)。
 
 ## ND01 资格验证（已完成：用户实测，DPI 书面例外）
 
