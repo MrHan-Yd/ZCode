@@ -2,18 +2,32 @@
 
 ## 当前状态
 
-这是原生重构版的准备入口，不是可运行应用。
+这是原生重构版的入口。ND02 已建立正式 Go module、最小入口、正式测试与架构纳管；产品 UI、协议适配、服务和安装包仍未实现。
 
 - 技术方向：MyGo / Go 原生 UI，工作台不使用 WebView。
 - 当前分支：`native/mygo`。
 - 当前工作目录：`F:/Han/demo/test01/ZCode`。
 - 原版 worktree：`F:/Han/demo/test01/ZCode-classic`，分支 `main`；原版提交、源码与发行流程保持不变。
 - 基线：ZCode 4.1.3，`f78689fd243dc02be37e38d6b34afa2137bdb4ac`。
-- 本目录当前包含说明和 ND01 资格验证模块；没有正式产品 `go.mod`、窗口实现、协议适配、正式 Go 测试入口或原生安装包。ND01 的试验模块见 [`qualification/`](qualification/README.md)，正式模块与构建属于 ND02。
+- 本目录现含正式模块 `go.mod`（`module zcode-native`）、入口 `cmd/zcode-native`、分层 `internal/{contracts,app,ui,platform}`、正式测试与 `architecture-policy.yaml` 中的 `kind: go` 登记。ND01 的试验模块仍在 [`qualification/`](qualification/README.md)，不参与正式模块扫描。
 
-## ND01 资格验证（进行中）
+## ND02 应用模块与架构纳管（已完成）
 
-2026-11-30 在 Windows x64 完成首轮实测：项目内 Go 1.27.3、MyGo v0.10.0、D3D11 原生窗口、headless 输入法/快捷键/虚拟列表/可访问性/缩放/拖放、Ghostty/ConPTY 与 OSC 52。B01–B03 样本与验收合同已建立；真实系统输入法、DPI/多显示器、Narrator/NVDA 和内容实物保真尚未完成。
+正式模块只做构建、启动、退出和边界验证，不含产品 UI：
+
+```bash
+pnpm native:build      # go build ./cmd/zcode-native
+pnpm native:test       # go test ./...
+pnpm native:vet        # go vet ./...
+pnpm native:fmt-check  # gofmt -l cmd internal
+pnpm architecture:check --changed
+```
+
+工具链固定 Go 1.27.3，`scripts/native/go-native.sh` 优先用 `apps/zcode-native/.toolchain`，回退到 ND01 qualification 的固定工具链；不改全局 `go`。架构策略新增 `native` Go 模块与 `layerOrder: [contracts, app, ui, platform, cmd]`，contracts 层只允许标准库，跨层/深层导入会被 `architecture:check` 拒绝。详见 [ND02 记录](../../specs/native-desktop/nd02/README.md)。
+
+## ND01 资格验证（已完成：用户实测，DPI 书面例外）
+
+2026-11-30 在 Windows x64 完成首轮实测，2026-12-01 由用户完成人工矩阵：项目内 Go 1.27.3、MyGo v0.10.0、D3D11 原生窗口、headless 输入法/快捷键/虚拟列表/可访问性/缩放/拖放、Ghostty/ConPTY 与 OSC 52。真实 IME、屏幕阅读器、系统剪贴板/拖放、终端选区/OSC 52 按用户实测记通过；150%/200% DPI 与多显示器书面暂缓。B01–B03 内容实物保真仍 blocked。
 
 ```bash
 cd apps/zcode-native/qualification

@@ -126,7 +126,7 @@ Agent/服务：执行、权限、持久化、工具与工作流
 
 ## 4. 任务总表与依赖顺序
 
-**ND00 已完成基线/账本合同交付；ND01 自动化/技术资格已完成，人工矩阵待执行；ND02–ND49 未开始。** ND00 的完成证据见 [ND00 入口](nd00/README.md) 与 [验证记录](nd00/validation.md)，不代表原版全部交互或原生场景已通过。其他任务状态只由相应实现/验证证据更新；任务可并行的前提是独立 owner、稳定端口、正式 fixture 和无重复状态。
+**ND00 已完成基线/账本合同交付；ND01 自动化/技术资格与人工矩阵已完成（用户实测 2026-12-01，DPI 书面例外），B01–B03 产品级实物保真仍 blocked；ND02–ND49 未开始。** ND00 的完成证据见 [ND00 入口](nd00/README.md) 与 [验证记录](nd00/validation.md)，ND01 见 [ND01 记录](nd01/README.md)；不代表原版全部交互或原生场景已通过。其他任务状态只由相应实现/验证证据更新；任务可并行的前提是独立 owner、稳定端口、正式 fixture 和无重复状态。
 
 | 阶段                      | 任务      | 交付门槛                                                                                                             |
 | ------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -159,7 +159,7 @@ P3 中受 B01–B03 阻断的内容，必须早在 P0/P1 做资格试验，不�
 
 **依赖：**ND00。**归属：**平台与内容。B01–B04、B06–B07 是本任务要研究和验证的开放问题，不是启动前必须已解决的依赖；B05 的产品与数据方案由 ND06 负责。
 
-**状态：进行中（2026-11-30，Windows x64）。** 项目内 Go 1.27.3、MyGo v0.10.0、D3D11 原生窗口、headless 输入/虚拟列表/可访问性/缩放/拖放和 Ghostty/ConPTY/OSC 52 已完成首轮实测；B01–B03 样本与验收合同已建立，真实系统 IME、DPI/多显示器、屏幕阅读器与内容实物保真未完成。终端的 Ctrl+C 在清除继承的 ignore 属性后可中断程序；从受限进程树直接运行会得到假缺口。证据见 [ND01 记录](nd01/README.md)。
+**状态：人工矩阵用户实测完成（2026-12-01，Windows x64），DPI 150%/200% 与多显示器书面暂缓为例外。** 项目内 Go 1.27.3、MyGo v0.10.0、D3D11 原生窗口、headless 输入/虚拟列表/可访问性/缩放/拖放和 Ghostty/ConPTY/OSC 52 已完成首轮实测；B01–B03 样本与验收合同已建立，真实系统 IME、屏幕阅读器、系统剪贴板/拖放由用户实测记通过（证据未归档，ND48 补齐）；内容实物保真仍 blocked。终端的 Ctrl+C 在清除继承的 ignore 属性后可中断程序；从受限进程树直接运行会得到假缺口。证据见 [ND01 记录](nd01/README.md)。
 
 - 固定 MyGo 版本、独立 Go 工具链和第三方来源；本机版本不足时不用静默降级依赖。
 - 建立真实 Windows 原生试验：中文 IME 选词/取消/焦点切换、引用标签、跨段选区、流式增长、可变行高虚拟列表、DPI、系统剪贴板/拖放、Ghostty/ConPTY。
@@ -171,6 +171,8 @@ P3 中受 B01–B03 阻断的内容，必须早在 P0/P1 做资格试验，不�
 ### ND02 应用模块、构建和架构纳管
 
 **依赖：**ND01。**归属：**基础设施。
+
+**状态：已完成（2026-12-01）。** 已建立 `module zcode-native`、`cmd/zcode-native` 入口、`internal/{contracts,app,ui,platform}` 分层与正式测试；`architecture-policy.yaml` 登记 `kind: go` 模块，`architecture:check` 覆盖 Go 导入边界与 contracts 纯度；新增 `native:build/test/vet/fmt-check`，未改 `pnpm dev:desktop` 或根 TypeScript 门禁。验证结果见 [ND02 记录](nd02/README.md)。
 
 - 在 `apps/zcode-native/` 建立独立 Go module、应用入口、正式测试和资源；新增启动/构建命令不得覆盖 `pnpm dev:desktop`。
 - 明确第 3.3 节模块的依赖方向和公开端口；协议包只放合同/纯函数，UI 不直接依赖 Repo或具体 Runtime。
@@ -816,7 +818,7 @@ Main/relay不建第二业务队列。失效owner/lease、Host死亡、cancel/ret
 
 ## 9. 当前验证与实施缺口
 
-- 准备任务书之后已完成 ND00 六域账本、真实注册快照及只读校验。ND01–ND49 仍 planned，没有 MyGo 实现或原生性能结果；ND00 的合同/局部回归结果见 [验证记录](nd00/validation.md)。
+- 准备任务书之后已完成 ND00 六域账本、真实注册快照及只读校验，以及 ND01 的 MyGo 资格验证（项目内 Go 1.27.3/MyGo v0.10.0、D3D11 原生窗口、headless 输入/列表/可访问性、Ghostty/ConPTY、B01–B03 样本、Chromium 引擎探针、三场景最小性能基线）；ND01 人工矩阵用户实测完成（DPI 150%/200% 与多显示器书面暂缓为例外），B01–B03 产品级实物保真仍 blocked。ND02 已完成正式 Go module、入口、正式测试与架构纳管；ND03–ND49 仍 planned，没有产品功能实现；ND00/ND01/ND02 的局部结果见 [ND00 验证记录](nd00/validation.md)、[ND01 记录](nd01/README.md) 与 [ND02 记录](nd02/README.md)。
 - 原版logic/browser/static render各有正式测试，覆盖范围需实现时逐体核对；目录/名称不能推断完整覆盖。
 - 现有真实参考包括：[输入触发](../../packages/ui/test/promptInputTriggers.test.ts)、[引用](../../packages/ui/test/mentionMarkdown.test.ts)、[状态发送浏览器](../../packages/ui/test/statusPanelSendAutoOpen.browser.test.ts)、[编排静态渲染](../../packages/ui/test/orchestrationStatusPanelRender.test.ts)、[Git操作](../../packages/ui/test/gitPaneFileActions.test.ts)、[Git图谱浏览器](../../packages/ui/test/gitGraphFilters.browser.test.ts)、[runtime admission](../../apps/zcode-cli/packages/core/test/orchestrationAdmission.test.ts)、[runtime取消](../../apps/zcode-cli/packages/core/test/orchestrationCancellation.test.ts)、[runtime恢复](../../apps/zcode-cli/packages/core/test/orchestrationRestore.test.ts)。本轮未运行这些交互用例。
 - 本轮实际执行根 `pnpm typecheck` 与 `pnpm lint`，结果在原生入口的验证记录中写明；这些仅验证原有TypeScript基线，不能代表ND48通过。

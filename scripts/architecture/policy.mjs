@@ -3,7 +3,10 @@ import path from "node:path";
 import ts from "typescript";
 import { parse as parseYaml } from "yaml";
 
-const SOURCE_EXTENSIONS = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
+const TS_EXTENSIONS = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
+const GO_EXTENSIONS = [".go"];
+const SOURCE_EXTENSIONS = [...TS_EXTENSIONS, ...GO_EXTENSIONS];
+const SKIP_DIRECTORIES = ["node_modules", "dist", "out", "coverage", ".git", ".toolchain", "vendor", "bin", "testdata"];
 
 export function posix(value) {
   return value.split(path.sep).join("/");
@@ -13,7 +16,14 @@ function isSourceFile(file) {
   return SOURCE_EXTENSIONS.some((extension) => file.endsWith(extension));
 }
 
-async function walk(root, files) {
+function isExcluded(target, excludes) {
+  const normalized = path.resolve(target);
+  return excludes.some(
+    (exclude) => normalized === exclude || normalized.startsWith(`${exclude}${path.sep}`),
+  );
+}
+
+async function walk(root, files, excludes = []) {
   let entries;
   try {
     entries = await fs.readdir(root, { withFileTypes: true });
@@ -21,10 +31,12 @@ async function walk(root, files) {
     return;
   }
   for (const entry of entries) {
-    if (["node_modules", "dist", "out", "coverage", ".git"].includes(entry.name)) continue;
+    if (SKIP_DIRECTORIES.includes(entry.name)) continue;
     const target = path.join(root, entry.name);
-    if (entry.isDirectory()) await walk(target, files);
-    else if (entry.isFile() && isSourceFile(target)) files.push(target);
+    if (entry.isDirectory()) {
+      if (isExcluded(target, excludes)) continue;
+      await walk(target, files, excludes);
+    } else if (entry.isFile() && isSourceFile(target)) files.push(target);
   }
 }
 
@@ -42,8 +54,11 @@ function validatePolicy(raw, cwd) {
     }
     return {
       id: module.id,
+      kind: module.kind ?? "ts",
       roots: module.roots.map((root) => path.resolve(cwd, root)),
+      exclude: (module.exclude ?? []).map((entry) => path.resolve(cwd, entry)),
       managed: module.managed === true,
+      modulePath: module.modulePath ?? null,
       requires: [...new Set(module.requires ?? [])],
       publicEntrypoints: (module.publicEntrypoints ?? []).map((entry) => posix(entry)),
       layers: module.layers ?? {},
@@ -144,7 +159,8 @@ export function moduleForFile(file, policy) {
 export async function discoverFiles(policy) {
   const files = [];
   for (const module of policy.modules) {
-    for (const root of module.roots) await walk(root, files);
+    const excludes = module.exclude ?? [];
+    for (const root of module.roots) await walk(root, files, excludes);
   }
   return [...new Set(files)].sort();
 }
@@ -152,12 +168,12 @@ export async function discoverFiles(policy) {
 export function resolveImport(from, specifier, knownFiles) {
   if (!specifier.startsWith(".")) return null;
   let base = path.resolve(path.dirname(from), specifier);
-  if (SOURCE_EXTENSIONS.some((extension) => base.endsWith(extension))) {
+  if (TS_EXTENSIONS.some((extension) => base.endsWith(extension))) {
     base = base.slice(0, base.lastIndexOf("."));
   }
   const candidates = [];
-  for (const extension of SOURCE_EXTENSIONS) candidates.push(`${base}${extension}`);
-  for (const extension of SOURCE_EXTENSIONS) candidates.push(path.join(base, `index${extension}`));
+  for (const extension of TS_EXTENSIONS) candidates.push(`${base}${extension}`);
+  for (const extension of TS_EXTENSIONS) candidates.push(path.join(base, `index${extension}`));
   return candidates.find((candidate) => knownFiles.has(candidate)) ?? null;
 }
 
@@ -176,6 +192,40 @@ export function importsOf(file, source) {
   }
   visit(sourceFile);
   return imports;
+}
+
+/** 解析 Go 源码里的 import 路径（单行与分组）。 */
+export function goImportsOf(source) {
+  const imports = [];
+  for (const block of source.matchAll(/\bimport\s*\(([\s\S]*?)\)/g)) {
+    for (const quoted of block[1].matchAll(/"([^"]+)"/g)) imports.push(quoted[1]);
+  }
+  for (const single of source.matchAll(/\bimport\s+(?:[._A-Za-z0-9]+\s+)?"([^"]+)"/g)) {
+    imports.push(single[1]);
+  }
+  return [...new Set(imports)];
+}
+
+/** 判定 Go import 属于标准库、本模块还是第三方。 */
+export function goImportKind(specifier, module) {
+  const modulePath = module.modulePath;
+  if (modulePath && (specifier === modulePath || specifier.startsWith(`${modulePath}/`))) {
+    return "module";
+  }
+  const firstSegment = specifier.split("/")[0];
+  return firstSegment.includes(".") ? "third-party" : "stdlib";
+}
+
+/** 把本模块 Go import 路径解析到该包目录下的一个代表文件。 */
+export function resolveGoImport(from, specifier, module, knownFiles) {
+  if (goImportKind(specifier, module) !== "module") return null;
+  const modulePath = module.modulePath;
+  const relative = specifier === modulePath ? "" : specifier.slice(modulePath.length + 1);
+  const directory = path.resolve(module.roots[0], relative);
+  for (const file of knownFiles) {
+    if (file.endsWith(".go") && path.dirname(file) === directory) return file;
+  }
+  return null;
 }
 
 export function isException(policy, rule, file, cwd) {

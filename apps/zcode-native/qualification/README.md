@@ -1,6 +1,6 @@
 # zcode-native qualification
 
-ND01 的 MyGo 资格验证模块。**不是产品代码**，只用于固定版本、无窗口交互断言和终端/窗口冒烟。正式 `apps/zcode-native` Go module、构建命令和架构登记属于 ND02，届时会把这里的能力迁入正式测试。
+ND01 的 MyGo 资格验证模块。**不是产品代码**，只用于固定版本、无窗口交互断言和终端/窗口冒烟。ND02 已建立正式 `apps/zcode-native` Go module、构建命令和 Go 架构登记；本模块暂与正式模块并存（架构扫描以 `exclude` 排除），能力迁入正式测试后退役。
 
 ## 内容
 

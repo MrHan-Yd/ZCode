@@ -63,6 +63,22 @@ modules:
     layers: { domain: domain, app: app, adapters: adapters }
     layerOrder: [domain, app, adapters]
     owner: native-verification
+  # ND02 正式原生模块：Go 源码纳入架构检查，qualification 为独立嵌套模块不参与扫描。
+  - id: native
+    kind: go
+    roots: [apps/zcode-native]
+    exclude: [apps/zcode-native/qualification]
+    managed: true
+    modulePath: zcode-native
+    requires: []
+    owner: native-platform
+    layers:
+      contracts: internal/contracts
+      app: internal/app
+      ui: internal/ui
+      platform: internal/platform
+      cmd: cmd/zcode-native
+    layerOrder: [contracts, app, ui, platform, cmd]
 
 global:
   maxFileLines: 400

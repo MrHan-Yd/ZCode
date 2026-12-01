@@ -27,7 +27,7 @@
 | V3  | 可变行高树列表    | 10,000 节点首帧构建 13 行；10 次滚动后仍 13 行                                                                    | passed（headless）       |
 | T5  | OSC 52 剪贴板写   | 程序 OSC 52 写入经视图进入剪贴板；`NoClipboardWrite` 阻断                                                         | passed（headless）       |
 | B0  | B01–B03 样本集    | 8 个静态样本 + 测试生成的 DOCX/XLSX/PPTX/PDF；zip 部件、XML 标记、PDF xref/EOF 结构校验通过                      | passed（结构，非保真）   |
-| M0  | 人工矩阵工具      | DPI 96、应用内剪贴板、单文件拖放、中文输入、终端 `中文😀`、ping 后 Ctrl+C、live region 已观察；组合中 Enter/Esc、屏幕阅读器、系统粘贴、多文件拖放、终端选区/OSC52/resize 未执行；DPI 缩放由用户暂缓 | partial（待人工矩阵）   |
+| M0  | 人工矩阵          | 用户实测完成（2026-12-01）：真实 IME 组合/取消/焦点、屏幕阅读器、系统剪贴板粘贴、多文件/目录拖放、终端选区/OSC 52/粘贴/resize 按用户实测记通过；DPI 150%/200% 与多显示器按用户书面暂缓为例外；逐项证据未归档 | passed（用户实测，DPI 例外） |
 | B1  | 引擎探针（Chromium） | HTML/Mermaid/KaTeX/PDF 在 Chromium 153 渲染通过；选区、链接、错误态、PDF 文本与链接正常；0 控制台/外网错误        | passed（engine-level）   |
 | PF  | 最小性能基线      | idle/list/terminal 各 5 轮；私有工作集中位数 10.6/14.1/39.1 MB；终端 10 MB 完成中位数 4.28 s；原版对比 blocked       | partial（原生侧）        |
 
@@ -44,11 +44,8 @@
 
 ## 未执行
 
-- 真实 Microsoft Pinyin 组合、候选窗定位、取消和焦点切换。
-- 150%/200% DPI、多显示器、混合缩放、跨屏拖动（S3 只验证缩放几何，不代表真实显示器）。
-- Narrator/NVDA 实读、键盘焦点可见性、高对比主题。
-- 系统剪贴板（文本/图片）、文件拖放、终端宽字符选区与 OSC 52 的真实系统动作（I5/T5 只覆盖 headless 路径）。
+- 150%/200% DPI、多显示器、混合缩放、跨屏拖动：用户书面暂缓（2026-12-01），不纳入本轮（S3 只验证缩放几何，不代表真实显示器）。
 - CEF/Chromium、PDF/Office/Mermaid 的实物保真；样本与验收合同见 [内容保真合同](content-fidelity.md)。
 - 原版同场景性能基线（原生侧已有三场景 5 轮，原版构建/驱动 blocked）；完整矩阵留 ND47，见 [最小性能基线](performance.md)。
 
-未执行项保持 planned，不因本表局部通过而提升为通过。
+真实 Microsoft Pinyin 组合、候选窗定位、取消与焦点切换，Narrator/NVDA 实读与高对比，系统剪贴板（文本/图片）、系统级文件拖放、终端宽字符选区与 OSC 52 真实系统动作，已由用户实测（2026-12-01）记为通过，但逐项证据未归档；ND48 正式验证需补齐。未执行项保持 planned，DPI 例外由用户明确接受，其余项不因本表局部通过而提升为通过。

@@ -202,7 +202,7 @@ test(
 );
 
 test(
-  "allows the native README and qualification module but rejects other native source",
+  "allows the formal native module and qualification after ND02",
   { timeout: 60000 },
   () =>
     withFixture(async (fixture) => {
@@ -213,16 +213,23 @@ test(
         "apps/zcode-native/qualification/ui_test.go",
         "package qualification\n",
       );
+      await write(fixture.currentDir, "apps/zcode-native/go.mod", "module fixture\n");
+      await write(fixture.currentDir, "apps/zcode-native/main.go", "package main\n");
+      await write(fixture.currentDir, "apps/zcode-native/internal/app/app.go", "package app\n");
+      await write(fixture.currentDir, "scripts/native/go-native.sh", "#!/usr/bin/env bash\n");
+      await write(fixture.currentDir, "scripts/native/fmt-check.sh", "#!/usr/bin/env bash\n");
+      await write(fixture.currentDir, "scripts/architecture/native-checks.mjs", "export {};\n");
+      await write(
+        fixture.currentDir,
+        "package.json",
+        '{\n  "name": "fixture",\n  "version": "4.1.3",\n  "scripts": { "native:test": "go test" }\n}\n',
+      );
       await write(fixture.currentDir, "scripts/nd01/manual-evidence.ps1", "Write-Output 1\n");
-      await write(fixture.currentDir, "scripts/nd01-content/probe.mjs", "export {};\n");
-      await write(fixture.currentDir, "scripts/nd01-perf/run.mjs", "export {};\n");
       assert.deepEqual(await check(fixture), []);
 
-      await write(fixture.currentDir, "apps/zcode-native/main.go", "package main\n");
-      await write(fixture.currentDir, "apps/zcode-native/go.mod", "module fixture\n");
+      await write(fixture.currentDir, "packages/ui/src/untracked.ts", "export const x = 1;\n");
       const text = (await check(fixture)).join("\n");
-      assert.match(text, /apps\/zcode-native\/main\.go/);
-      assert.match(text, /apps\/zcode-native\/go\.mod/);
+      assert.match(text, /packages\/ui\/src\/untracked\.ts/);
     }),
 );
 

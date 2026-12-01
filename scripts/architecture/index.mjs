@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import {
   countPublicMethods,
   discoverFiles,
+  goImportsOf,
   importsOf,
   isException,
   layerForFile,
@@ -14,8 +15,10 @@ import {
   moduleForFile,
   posix,
   publicEntrypointMatches,
+  resolveGoImport,
   resolveImport,
 } from "./policy.mjs";
+import { contractDependencyIssue, goModuleArtifactIssues } from "./native-checks.mjs";
 
 function fingerprint(rule, file, detail = "") {
   return createHash("sha256").update(`${rule}\0${file}\0${detail}`).digest("hex").slice(0, 16);
@@ -104,6 +107,12 @@ export async function checkArchitecture({ cwd = process.cwd(), changedFiles = nu
 
   for (const module of policy.modules.filter((item) => item.managed)) {
     const moduleFiles = files.filter((file) => modulesByFile.get(file)?.id === module.id);
+    if (module.kind === "go") {
+      for (const issue of await goModuleArtifactIssues(module, moduleFiles)) {
+        violations.push(violation({ rule: "missing-module-artifact", module, ...issue }));
+      }
+      continue;
+    }
     const manifest = moduleFiles.find((file) => path.basename(file) === "module.ts");
     if (manifest)
       manifestRequiresByModule.set(
@@ -184,8 +193,11 @@ export async function checkArchitecture({ cwd = process.cwd(), changedFiles = nu
     }
     const importerLayer = layerForFile(file, module);
     const layerOrder = module.layerOrder ?? [];
-    for (const specifier of importsOf(file, source)) {
+    const isGoFile = file.endsWith(".go");
+    const specifiers = isGoFile ? goImportsOf(source) : importsOf(file, source);
+    for (const specifier of specifiers) {
       if (
+        !isGoFile &&
         importerLayer === "domain" &&
         /^(node:|fs$|path$|http$|https$|net$|child_process$|timers$)/.test(specifier)
       ) {
@@ -199,7 +211,13 @@ export async function checkArchitecture({ cwd = process.cwd(), changedFiles = nu
           }),
         );
       }
-      const target = resolveImport(file, specifier, knownFiles);
+      if (isGoFile) {
+        const issue = contractDependencyIssue(module, importerLayer, specifier);
+        if (issue) violations.push(violation({ ...issue, file, module }));
+      }
+      const target = isGoFile
+        ? resolveGoImport(file, specifier, module, knownFiles)
+        : resolveImport(file, specifier, knownFiles);
       if (!target) continue;
       edges.get(file).push(target);
       const targetModule = modulesByFile.get(target);
@@ -265,7 +283,7 @@ export async function checkArchitecture({ cwd = process.cwd(), changedFiles = nu
         }
       }
     }
-    if (importerLayer === "domain" && /\b(fetch|setTimeout|setInterval)\s*\(/.test(source)) {
+    if (!isGoFile && importerLayer === "domain" && /\b(fetch|setTimeout|setInterval)\s*\(/.test(source)) {
       violations.push(
         violation({
           rule: "domain-io",
@@ -322,41 +340,7 @@ export async function changedFilesFromGit(cwd = process.cwd()) {
   return [...new Set([...diff, ...untracked])];
 }
 
-export async function generateContext({ cwd = process.cwd(), moduleId }) {
-  const policy = await loadPolicy(cwd);
-  const module = policy.modules.find((item) => item.id === moduleId);
-  if (!module) throw new Error(`未知模块: ${moduleId}`);
-  const files = await discoverFiles(policy);
-  const moduleFiles = files.filter((file) => moduleForFile(file, policy)?.id === moduleId);
-  const manifest = moduleFiles.find((file) => path.basename(file) === "module.ts");
-  const contracts = moduleFiles.filter((file) => path.basename(file).startsWith("contract."));
-  const dependencyContracts = module.requires.flatMap((dependencyId) => {
-    const dependencyFiles = files.filter(
-      (file) => moduleForFile(file, policy)?.id === dependencyId,
-    );
-    return dependencyFiles
-      .filter((file) => path.basename(file) === "contract.ts")
-      .map((file) => `- ${posix(path.relative(cwd, file))}`);
-  });
-  return [
-    `# Architecture context: ${module.id}`,
-    `owner: ${module.owner ?? "unassigned"}`,
-    `managed: ${module.managed}`,
-    `requires: ${module.requires.join(", ") || "none"}`,
-    "",
-    "## Files",
-    ...(manifest ? [`- ${posix(path.relative(cwd, manifest))}`] : ["- module.ts: missing"]),
-    ...contracts.map((file) => `- ${posix(path.relative(cwd, file))}`),
-    ...module.publicEntrypoints.map((entry) => `- public: ${entry}`),
-    "",
-    "## Direct dependency contracts",
-    ...(dependencyContracts.length > 0 ? dependencyContracts : ["- none discovered"]),
-    "",
-    "## Boundaries",
-    "- Cross-module imports must use declared requirements and public entrypoints.",
-    "- Add a contract example before exposing a new capability.",
-  ].join("\n");
-}
+export { generateContext } from "./context.mjs";
 
 export function formatReport(result) {
   const lines = [
