@@ -27,7 +27,7 @@
 | V3  | 可变行高树列表    | 10,000 节点首帧构建 13 行；10 次滚动后仍 13 行                                                                    | passed（headless）       |
 | T5  | OSC 52 剪贴板写   | 程序 OSC 52 写入经视图进入剪贴板；`NoClipboardWrite` 阻断                                                         | passed（headless）       |
 | B0  | B01–B03 样本集    | 8 个静态样本 + 测试生成的 DOCX/XLSX/PPTX/PDF；zip 部件、XML 标记、PDF xref/EOF 结构校验通过                      | passed（结构，非保真）   |
-| M0  | 人工矩阵工具      | `cmd/manual` 可运行；已观察 DPI 96、剪贴板文本/PNG、单文件拖放、终端输入、live region；IME/150-200% DPI/屏幕阅读器/系统粘贴/终端长命令未执行 | partial（待人工矩阵）   |
+| M0  | 人工矩阵工具      | DPI 96、应用内剪贴板、单文件拖放、中文输入、终端 `中文😀`、ping 后 Ctrl+C、live region 已观察；组合中 Enter/Esc、屏幕阅读器、系统粘贴、多文件拖放、终端选区/OSC52/resize 未执行；DPI 缩放由用户暂缓 | partial（待人工矩阵）   |
 | B1  | 引擎探针（Chromium） | HTML/Mermaid/KaTeX/PDF 在 Chromium 153 渲染通过；选区、链接、错误态、PDF 文本与链接正常；0 控制台/外网错误        | passed（engine-level）   |
 | PF  | 最小性能基线      | idle/list/terminal 各 5 轮；私有工作集中位数 10.6/14.1/39.1 MB；终端 10 MB 完成中位数 4.28 s；原版对比 blocked       | partial（原生侧）        |
 
