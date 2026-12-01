@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "cases": [
+    {
+      "name": "undefined",
+      "payloadHex": "00"
+    },
+    {
+      "name": "string_ascii",
+      "payloadHex": "010673797374656d"
+    },
+    {
+      "name": "string_unicode",
+      "payloadHex": "010668c3a96c6c6f"
+    },
+    {
+      "name": "bytes",
+      "payloadHex": "02030102ff"
+    },
+    {
+      "name": "array_empty",
+      "payloadHex": "0400"
+    },
+    {
+      "name": "array_mixed",
+      "payloadHex": "0405060101017805047472756505046e756c6c05077b2261223a317d"
+    },
+    {
+      "name": "int_zero",
+      "payloadHex": "0600"
+    },
+    {
+      "name": "int_128",
+      "payloadHex": "068001"
+    },
+    {
+      "name": "int_negative",
+      "payloadHex": "06ffffffff0f"
+    },
+    {
+      "name": "bool_true",
+      "payloadHex": "050474727565"
+    },
+    {
+      "name": "null",
+      "payloadHex": "05046e756c6c"
+    },
+    {
+      "name": "object",
+      "payloadHex": "05237b227a223a312c2261223a2278222c226e6573746564223a7b2262223a747275657d7d"
+    }
+  ]
+}

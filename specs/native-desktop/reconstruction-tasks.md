@@ -126,7 +126,7 @@ Agent/服务：执行、权限、持久化、工具与工作流
 
 ## 4. 任务总表与依赖顺序
 
-**ND00 已完成基线/账本合同交付；ND01 自动化/技术资格与人工矩阵已完成（用户实测 2026-12-01，DPI 书面例外），B01–B03 产品级实物保真仍 blocked；ND02 已完成模块与架构纳管；ND03 进行中（阶段 1–4 代码完成：token、核心控件、覆盖层与主题色板；同平台视觉对比与键盘/朗读矩阵未执行）；ND04–ND49 未开始。** ND00 的完成证据见 [ND00 入口](nd00/README.md) 与 [验证记录](nd00/validation.md)，ND01 见 [ND01 记录](nd01/README.md)，ND02 见 [ND02 记录](nd02/README.md)，ND03 见 [ND03 记录](nd03/README.md)；不代表原版全部交互或原生场景已通过。其他任务状态只由相应实现/验证证据更新；任务可并行的前提是独立 owner、稳定端口、正式 fixture 和无重复状态。
+**ND00 已完成基线/账本合同交付；ND01 自动化/技术资格与人工矩阵已完成（用户实测 2026-12-01，DPI 书面例外），B01–B03 产品级实物保真仍 blocked；ND02 已完成模块与架构纳管；ND03 进行中（阶段 1–4 代码完成：token、核心控件、覆盖层与主题色板；同平台视觉对比与键盘/朗读矩阵未执行）；ND04 已完成（2026-12-01：独立 Node Host 打包、握手、最小 Channel 编解码、`system.info` 调用与 `file-watcher` 事件流竖切、取消/关闭/错误保真与开销记录；窗口级 desktop 语义留 ND07，V4/snapshot/恢复留 ND05）；ND05–ND49 未开始。** ND00 的完成证据见 [ND00 入口](nd00/README.md) 与 [验证记录](nd00/validation.md)，ND01 见 [ND01 记录](nd01/README.md)，ND02 见 [ND02 记录](nd02/README.md)，ND03 见 [ND03 记录](nd03/README.md)，ND04 见 [ND04 记录](nd04/README.md)；不代表原版全部交互或原生场景已通过。其他任务状态只由相应实现/验证证据更新；任务可并行的前提是独立 owner、稳定端口、正式 fixture 和无重复状态。
 
 | 阶段                      | 任务      | 交付门槛                                                                                                             |
 | ------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -197,6 +197,8 @@ P3 中受 B01–B03 阻断的内容，必须早在 P0/P1 做资格试验，不�
 ### ND04 Go 与 Node 服务兼容桥、公开端口
 
 **依赖：**ND02。**归属：**transport/ports。
+
+**状态：已完成（2026-12-01）。** 选定 Go 以 stdio 拉起独立 `@zcode/server` Host（非 Electron），先 `zcode-hello`/`zcode-hello-ack` 行握手再切 `@zcode/rpc` 二进制帧；Host 继续以 NDJSON 拉起 CLI Agent。已交付独立 Node bundle/固定运行时、Go 进程监管、最小 Channel 编解码与 golden vectors、`system.info` 调用、`file-watcher` 事件流、取消/关闭/错误保真竖切与开销记录。窗口级 `desktop_local_host` 语义留 ND07，V4/snapshot/恢复留 ND05。详见 [ND04 记录](nd04/README.md)。
 
 - 明确纯原生客户端与保留 Node services/Host/Agent 的边界；独立 Node runtime/bundle 需打包，不能继续靠 Electron 内置 Node冒充去 Electron。
 - 复用公开 `services`、client、server 与 CLI端口；定义调用/事件/取消/错误/版本握手/关闭合同，不把现有 RPC 当作通用 JSON-RPC。
@@ -820,7 +822,7 @@ Main/relay不建第二业务队列。失效owner/lease、Host死亡、cancel/ret
 
 ## 9. 当前验证与实施缺口
 
-- 准备任务书之后已完成 ND00 六域账本、真实注册快照及只读校验，以及 ND01 的 MyGo 资格验证（项目内 Go 1.27.3/MyGo v0.10.0、D3D11 原生窗口、headless 输入/列表/可访问性、Ghostty/ConPTY、B01–B03 样本、Chromium 引擎探针、三场景最小性能基线）；ND01 人工矩阵用户实测完成（DPI 150%/200% 与多显示器书面暂缓为例外），B01–B03 产品级实物保真仍 blocked。ND02 已完成正式 Go module、入口、正式测试与架构纳管；ND03 已建立原生设计 token 层、主题色板与核心控件/覆盖层封装（Button/Input/Toggle/Tabs/Select、Menu/Popover/Dialog/Alert/Toast/Tooltip，阶段 1–4 代码），同平台视觉对比与键盘/朗读矩阵未执行；ND04–ND49 仍 planned，没有产品功能实现；ND00/ND01/ND02/ND03 的局部结果见 [ND00 验证记录](nd00/validation.md)、[ND01 记录](nd01/README.md)、[ND02 记录](nd02/README.md) 与 [ND03 记录](nd03/README.md)。
+- 准备任务书之后已完成 ND00 六域账本、真实注册快照及只读校验，以及 ND01 的 MyGo 资格验证（项目内 Go 1.27.3/MyGo v0.10.0、D3D11 原生窗口、headless 输入/列表/可访问性、Ghostty/ConPTY、B01–B03 样本、Chromium 引擎探针、三场景最小性能基线）；ND01 人工矩阵用户实测完成（DPI 150%/200% 与多显示器书面暂缓为例外），B01–B03 产品级实物保真仍 blocked。ND02 已完成正式 Go module、入口、正式测试与架构纳管；ND03 已建立原生设计 token 层、主题色板与核心控件/覆盖层封装（Button/Input/Toggle/Tabs/Select、Menu/Popover/Dialog/Alert/Toast/Tooltip，阶段 1–4 代码），同平台视觉对比与键盘/朗读矩阵未执行；ND04 已完成 Go 与 Node 服务兼容桥竖切：独立 Node bundle/固定运行时、Go 进程监管、最小 Channel 编解码与 golden vectors、`system.info` 调用、`file-watcher` 事件流、取消/关闭/错误保真与开销记录；窗口级 desktop 语义留 ND07，V4/snapshot/恢复留 ND05；ND05–ND49 仍 planned，没有产品 UI 实现；ND00/ND01/ND02/ND03/ND04 的局部结果见 [ND00 验证记录](nd00/validation.md)、[ND01 记录](nd01/README.md)、[ND02 记录](nd02/README.md)、[ND03 记录](nd03/README.md) 与 [ND04 记录](nd04/README.md)。
 - 原版logic/browser/static render各有正式测试，覆盖范围需实现时逐体核对；目录/名称不能推断完整覆盖。
 - 现有真实参考包括：[输入触发](../../packages/ui/test/promptInputTriggers.test.ts)、[引用](../../packages/ui/test/mentionMarkdown.test.ts)、[状态发送浏览器](../../packages/ui/test/statusPanelSendAutoOpen.browser.test.ts)、[编排静态渲染](../../packages/ui/test/orchestrationStatusPanelRender.test.ts)、[Git操作](../../packages/ui/test/gitPaneFileActions.test.ts)、[Git图谱浏览器](../../packages/ui/test/gitGraphFilters.browser.test.ts)、[runtime admission](../../apps/zcode-cli/packages/core/test/orchestrationAdmission.test.ts)、[runtime取消](../../apps/zcode-cli/packages/core/test/orchestrationCancellation.test.ts)、[runtime恢复](../../apps/zcode-cli/packages/core/test/orchestrationRestore.test.ts)。本轮未运行这些交互用例。
 - 本轮实际执行根 `pnpm typecheck` 与 `pnpm lint`，结果在原生入口的验证记录中写明；这些仅验证原有TypeScript基线，不能代表ND48通过。

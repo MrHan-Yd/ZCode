@@ -2,7 +2,7 @@
 
 ## 当前状态
 
-这是原生重构版的入口。ND02 已建立正式 Go module、最小入口、正式测试与架构纳管；产品 UI、协议适配、服务和安装包仍未实现。
+这是原生重构版的入口。ND02 已建立正式 Go module、最小入口、正式测试与架构纳管；ND03 已落地设计 token、主题色板与核心控件/覆盖层；ND04 已打通 Go↔Node 服务兼容桥竖切（独立 Node Host 打包、握手、最小 Channel 编解码、`system.info` 调用、`file-watcher` 事件流、取消/关闭/错误保真与开销记录）。产品 UI、窗口级 desktop 语义（ND07）、V4/snapshot/恢复（ND05）与安装包仍未实现。
 
 - 技术方向：MyGo / Go 原生 UI，工作台不使用 WebView。
 - 当前分支：`native/mygo`。
@@ -23,7 +23,30 @@ pnpm native:fmt-check  # gofmt -l cmd internal
 pnpm architecture:check --changed
 ```
 
-工具链固定 Go 1.27.3，`scripts/native/go-native.sh` 优先用 `apps/zcode-native/.toolchain`，回退到 ND01 qualification 的固定工具链；不改全局 `go`。架构策略新增 `native` Go 模块与 `layerOrder: [contracts, app, ui, platform, cmd]`，contracts 层只允许标准库，跨层/深层导入会被 `architecture:check` 拒绝。详见 [ND02 记录](../../specs/native-desktop/nd02/README.md)。
+工具链固定 Go 1.27.3，`scripts/native/go-native.sh` 优先用 `apps/zcode-native/.toolchain`，回退到 ND01 qualification 的固定工具链；不改全局 `go`。架构策略新增 `native` Go 模块与 `layerOrder: [contracts, ports, app, ui, platform, cmd]`，contracts 层只允许标准库，跨层/深层导入会被 `architecture:check` 拒绝。详见 [ND02 记录](../../specs/native-desktop/nd02/README.md)。
+
+## ND04 Go↔Node 服务兼容桥（已完成）
+
+ND04 固定「原生 Go 客户端 ↔ 保留的 Node services/Host/Agent」边界：Go 以 stdio 拉起独立 `@zcode/server` Host（非 Electron），先 `zcode-hello`/`zcode-hello-ack` 行握手，再切 `@zcode/rpc` Channel 二进制帧；Host 继续以 NDJSON 拉起 CLI Agent。
+
+已交付：
+
+- `internal/contracts/bridge.go`：握手消息与校验、Channel 帧头/类型码、错误分类、关闭原因、跨语言上限。
+- `internal/ports/bridge.go`：`HostProcess`、`ChannelConn`、`EventStream`、`ServiceClient` 端口接口。
+- `internal/transport/`：VQL/JSON/frame 编解码、握手、Channel 客户端、Host 进程监管、允许清单、取消/关闭/错误分类。
+- `scripts/native/host-build/`：Node Host bundle、固定 Node runtime、SBOM/许可与检查；`scripts/native/gen-rpc-golden.mjs` 生成 golden vectors。
+- `architecture-policy.yaml` 登记 `ports` 与 `transport` 层。
+
+验证命令：
+
+```bash
+pnpm native:host:bundle      # esbuild CJS bundle
+pnpm native:host:prepare     # 复制 Node 24.14.0 + node-pty + 许可/SBOM
+pnpm native:host:check       # --version 与 node-pty 加载冒烟
+pnpm native:test:integration # 真实 Host：握手/调用/事件/取消/关闭
+```
+
+ND04 竖切实测（Windows x64）：Host 启动 495–592 ms、空闲 RSS 135.7–139.0 MiB、100 次 `system.info` 108–178 ms、正常退出码 0。单机单次观察，不作为「更省内存」的结论。窗口级 desktop 语义留 ND07，V4/snapshot/恢复留 ND05。详见 [ND04 记录](../../specs/native-desktop/nd04/README.md)。
 
 ## ND01 资格验证（已完成：用户实测，DPI 书面例外）
 

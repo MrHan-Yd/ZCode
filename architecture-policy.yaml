@@ -74,11 +74,13 @@ modules:
     owner: native-platform
     layers:
       contracts: internal/contracts
+      ports: internal/ports
+      transport: internal/transport
       app: internal/app
       ui: internal/ui
       platform: internal/platform
       cmd: cmd/zcode-native
-    layerOrder: [contracts, app, ui, platform, cmd]
+    layerOrder: [contracts, ports, transport, app, ui, platform, cmd]
 
 global:
   maxFileLines: 400
