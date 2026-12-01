@@ -2,7 +2,7 @@
 
 ## 当前状态
 
-这是原生重构版的入口。ND02 已建立正式 Go module、最小入口、正式测试与架构纳管；ND03 已完成设计 token、主题色板与高对比适配、核心控件/覆盖层，并通过自动化与真实窗口 UIA 矩阵；ND04 已打通 Go↔Node 服务兼容桥竖切（独立 Node Host 打包、握手、最小 Channel 编解码、`system.info` 调用、`file-watcher` 事件流、取消/关闭/错误保真与开销记录）；ND05 已完成 V4 物理帧（wire3）与逻辑帧的严格编解码、CRC32/base64、分片/重组、限额与失败原子性、序列水位/epoch 与 `subscribe → ACK → activate` 屏障原语，并用真实 TS codec 生成的 golden vectors 做跨语言对账（真实 Host 端到端订阅随 ND08）。产品 UI、窗口级 desktop 语义（ND07）与安装包仍未实现。
+这是原生重构版的入口。ND02 已建立正式 Go module、最小入口、正式测试与架构纳管；ND03 已完成设计 token、主题色板与高对比适配、核心控件/覆盖层，并通过自动化与真实窗口 UIA 矩阵；ND04 已打通 Go↔Node 服务兼容桥竖切（独立 Node Host 打包、握手、最小 Channel 编解码、`system.info` 调用、`file-watcher` 事件流、取消/关闭/错误保真与开销记录）；ND05 已完成 V4 物理帧（wire3）与逻辑帧的严格编解码、CRC32/base64、分片/重组、限额与失败原子性、序列水位/epoch 与 `subscribe → ACK → activate` 屏障原语，并用真实 TS codec 生成的 golden vectors 做跨语言对账（真实 Host 端到端订阅随 ND08）；ND06 已完成原生身份/根布局/单实例锁/原版根只读盘点与记忆、技能、子代理显式导入（历史库与凭据/设置导入延期）。产品 UI、窗口级 desktop 语义（ND07）与安装包仍未实现。
 
 - 技术方向：MyGo / Go 原生 UI，工作台不使用 WebView。
 - 当前分支：`native/mygo`。
@@ -75,6 +75,27 @@ pnpm native:test         # 含 V4 编解码/分片/重组/水位/屏障与 golde
 ```
 
 **未在本轮执行（诚实登记）**：真实 Host `v4/conversation/subscribe` 的 ACK→首帧端到端、resync/unsubscribe、runtime 换代依赖 ND08 的窗口级 Host 与会话，随其联调；`desktop-continuous` 与 `web-remote-replayable` 实链路随 ND08/ND45 验证。详见 [ND05 记录](../../specs/native-desktop/nd05/README.md)。
+
+## ND06 双版本身份、数据隔离与兼容（已完成：含延期项）
+
+ND06 固定原生版身份与根布局，原版目录全程只读：
+
+- `internal/contracts/identity.go`：`dev.zcode.native` / `ZCode Native` / `zcode-native` / `native` 更新通道与根布局合同；与原版 `dev.zcode.app` / `ZCode` / `zcode` 完全隔离，并校验数据根、用户数据根、缓存根互不嵌套。
+- `internal/contracts/import.go`、`legacy.go`：导入产物表、源/目标越界校验、原版只读盘点类型。
+- `internal/platform/roots_resolve.go`：只读原生自己的 `~/.zcode-native/v2/setting.json` 取 `dataBaseDir`，不读取原版 `ZCODE_DATA_BASE_DIR` 或 `~/.zcode` 指针。
+- `internal/platform/legacy_probe.go`：原版家目录根与自定义数据根只读盘点，含内容规模、SQLite 头部与 `user_version`，不打开数据库连接。
+- `internal/platform/import_plan.go`、`import_exec.go`：记忆/技能/子代理显式导入；暂存 + SHA-256 复核 + 独占创建不覆盖 + 失败/取消回滚 + 批次清单。
+- `internal/platform/instance_lock.go`：`<userData>/instance.lock` 单实例锁；Windows 用 `syscall.OpenProcess`/`GetExitCodeProcess` 清理陈旧锁。
+- `cmd/zcode-native --identity-check`：打印身份与四类根路径后退出，便于诊断。
+
+| 根         | 默认位置                                   | 所有者                |
+| ---------- | ------------------------------------------ | --------------------- |
+| 固定启动根 | `~/.zcode-native`（仅 `dataBaseDir` 指针） | native bootstrap      |
+| 数据根     | `<dataBaseDir>/.zcode-native`              | native services       |
+| 用户数据根 | `%APPDATA%/ZCode Native`（平台对应）       | UI 布局/草稿/单实例锁 |
+| 缓存根     | `%LOCALAPPDATA%/ZCode Native/Cache`        | 缓存，不作为业务事实  |
+
+延期（如实登记）：原版历史库导入随 ND15；凭据、`v2/setting.json` 与 `cli/config.json` 随 ND31；更新通道 feed 与深链注册随 ND07/ND49。详见 [ND06 记录](../../specs/native-desktop/nd06/README.md)。
 
 ## ND01 资格验证（已完成：用户实测，DPI 书面例外）
 

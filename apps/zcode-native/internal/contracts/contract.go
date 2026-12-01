@@ -4,4 +4,4 @@
 package contracts
 
 // AppName 是原生应用的显示名称。
-const AppName = "ZCode Native"
+const AppName = NativeProductName
