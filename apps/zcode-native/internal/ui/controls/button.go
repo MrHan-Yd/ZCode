@@ -59,7 +59,7 @@ func Button(c *ui.Context, opts ButtonOptions) bool {
 		Radius(float32(tokens.ControlRadiusForParent(opts.ParentRadius))).
 		FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize)))
 	bg, fg := buttonColors(opts.Variant)
-	el = applySurface(el, opts.Palette, bg, fg, "")
+	el = applySurface(el, paletteFor(c, opts.Palette), bg, fg, "")
 	name := opts.Name
 	if name == "" {
 		name = opts.Label

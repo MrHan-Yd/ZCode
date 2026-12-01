@@ -32,7 +32,7 @@ type MenuOptions struct {
 func Menu(c *ui.Context, opts MenuOptions) ui.Element {
 	return ui.PopoverMenuButton(c, opts.Label, func(m *ui.Menu) {
 		addMenuItems(m, opts.Items)
-	}, menuButtonOptions(opts.Palette))
+	}, menuButtonOptions(paletteFor(c, opts.Palette)))
 }
 
 func menuButtonOptions(palette *theme.Palette) ui.PopoverMenuButtonOptions {
@@ -76,21 +76,45 @@ func Popover(c *ui.Context, anchor ui.Element, open *bool, build func()) ui.Elem
 	return ui.Popover(c, anchor, open, build)
 }
 
-// DialogOptions 描述模态对话框的开关与标题。
+// DialogOptions 描述模态对话框的开关、标题与色板。
 type DialogOptions struct {
 	Open  *bool
 	Title string
+	// Palette 非空时给对话框面板绑定背景色；空时沿用 MyGo 主题。
+	Palette *theme.Palette
 }
 
 // Dialog 构建模态对话框；标题使用二级标题语义字号。
 func Dialog(c *ui.Context, opts DialogOptions, build func()) ui.Element {
-	return ui.Modal(c, opts.Open, func() {
+	title := func() {
 		if opts.Title != "" {
 			ui.Text(c, opts.Title).
 				Role(ui.RoleHeading).
 				Level(2).
 				FontSize(float32(tokens.UIFontSize(tokens.UIFontLG, tokens.DefaultUIFontSize)))
 		}
+	}
+	palette := paletteFor(c, opts.Palette)
+	if palette == nil {
+		return ui.Modal(c, opts.Open, func() {
+			title()
+			build()
+		})
+	}
+	width, height := c.Size()
+	margin := float32(tokens.Space5 * 2)
+	background := palette.MustColor(tokens.ColorBackground)
+	return ui.DialogBase(c, opts.Open, func(backdrop, panel ui.Element) {
+		backdrop.Background(ui.RGBA(0, 0, 0, 0.4))
+		panel.
+			Padding(float32(tokens.Space5)).
+			Gap(float32(tokens.Space3)).
+			Radius(float32(tokens.Radius2XL)).
+			Background(background).
+			MaxWidth(width-margin).
+			MaxHeight(height-margin).
+			Shadow(0, 10, 30, 0, ui.RGBA(0, 0, 0, 0.3))
+		title()
 		build()
 	})
 }

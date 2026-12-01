@@ -22,7 +22,7 @@ func Select(c *ui.Context, selected *string, options []string, opts SelectOption
 		Height(float32(tokens.ControlHeight8)).
 		Radius(float32(tokens.ControlRadiusForParent(opts.ParentRadius))).
 		FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize)))
-	el = applySurface(el, opts.Palette, tokens.ColorInput, tokens.ColorForeground, tokens.ColorInputBorder)
+	el = applySurface(el, paletteFor(c, opts.Palette), tokens.ColorInput, tokens.ColorForeground, tokens.ColorInputBorder)
 	if opts.Label != "" {
 		el = el.Label(opts.Label)
 	}

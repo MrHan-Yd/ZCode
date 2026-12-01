@@ -37,6 +37,44 @@ func (p Palette) Color(role tokens.ColorRole) (ui.Color, bool) {
 // MustColor 返回角色颜色，缺失时返回零值颜色。主题构造保证所有角色存在。
 func (p Palette) MustColor(role tokens.ColorRole) ui.Color { return p.colors[role] }
 
+// Adapt 返回跟随桌面偏好的色板。高对比时把边框与次级文字向主前景加强，
+// 与 MyGo 默认主题在 HighContrast 下的处理一致；焦点环由 MyGo 主题置为不透明。
+func (p Palette) Adapt(highContrast bool) Palette {
+	if !highContrast {
+		return p
+	}
+	foreground, ok := p.colors[tokens.ColorForeground]
+	if !ok {
+		return p
+	}
+	colors := make(map[tokens.ColorRole]ui.Color, len(p.colors))
+	for role, color := range p.colors {
+		colors[role] = color
+	}
+	for _, role := range []tokens.ColorRole{
+		tokens.ColorBorder,
+		tokens.ColorBorderHover,
+		tokens.ColorCardBorder,
+		tokens.ColorPopoverBorder,
+		tokens.ColorInputBorder,
+		tokens.ColorInputBorderHover,
+		tokens.ColorInputBorderFocused,
+	} {
+		if c, ok := colors[role]; ok {
+			colors[role] = c.Mix(foreground, 0.45)
+		}
+	}
+	for _, role := range []tokens.ColorRole{
+		tokens.ColorForegroundSubtle,
+		tokens.ColorForegroundSubtlest,
+	} {
+		if c, ok := colors[role]; ok {
+			colors[role] = c.Mix(foreground, 0.4)
+		}
+	}
+	return Palette{mode: p.mode, colors: colors}
+}
+
 func rgba(r, g, b uint8, a float32) ui.Color { return ui.RGBA(r, g, b, a) }
 
 // ZaiLight 返回 Zai Light 主题色板。

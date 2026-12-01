@@ -29,7 +29,7 @@ func TextInput(c *ui.Context, value *string, opts InputOptions) ui.Element {
 	if opts.Invalid {
 		border = tokens.ColorDestructive
 	}
-	el = applySurface(el, opts.Palette, tokens.ColorInput, tokens.ColorForeground, border)
+	el = applySurface(el, paletteFor(c, opts.Palette), tokens.ColorInput, tokens.ColorForeground, border)
 	if opts.Label != "" {
 		el = el.Label(opts.Label)
 	}
