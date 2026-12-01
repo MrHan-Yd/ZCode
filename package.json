@@ -52,7 +52,7 @@
     "native:host:bundle": "node scripts/native/host-build/cli.mjs bundle",
     "native:host:prepare": "node scripts/native/host-build/cli.mjs prepare",
     "native:host:check": "node scripts/native/host-build/cli.mjs check",
-    "native:golden:gen": "node scripts/native/gen-rpc-golden.mjs",
+    "native:golden:gen": "node scripts/native/gen-rpc-golden.mjs && node scripts/native/gen-v4-golden.mjs",
     "native:test:integration": "node scripts/native/integration-test.mjs",
     "test:architecture": "node --test scripts/architecture/*.test.mjs",
     "test:release": "node --test scripts/release-desktop-ci.test.mjs scripts/native-search-tools.test.mjs scripts/test-desktop-regressions.test.mjs",

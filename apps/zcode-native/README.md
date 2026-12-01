@@ -2,7 +2,7 @@
 
 ## 当前状态
 
-这是原生重构版的入口。ND02 已建立正式 Go module、最小入口、正式测试与架构纳管；ND03 已落地设计 token、主题色板与核心控件/覆盖层；ND04 已打通 Go↔Node 服务兼容桥竖切（独立 Node Host 打包、握手、最小 Channel 编解码、`system.info` 调用、`file-watcher` 事件流、取消/关闭/错误保真与开销记录）。产品 UI、窗口级 desktop 语义（ND07）、V4/snapshot/恢复（ND05）与安装包仍未实现。
+这是原生重构版的入口。ND02 已建立正式 Go module、最小入口、正式测试与架构纳管；ND03 已完成设计 token、主题色板与高对比适配、核心控件/覆盖层，并通过自动化与真实窗口 UIA 矩阵；ND04 已打通 Go↔Node 服务兼容桥竖切（独立 Node Host 打包、握手、最小 Channel 编解码、`system.info` 调用、`file-watcher` 事件流、取消/关闭/错误保真与开销记录）；ND05 已完成 V4 物理帧（wire3）与逻辑帧的严格编解码、CRC32/base64、分片/重组、限额与失败原子性、序列水位/epoch 与 `subscribe → ACK → activate` 屏障原语，并用真实 TS codec 生成的 golden vectors 做跨语言对账（真实 Host 端到端订阅随 ND08）。产品 UI、窗口级 desktop 语义（ND07）与安装包仍未实现。
 
 - 技术方向：MyGo / Go 原生 UI，工作台不使用 WebView。
 - 当前分支：`native/mygo`。
@@ -24,6 +24,14 @@ pnpm architecture:check --changed
 ```
 
 工具链固定 Go 1.27.3，`scripts/native/go-native.sh` 优先用 `apps/zcode-native/.toolchain`，回退到 ND01 qualification 的固定工具链；不改全局 `go`。架构策略新增 `native` Go 模块与 `layerOrder: [contracts, ports, app, ui, platform, cmd]`，contracts 层只允许标准库，跨层/深层导入会被 `architecture:check` 拒绝。详见 [ND02 记录](../../specs/native-desktop/nd02/README.md)。
+
+## ND03 设计体系与控件（已完成）
+
+- `internal/ui/tokens`：字号、4px 间距、圆角、控件高度与语义颜色角色。
+- `internal/ui/theme`：Zai Light/Dark 色板与 `Adapt` 高对比适配。
+- `internal/ui/controls`：Button/Input/Toggle/Tabs/Select 与 Menu/Popover/Dialog/Alert/Toast/Tooltip。
+- 验证：`pnpm native:test` 覆盖 token、可访问状态、Tab 焦点顺序、Tabs/Select 方向键、覆盖层焦点回收、焦点环像素、色板绘制、高对比与 live region；Windows x64 真实窗口通过 Windows UI Automation（Narrator/NVDA 同一接口）读取角色/名称/状态并执行 Toggle/Selection/Expand。
+- 例外：150%/200% DPI 与多显示器按 ND01 暂缓；Alert/Toast/Tooltip 外壳颜色由 ND07 全局主题统一。详见 [ND03 记录](../../specs/native-desktop/nd03/README.md)。
 
 ## ND04 Go↔Node 服务兼容桥（已完成）
 
@@ -47,6 +55,26 @@ pnpm native:test:integration # 真实 Host：握手/调用/事件/取消/关闭
 ```
 
 ND04 竖切实测（Windows x64）：Host 启动 495–592 ms、空闲 RSS 135.7–139.0 MiB、100 次 `system.info` 108–178 ms、正常退出码 0。单机单次观察，不作为「更省内存」的结论。窗口级 desktop 语义留 ND07，V4/snapshot/恢复留 ND05。详见 [ND04 记录](../../specs/native-desktop/nd04/README.md)。
+
+## ND05 V4 wire 与订阅屏障（实施中：wire 层完成）
+
+ND05 实现会话投影的 V4 传输层原生侧，消费真实 Host 产出的帧：
+
+- `internal/contracts/v4wire.go`：V4 wire/snapshot 版本与分片/组装限额常量。
+- `internal/transport/v4wire_binary.go`：IEEE CRC32（8 位小写十六进制）与严格 base64。
+- `internal/transport/v4wire_frame.go`：`TopicWireFrame`（complete/fragment）严格 JSON 解码与边界/校验和/限额校验。
+- `internal/transport/v4wire_encode.go`：先尝试单片 complete，超物理上限才按 UTF-8 字节二分分片。
+- `internal/transport/v4wire_assembly.go`：按 `logicalFrameId` 暂存、乱序/重复/超限/损坏/超时处理，CRC 校验后原子交付，失败丢弃整帧分片。
+- `internal/transport/v4wire_watermark.go`：`(fromSeq,toSeq]` 水位判定 Apply/Ignore/Resync，epoch 或 runtime generation 变化强制重快照。
+- `internal/transport/v4wire_barrier.go`：保证 `subscribe → ACK → activate`，ACK 前通知按到达顺序缓冲、激活后保序释放。
+- `scripts/native/gen-v4-golden.mjs`：由真实 TS `wire-binary.ts`/`wire-codec.ts` 生成 golden vectors。
+
+```bash
+pnpm native:golden:gen   # RPC + V4 golden vectors（真实 TS 产出）
+pnpm native:test         # 含 V4 编解码/分片/重组/水位/屏障与 golden 测试
+```
+
+**未在本轮执行（诚实登记）**：真实 Host `v4/conversation/subscribe` 的 ACK→首帧端到端、resync/unsubscribe、runtime 换代依赖 ND08 的窗口级 Host 与会话，随其联调；`desktop-continuous` 与 `web-remote-replayable` 实链路随 ND08/ND45 验证。详见 [ND05 记录](../../specs/native-desktop/nd05/README.md)。
 
 ## ND01 资格验证（已完成：用户实测，DPI 书面例外）
 
