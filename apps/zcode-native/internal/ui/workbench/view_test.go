@@ -18,6 +18,7 @@ func testDeps() Deps {
 		Tasks:      tasks,
 		Navigation: app.NewNavigationController(workspaces, tasks, nil),
 		Center:     app.NewCommandCenterController(nil, tasks, workspaces, nil, app.DefaultCommands(), nil),
+		Layout:     app.NewLayoutController(nil, nil),
 		Palette:    func() theme.Palette { return theme.ZaiLight() },
 	}
 }

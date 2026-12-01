@@ -25,6 +25,7 @@ type Deps struct {
 	Tasks      *app.TaskListController
 	Navigation *app.NavigationController
 	Center     *app.CommandCenterController
+	Layout     *app.LayoutController
 	// OpenFolder 打开原生目录选择器；返回空表示取消。
 	OpenFolder func() (string, bool)
 	// Palette 可覆盖主题解析，供测试注入固定色板。
@@ -46,6 +47,8 @@ type viewState struct {
 	centerSelection int
 	centerList      ui.ListState
 	expanded        map[string]bool
+	ratioDrag       *ratioDragState
+	overviewOpen    bool
 }
 
 // New 构造工作台视图。
@@ -82,6 +85,9 @@ func (v *View) Content(c *ui.Context) {
 	})
 	if v.state.centerOpen {
 		v.commandCenter(c, palette)
+	}
+	if v.state.overviewOpen {
+		v.sidePaneOverview(c, palette)
 	}
 }
 
@@ -252,36 +258,20 @@ func (v *View) main(c *ui.Context, palette theme.Palette) {
 			v.emptyMain(c, palette)
 			return
 		}
-		ui.Text(c, filepath.Base(active.WorkspacePath)).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontXL, tokens.DefaultUIFontSize))).
-			Bold().TextColor(palette.MustColor(tokens.ColorForeground))
-		ui.Text(c, active.WorkspacePath).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontSM, tokens.DefaultUIFontSize))).
-			TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
-		ui.Divider(c)
-		if task, hasTask := v.deps.Workspaces.ActiveTask(active.Key()); hasTask {
-			ui.Text(c, v.taskTitle(active.Key(), task.TaskID)).
-				FontSize(float32(tokens.UIFontSize(tokens.UIFontLG, tokens.DefaultUIFontSize))).
-				Bold().TextColor(palette.MustColor(tokens.ColorForeground))
-			ui.Row(c).Gap(float32(tokens.Space2)).Children(func() {
-				if controls.Button(c, controls.ButtonOptions{
-					Label: "置顶", ParentRadius: tokens.RadiusLG, Palette: &palette,
-				}) {
-					v.mutate(task, contracts.TaskMutation{Kind: contracts.TaskMutationPin, Pinned: true})
+		v.workspaceHeader(c, palette, active)
+		ui.Row(c).Fill().Gap(float32(tokens.Space2)).Children(func() {
+			ui.Column(c).Fill().Children(func() {
+				if v.deps.Layout == nil {
+					v.hint(c, palette, "分屏布局不可用。")
+					return
 				}
-				if controls.Button(c, controls.ButtonOptions{
-					Label: "归档", ParentRadius: tokens.RadiusLG, Palette: &palette,
-				}) {
-					v.mutate(task, contracts.TaskMutation{Kind: contracts.TaskMutationArchive})
-				}
+				v.layoutArea(c, palette)
 			})
-			v.hint(c, palette, "会话视图随 ND15；任务列表与搜索已接通 Host。")
-		} else {
-			v.hint(c, palette, "从左侧选择一个任务。")
-		}
-		if v.state.previewPath != "" {
-			v.hint(c, palette, "文件预览："+v.state.previewPath+"（随 ND21）")
-		}
+			if v.deps.Layout != nil {
+				ui.Column(c).Width(1).Fill().Background(palette.MustColor(tokens.ColorBorder))
+				v.sidePanel(c, palette)
+			}
+		})
 	})
 }
 

@@ -26,7 +26,7 @@ type workbenchRuntime struct {
 }
 
 // buildWorkbenchRuntime 在 Host ready 后装配工作台；数据面不可用时降级为空视图。
-func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPaths, notify func()) *workbenchRuntime {
+func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPaths, layoutController *app.LayoutController, notify func()) *workbenchRuntime {
 	var source ports.WorkbenchSource
 	if hostManager != nil {
 		conn, err := hostManager.Channel()
@@ -53,12 +53,16 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 	// workspace 事件只触发失效；任务事实仍以 Host 查询结果为准。
 	workspaces.SetEventHook(func(workspaceKey string) { tasks.Invalidate(workspaceKey) })
 	workspaces.EnsureSettings()
+	if layoutController != nil {
+		layoutController.SetNotify(notify)
+	}
 
 	view := workbench.New(workbench.Deps{
 		Workspaces: workspaces,
 		Tasks:      tasks,
 		Navigation: navigation,
 		Center:     center,
+		Layout:     layoutController,
 		OpenFolder: func() (string, bool) {
 			paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Title: "打开工作区", Directory: true})
 			if err != nil || len(paths) == 0 {
