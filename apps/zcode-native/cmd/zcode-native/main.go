@@ -20,9 +20,14 @@ import (
 	"zcode-native/internal/contracts"
 	"zcode-native/internal/platform"
 	"zcode-native/internal/ports"
+	"zcode-native/internal/transport"
 	internalui "zcode-native/internal/ui"
 	"zcode-native/internal/ui/tokens"
 )
+
+// nativeVersion 由构建注入（-ldflags "-X main.nativeVersion=..."），
+// 也可用 ZCODE_NATIVE_VERSION 覆盖；需与 Host bundle 版本一致。
+var nativeVersion = "0.0.0-dev"
 
 func main() {
 	identityCheck := flag.Bool("identity-check", false, "打印身份与根布局后退出")
@@ -80,8 +85,15 @@ func main() {
 		return
 	}
 
+	version := nativeVersion
+	if env := strings.TrimSpace(os.Getenv("ZCODE_NATIVE_VERSION")); env != "" {
+		version = env
+	}
+	registry := app.NewAttachmentRegistry()
+	hostManager := buildHostManager(layout, version)
+
 	startup := app.NewStartup()
-	exitCoordinator := app.NewExitCoordinator(exitSteps(startup, relay))
+	exitCoordinator := app.NewExitCoordinator(exitSteps(startup, relay, hostManager, registry))
 	spec := contracts.DefaultWindowSpec(product.ProductName)
 
 	submitLaunchArgs(startup, product, forwardArgs(os.Args[1:]), currentDir(), "")
@@ -114,6 +126,14 @@ func main() {
 				windowManager.FocusForLaunch()
 				log.Printf("启动请求 %s: %s（工作区界面随 ND09）", request.Kind, request.Path)
 			})
+			// Host 启动失败不阻塞窗口：降级运行，退出步骤仍能安全收口。
+			if hostManager != nil {
+				if startErr := hostManager.Start(context.Background()); startErr != nil {
+					log.Printf("窗口 Host 未就绪（降级运行）: %v", startErr)
+				}
+			} else {
+				log.Printf("窗口 Host 未就绪：缺少 runtime/bundle，先运行 pnpm native:host:prepare 与 pnpm native:host:bundle")
+			}
 			return nil
 		})
 		if err != nil {
@@ -211,7 +231,31 @@ func createTray(manager *app.WindowManager, title, iconPath string) {
 	manager.SetTrayAvailable(true)
 }
 
-func exitSteps(startup *app.Startup, relay *platform.InstanceRelay) map[contracts.ExitStep]app.ExitStepFunc {
+// buildHostManager 解析 Host runtime/bundle 并构造窗口级 Host 管理器。
+//
+// 缺少 runtime/bundle 时返回 nil，由入口降级运行；打包内路径随 ND49。
+// DataBaseDir 传隔离数据根，保证 Node Host 的 `.zcode` 后缀存储落在原生根内，
+// 不与原版 `~/.zcode` 冲突。
+func buildHostManager(layout contracts.RootPaths, version string) *app.HostManager {
+	executablePath, _ := os.Executable()
+	workingDir := currentDir()
+	runtimePath, bundlePath := transport.ResolveHostPaths(executablePath, workingDir)
+	if runtimePath == "" || bundlePath == "" {
+		log.Printf("未找到 Host runtime/bundle（runtime=%q bundle=%q）", runtimePath, bundlePath)
+		return nil
+	}
+	launcher := transport.NewLauncher(transport.HostConfig{
+		RuntimePath:   runtimePath,
+		BundlePath:    bundlePath,
+		WorkingDir:    workingDir,
+		DataBaseDir:   layout.DataRoot,
+		NativeVersion: version,
+		ClientID:      "zcode-native",
+	})
+	return app.NewHostManager(launcher, version, "zcode-native")
+}
+
+func exitSteps(startup *app.Startup, relay *platform.InstanceRelay, hostManager *app.HostManager, registry *app.AttachmentRegistry) map[contracts.ExitStep]app.ExitStepFunc {
 	return map[contracts.ExitStep]app.ExitStepFunc{
 		contracts.ExitBlockNewWork: func(context.Context) error {
 			// 先关闭写门禁与启动请求入口，再停止中继，避免转发请求在退出期间进入主线程。
@@ -223,10 +267,19 @@ func exitSteps(startup *app.Startup, relay *platform.InstanceRelay) map[contract
 			}
 			return nil
 		},
-		// ND08 接入窗口级 Host 后填充 attachment 解绑、持久化与子进程退出。
-		contracts.ExitDetachAttachments: func(context.Context) error { return nil },
-		contracts.ExitPersistState:      func(context.Context) error { return nil },
-		contracts.ExitStopChildren:      func(context.Context) error { return nil },
+		contracts.ExitDetachAttachments: func(context.Context) error {
+			// reconnect 只走到这一步：解绑 attachment，Host 继续运行。
+			registry.Dispose()
+			return nil
+		},
+		contracts.ExitPersistState: func(context.Context) error { return nil },
+		contracts.ExitStopChildren: func(ctx context.Context) error {
+			if hostManager == nil {
+				return nil
+			}
+			_, err := hostManager.Stop(ctx)
+			return err
+		},
 	}
 }
 

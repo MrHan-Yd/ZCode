@@ -2,7 +2,7 @@
 
 ## 当前状态
 
-这是原生重构版的入口。ND02 已建立正式 Go module、最小入口、正式测试与架构纳管；ND03 已完成设计 token、主题色板与高对比适配、核心控件/覆盖层，并通过自动化与真实窗口 UIA 矩阵；ND04 已打通 Go↔Node 服务兼容桥竖切（独立 Node Host 打包、握手、最小 Channel 编解码、`system.info` 调用、`file-watcher` 事件流、取消/关闭/错误保真与开销记录）；ND05 已完成 V4 物理帧（wire3）与逻辑帧的严格编解码、CRC32/base64、分片/重组、限额与失败原子性、序列水位/epoch 与 `subscribe → ACK → activate` 屏障原语，并用真实 TS codec 生成的 golden vectors 做跨语言对账（真实 Host 端到端订阅随 ND08）；ND06 已完成原生身份/根布局/单实例锁/原版根只读盘点与记忆、技能、子代理显式导入（历史库与凭据/设置导入延期）；ND07 已完成窗口生命周期竖切（MyGo `StateKey` 窗口状态、启动阶段与写门禁、关闭到托盘判定、规范退出顺序、单实例参数转发与 workspace/open 深链解析；托盘需显式 `--tray-icon`）。产品 UI、窗口级 Host（ND08）与安装包仍未实现。
+这是原生重构版的入口。ND02 已建立正式 Go module、最小入口、正式测试与架构纳管；ND03 已完成设计 token、主题色板与高对比适配、核心控件/覆盖层，并通过自动化与真实窗口 UIA 矩阵；ND04 已打通 Go↔Node 服务兼容桥竖切（独立 Node Host 打包、握手、最小 Channel 编解码、`system.info` 调用、`file-watcher` 事件流、取消/关闭/错误保真与开销记录）；ND05 已完成 V4 物理帧（wire3）与逻辑帧的严格编解码、CRC32/base64、分片/重组、限额与失败原子性、序列水位/epoch 与 `subscribe → ACK → activate` 屏障原语，并用真实 TS codec 生成的 golden vectors 做跨语言对账（真实 Host 端到端订阅随 ND15）；ND06 已完成原生身份/根布局/单实例锁/原版根只读盘点与记忆、技能、子代理显式导入（历史库与凭据/设置导入延期）；ND07 已完成窗口生命周期竖切（MyGo `StateKey` 窗口状态、启动阶段与写门禁、关闭到托盘判定、规范退出顺序、单实例参数转发与 workspace/open 深链解析；托盘需显式 `--tray-icon`）。ND08 已完成窗口级 Host 生命周期、attachment 路由与控制面隔离（真实会话订阅随 ND15）；产品 UI 与安装包仍未实现。
 
 - 技术方向：MyGo / Go 原生 UI，工作台不使用 WebView。
 - 当前分支：`native/mygo`。
@@ -113,7 +113,26 @@ pnpm native:test         # 覆盖关闭矩阵、启动门禁、退出顺序、�
 bash ../../scripts/native/go-native.sh run ./cmd/zcode-native --identity-check
 ```
 
-延期（如实登记）：Host 解绑/子进程退出随 ND08；多窗口与布局恢复随 ND10；系统菜单/通知/全局键/对话框/剪贴板等系统集成随 ND08/ND31/ND39；内置托盘图标与深链注册随 ND49；macOS `open-url` 与多显示器人工矩阵随打包。详见 [ND07 记录](../../specs/native-desktop/nd07/README.md)。
+延期（如实登记）：Host 解绑/子进程退出已随 ND08 接实；多窗口与布局恢复随 ND10；系统菜单/通知/全局键/对话框/剪贴板等系统集成随 ND31/ND39；内置托盘图标与深链注册随 ND49；macOS `open-url` 与多显示器人工矩阵随打包。详见 [ND07 记录](../../specs/native-desktop/nd07/README.md)。
+
+## ND08 窗口级 Host、attachment 与控制面（已完成：竖切）
+
+ND08 把“每窗口一个 Node Host + attachment 路由”从设计落为可测试的原生侧竖切：
+
+- `internal/contracts/attachment.go`：`AttachmentScope`（local/remote）、`ClientMode`、`Attachment` 与 `IdentityKey`（`workspaceIdentity.trim() || workspacePath`），对齐 `windowHostAttachmentScopeSchema`。
+- `internal/ports/host.go`、`internal/ports/bridge.go`：`HostLauncher`/`WindowHostManager` 端口；`HostProcess` 增补 `Channel()`/`Close()`。
+- `internal/transport/host_launcher.go`：把 ND04 `Host` 适配为 `ports.HostProcess`；`ResolveHostPaths` 按 env → 可执行文件目录 → 工作目录 `bin/host` 解析 runtime/bundle。
+- `internal/app/host_manager.go`：每窗口唯一 Host 的状态机（starting→handshaking→ready→restarting/closing→closed/failed）、握手失败诊断、意外退出按上限重启、幂等 Stop（复用 EOF→5s→终止→3s→强杀）。
+- `internal/app/attachment_registry.go`：以 `attachmentId` 为 key 的登记/释放；同 id 重挂先释放旧端口、远程 session 与过期代清理、`RouteByIdentity` 保证同路径不同 identity 不串线。
+- `internal/app/lane.go`：控制面（plugin/mcp-status）与交互面独立并发额度，慢控制请求不阻塞 chat。
+- `cmd/zcode-native`：`Loading` 阶段启动 Host；`ExitDetachAttachments → registry.Dispose`、`ExitStopChildren → hostManager.Stop` 接实；缺 runtime/bundle 时降级运行。
+
+```bash
+pnpm native:test             # Host 状态机/重启、attachment 路由、lane 隔离、路径解析
+pnpm native:test:integration # 真实 Host：拉起→握手→system.info→Stop 退出码 0
+```
+
+延期（如实登记）：会话创建/发送/排队与真实 `v4/conversation/subscribe` 端到端随 ND15（ND08 已提供窗口 Host 与通道）；scheduler 随 ND40；多窗口随 ND10；远程 attachment 全链路随 ND35/ND45；plugin/mcp 控制面业务随 ND33/ND34；安装包内 runtime 路径随 ND49。详见 [ND08 记录](../../specs/native-desktop/nd08/README.md)。
 
 ## ND01 资格验证（已完成：用户实测，DPI 书面例外）
 

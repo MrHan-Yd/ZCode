@@ -17,8 +17,12 @@ type HostProcess interface {
 	Start(ctx context.Context) error
 	// Handshake 读取 zcode-hello 并写回 zcode-hello-ack。
 	Handshake(ctx context.Context, nativeVersion, clientID string) (contracts.HelloMessage, error)
+	// Channel 返回握手后的 RPC 连接；未握手时报错。
+	Channel() (ChannelConn, error)
 	// Wait 阻塞到进程退出。
 	Wait() (contracts.ExitStatus, error)
+	// Close 优雅关闭：EOF → 宽限 → 终止 → 强杀。
+	Close(ctx context.Context) (contracts.ExitStatus, error)
 	// CloseInput 关闭 stdin，触发 Host 优雅停止。
 	CloseInput() error
 	// Terminate 请求进程树终止（宽限期后使用）。
@@ -45,6 +49,8 @@ type EventStream interface {
 //
 // 只暴露服务调用与订阅；不暴露任意求值、Repo 或凭据对象。
 type ChannelConn interface {
+	// WaitInitialize 等待服务端 Initialize 帧；调用前必须就绪。
+	WaitInitialize(ctx context.Context) error
 	// Call 调用一个服务方法；args 按 ProxyChannel 约定编码为参数数组。
 	Call(ctx context.Context, channel, method string, args []any) (json.RawMessage, error)
 	// Listen 订阅服务事件；arg 为动态事件的单参数（普通事件传 nil）。

@@ -282,6 +282,7 @@ const (
 	HostStateStarting    HostState = "starting"
 	HostStateHandshaking HostState = "handshaking"
 	HostStateReady       HostState = "ready"
+	HostStateRestarting  HostState = "restarting"
 	HostStateClosing     HostState = "closing"
 	HostStateClosed      HostState = "closed"
 	HostStateFailed      HostState = "failed"
