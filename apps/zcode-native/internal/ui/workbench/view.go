@@ -29,10 +29,16 @@ type Deps struct {
 	Drafts     *app.DraftController
 	Shortcuts  *app.ShortcutController
 	Mentions   *app.MentionController
+	// Attachments 是 composer 附件唯一所有者；nil 时隐藏附件入口。
+	Attachments *app.AttachmentController
 	// SubmitDraft 提交 composer 草稿；返回错误表示拒绝并保留草稿。ND15 接线。
 	SubmitDraft func(contracts.ComposerDraft) error
 	// OpenFolder 打开原生目录选择器；返回空表示取消。
 	OpenFolder func() (string, bool)
+	// OpenFiles 打开原生多选文件框；返回空表示取消。
+	OpenFiles func() ([]string, bool)
+	// ReadClipboard 读取剪贴板附件；纯文本返回空载荷。
+	ReadClipboard func() ClipboardPayload
 	// Palette 可覆盖主题解析，供测试注入固定色板。
 	Palette func() theme.Palette
 }
@@ -56,6 +62,7 @@ type viewState struct {
 	overviewOpen    bool
 	draft           draftBufferState
 	mention         mentionViewState
+	attachment      attachmentViewState
 }
 
 // New 构造工作台视图。

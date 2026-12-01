@@ -111,7 +111,12 @@ func main() {
 		})
 	}
 
+	// 工作台运行时在窗口就绪后装配；退出时先取消在途附件/候选操作。
+	var wbRuntime *workbenchRuntime
 	mygo.App.OnBeforeQuit(func(event *mygo.QuitEvent) {
+		if wbRuntime != nil {
+			wbRuntime.Close()
+		}
 		result := exitCoordinator.Begin(
 			context.Background(),
 			contracts.NewExitPlan(contracts.ExitQuit, event.SessionEnding),
@@ -123,11 +128,10 @@ func main() {
 
 	mygo.App.WhenReady(func() {
 		var windowManager *app.WindowManager
-		var runtime *workbenchRuntime
 		err := startup.RunPhase(contracts.PhaseLoading, func() error {
 			manager, win, createErr := createMainWindow(spec, *trayIconPath, *registerDeepLink, func(c *ui.Context) {
-				if runtime != nil && runtime.view != nil {
-					runtime.view.Content(c)
+				if wbRuntime != nil && wbRuntime.view != nil {
+					wbRuntime.view.Content(c)
 					return
 				}
 				renderSplash(c, spec.Title)
@@ -138,10 +142,10 @@ func main() {
 			windowManager = manager
 			startup.SetLaunchDelivery(func(request contracts.LaunchRequest) {
 				windowManager.FocusForLaunch()
-				if runtime == nil || request.Kind != contracts.LaunchOpenWorkspace || request.Path == "" {
+				if wbRuntime == nil || request.Kind != contracts.LaunchOpenWorkspace || request.Path == "" {
 					return
 				}
-				if addErr := runtime.workspaces.AddScope(contracts.WorkspaceScope{
+				if addErr := wbRuntime.workspaces.AddScope(contracts.WorkspaceScope{
 					WorkspacePath:    request.Path,
 					WorkspacePurpose: contracts.WorkspacePurposeProject,
 				}); addErr != nil {
@@ -156,7 +160,7 @@ func main() {
 			} else {
 				log.Printf("窗口 Host 未就绪：缺少 runtime/bundle，先运行 pnpm native:host:prepare 与 pnpm native:host:bundle")
 			}
-			runtime = buildWorkbenchRuntime(hostManager, layout, layoutController, draftController, func() { win.Invalidate() })
+			wbRuntime = buildWorkbenchRuntime(hostManager, layout, layoutController, draftController, func() { win.Invalidate() })
 			win.Invalidate()
 			return nil
 		})

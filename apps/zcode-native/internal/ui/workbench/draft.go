@@ -86,56 +86,65 @@ func (v *View) draftInput(c *ui.Context, palette theme.Palette) {
 		v.hint(c, palette, "草稿存储不可用，本次运行的输入不会保存。")
 		return
 	}
-	var element ui.Element
-	ui.Column(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
+	var input ui.Element
+	column := ui.Column(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 		v.mentionToolbar(c, palette, v.state.mention.caret)
-		element = controls.TextArea(c, buffer, controls.InputOptions{
+		v.attachmentToolbar(c, palette, scope)
+		input = controls.TextArea(c, buffer, controls.InputOptions{
 			Label:        "新任务草稿",
 			Placeholder:  "输入内容，@ 文件、$ Skills、# 会话、/ 命令、; 提示词",
 			MinLines:     3,
 			MaxLines:     12,
 			ParentRadius: tokens.RadiusLG,
 			Palette:      &palette,
-			OnPaste:      v.draftPasteHandler(buffer),
+			OnPaste:      v.draftPasteHandler(scope, buffer),
 		})
 		if v.state.mention.focusDraft {
 			v.state.mention.focusDraft = false
-			element = element.Focus()
+			input = input.Focus()
 		}
-		element = element.HandleInput(func(event ui.InputEvent) bool {
+		input = input.HandleInput(func(event ui.InputEvent) bool {
 			return v.draftKeyGuard(scope, event)
 		})
-		element = element.OnTextKey(func(key ui.TextKey) bool {
+		input = input.OnTextKey(func(key ui.TextKey) bool {
 			return v.draftKey(scope, key)
 		})
-		v.state.draft.composing = element.Composing()
+		v.state.draft.composing = input.Composing()
 
-		v.applyMentionPending(element, buffer, scope)
-		start, end := element.TextSelection()
+		v.applyMentionPending(input, buffer, scope)
+		start, end := input.TextSelection()
 		v.refreshMention(scope, buffer.String(), start, start == end)
 		v.mentionPanel(c, palette, scope)
 		// 面板点击在本帧产生 pending：在编辑器仍有效时立即应用。
-		v.applyMentionPending(element, buffer, scope)
+		v.applyMentionPending(input, buffer, scope)
 
+		if v.state.attachment.dragOver {
+			v.hint(c, palette, "松开以添加附件")
+		}
 		if v.state.draft.pasteRejected {
 			v.hint(c, palette, "粘贴内容超过草稿上限，已忽略。")
 			v.state.draft.pasteRejected = false
 		}
 		v.draftReferenceChips(c, palette, scope)
+		v.attachmentChips(c, palette, scope)
 		switch {
 		case v.deps.SubmitDraft == nil:
 			v.hint(c, palette, "发送链路随 ND15；当前 Enter 按换行处理，@ / $ # ; 可插入引用。")
 		case v.deps.Mentions == nil:
 			v.hint(c, palette, "Enter 发送，Shift+Enter 换行。")
 		default:
-			v.hint(c, palette, "Enter 发送，Shift+Enter 换行；@ / $ # ; 或 ＋ 插入引用。")
+			v.hint(c, palette, "Enter 发送，Shift+Enter 换行；@ / $ # ; 或 ＋ 插入引用，拖动或粘贴可添加附件。")
 		}
 	})
+	v.consumeAttachmentDrops(column, scope)
 }
 
-// draftPasteHandler 拒绝超过草稿正文上限的粘贴，避免超限内容进入内存。
-func (v *View) draftPasteHandler(buffer *ui.TextBuffer) func(string) bool {
+// draftPasteHandler 处理长文本附件与草稿正文上限。
+func (v *View) draftPasteHandler(scope contracts.DraftScope, buffer *ui.TextBuffer) func(string) bool {
 	return func(text string) bool {
+		if v.attachmentPasteText(scope, text) {
+			return true
+		}
 		if len(text) > contracts.MaxDraftTextBytes ||
 			buffer.ByteLen()+len(text) > contracts.MaxDraftTextBytes {
 			v.state.draft.pasteRejected = true
@@ -149,6 +158,10 @@ func (v *View) draftPasteHandler(buffer *ui.TextBuffer) func(string) bool {
 func (v *View) draftKeyGuard(scope contracts.DraftScope, event ui.InputEvent) bool {
 	if event.Kind != ui.InputKeyDown {
 		return false
+	}
+	// 附件粘贴优先于正文：剪贴板有文件/图片时由附件接管 Ctrl/Cmd+V。
+	if v.attachmentPasteShortcut(scope, event) {
+		return true
 	}
 	// 候选面板打开时，长按只由面板导航/接受；不重复发送或重复接受。
 	if v.state.mention.panelOpen && event.Repeat {
@@ -203,6 +216,10 @@ func (v *View) sendDraft(scope contracts.DraftScope, key ui.TextKey) bool {
 	if strings.TrimSpace(text) == "" {
 		return true
 	}
+	if !v.attachmentSendGate(scope) {
+		return true
+	}
+	attachmentIDs := v.attachmentIDs(scope)
 	draft := v.deps.Drafts.SendableDraft(scope, text)
 	if err := v.deps.SubmitDraft(draft); err != nil {
 		// 业务拒绝：吞键并保留草稿，允许用户修正后重试。
@@ -211,6 +228,10 @@ func (v *View) sendDraft(scope contracts.DraftScope, key ui.TextKey) bool {
 	key.SetText("")
 	if v.deps.Drafts != nil {
 		v.deps.Drafts.ClearReferences(scope, nil)
+	}
+	if v.deps.Attachments != nil && len(attachmentIDs) > 0 {
+		v.deps.Attachments.AdoptSent(scope, attachmentIDs)
+		v.deps.Attachments.Clear(scope, attachmentIDs)
 	}
 	v.state.mention.token = nil
 	v.state.mention.panelOpen = false

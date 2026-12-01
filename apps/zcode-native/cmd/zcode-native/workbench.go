@@ -4,6 +4,7 @@ import (
 	"log"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 
 	"zcode-native/internal/app"
@@ -16,15 +17,50 @@ import (
 	"zcode-native/internal/ui/workbench"
 )
 
-// workbenchRuntime 持有 ND09 控制器，供内容闭包与启动请求投递共享。
+// workbenchRuntime 持有 ND09/ND13/ND14 控制器，供内容闭包与启动请求投递共享。
 type workbenchRuntime struct {
-	view       *workbench.View
-	workspaces *app.WorkspaceController
-	tasks      *app.TaskListController
-	navigation *app.NavigationController
-	center     *app.CommandCenterController
-	shortcuts  *app.ShortcutController
-	mentions   *app.MentionController
+	view        *workbench.View
+	workspaces  *app.WorkspaceController
+	tasks       *app.TaskListController
+	navigation  *app.NavigationController
+	center      *app.CommandCenterController
+	shortcuts   *app.ShortcutController
+	mentions    *app.MentionController
+	attachments *app.AttachmentController
+}
+
+// Close 取消工作台控制器持有的在途操作；退出前调用。
+func (r *workbenchRuntime) Close() {
+	if r == nil {
+		return
+	}
+	if r.attachments != nil {
+		r.attachments.Close()
+	}
+	if r.mentions != nil {
+		r.mentions.Close()
+	}
+}
+
+// newAttachmentController 装配附件上传与临时文件端口；不可用时降级为只读本地路径。
+func newAttachmentController(hostManager *app.HostManager, userDataRoot string, notify func()) *app.AttachmentController {
+	var uploader ports.AttachmentUploader
+	if hostManager != nil {
+		if conn, err := hostManager.Channel(); err != nil {
+			log.Printf("附件上传端口不可用（降级运行）: %v", err)
+		} else if client, clientErr := transport.NewAttachmentClient(conn); clientErr != nil {
+			log.Printf("附件客户端构造失败（降级运行）: %v", clientErr)
+		} else {
+			uploader = client
+		}
+	}
+	var files ports.AttachmentFiles
+	if store, err := platform.NewFileAttachmentFiles(userDataRoot); err != nil {
+		log.Printf("附件临时目录不可用: %v", err)
+	} else {
+		files = store
+	}
+	return app.NewAttachmentController(uploader, files, notify)
 }
 
 // newDraftController 装配隔离根下的草稿存储；存储不可用时退化为内存态。
@@ -67,6 +103,8 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 	shortcuts := app.NewShortcutController(nil)
 	// ND13 候选发现：@ 走 Host 有界文件搜索，# 走任务列表，/ 走内置命令；其余目录待接入。
 	mentions := app.NewMentionController(source, app.NewWorkbenchMentionCatalog(tasks, workspaces, app.DefaultCommands()), notify)
+	// ND14 附件：本地路径零拷贝，无路径走 Host begin/chunk/commit；会话由 ND15 提供。
+	attachments := newAttachmentController(hostManager, layout.UserDataRoot, notify)
 	// workspace 事件只触发失效；任务事实仍以 Host 查询结果为准。
 	workspaces.SetEventHook(func(workspaceKey string) {
 		tasks.Invalidate(workspaceKey)
@@ -81,14 +119,15 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 	}
 
 	view := workbench.New(workbench.Deps{
-		Workspaces: workspaces,
-		Tasks:      tasks,
-		Navigation: navigation,
-		Center:     center,
-		Layout:     layoutController,
-		Drafts:     draftController,
-		Shortcuts:  shortcuts,
-		Mentions:   mentions,
+		Workspaces:  workspaces,
+		Tasks:       tasks,
+		Navigation:  navigation,
+		Center:      center,
+		Layout:      layoutController,
+		Drafts:      draftController,
+		Shortcuts:   shortcuts,
+		Mentions:    mentions,
+		Attachments: attachments,
 		OpenFolder: func() (string, bool) {
 			paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Title: "打开工作区", Directory: true})
 			if err != nil || len(paths) == 0 {
@@ -96,8 +135,37 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 			}
 			return paths[0], true
 		},
+		OpenFiles: func() ([]string, bool) {
+			paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Title: "添加附件", Multiple: true})
+			if err != nil || len(paths) == 0 {
+				return nil, false
+			}
+			return paths, true
+		},
+		ReadClipboard: readClipboardAttachments,
 	})
-	return &workbenchRuntime{view: view, workspaces: workspaces, tasks: tasks, navigation: navigation, center: center, shortcuts: shortcuts, mentions: mentions}
+	return &workbenchRuntime{
+		view: view, workspaces: workspaces, tasks: tasks, navigation: navigation,
+		center: center, shortcuts: shortcuts, mentions: mentions, attachments: attachments,
+	}
+}
+
+// readClipboardAttachments 读取剪贴板文件列表；无文件时尝试 PNG。
+func readClipboardAttachments() workbench.ClipboardPayload {
+	if paths, err := mygo.Clipboard.ReadFiles(); err == nil && len(paths) > 0 {
+		return workbench.ClipboardPayload{Paths: paths}
+	}
+	for _, format := range mygo.Clipboard.Formats() {
+		if format != transfer.PNG {
+			continue
+		}
+		data, err := mygo.Clipboard.ReadFormat(transfer.PNG)
+		if err == nil && len(data) > 0 {
+			return workbench.ClipboardPayload{Image: data, ImageMIME: "image/png"}
+		}
+		break
+	}
+	return workbench.ClipboardPayload{}
 }
 
 // renderSplash 在 Host 连接前显示占位内容。
