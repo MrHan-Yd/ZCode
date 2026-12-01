@@ -26,6 +26,11 @@ type Deps struct {
 	Navigation *app.NavigationController
 	Center     *app.CommandCenterController
 	Layout     *app.LayoutController
+	Drafts     *app.DraftController
+	Shortcuts  *app.ShortcutController
+	Mentions   *app.MentionController
+	// SubmitDraft 提交 composer 草稿；返回错误表示拒绝并保留草稿。ND15 接线。
+	SubmitDraft func(contracts.ComposerDraft) error
 	// OpenFolder 打开原生目录选择器；返回空表示取消。
 	OpenFolder func() (string, bool)
 	// Palette 可覆盖主题解析，供测试注入固定色板。
@@ -49,10 +54,15 @@ type viewState struct {
 	expanded        map[string]bool
 	ratioDrag       *ratioDragState
 	overviewOpen    bool
+	draft           draftBufferState
+	mention         mentionViewState
 }
 
 // New 构造工作台视图。
 func New(deps Deps) *View {
+	if deps.Shortcuts == nil {
+		deps.Shortcuts = app.NewShortcutController(nil)
+	}
 	return &View{
 		deps: deps,
 		state: viewState{
@@ -65,7 +75,7 @@ func New(deps Deps) *View {
 // Content 构建整窗内容。
 func (v *View) Content(c *ui.Context) {
 	palette := v.palette()
-	if c.Shortcut(ui.Cmd, ui.KeyK) {
+	if v.matchesCommandShortcut(c, contracts.ShortcutCommandOpenCommandCenter) {
 		if v.state.centerOpen {
 			v.closeCenter()
 		} else {

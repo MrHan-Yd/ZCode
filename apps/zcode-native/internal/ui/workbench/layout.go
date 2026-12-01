@@ -239,19 +239,16 @@ func (v *View) paneLeaf(c *ui.Context, palette theme.Palette, projection panePro
 					ui.Column(c).Fill()
 				})
 			}
-			ui.Column(c).Fill().Center().Gap(float32(tokens.Space2)).Children(func() {
-				if info.Bound {
+			if info.Bound {
+				ui.Column(c).Fill().Center().Gap(float32(tokens.Space2)).Children(func() {
 					ui.Text(c, info.Session).
 						FontSize(float32(tokens.UIFontSize(tokens.UIFontSM, tokens.DefaultUIFontSize))).
 						TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 					v.hint(c, palette, "会话内容随 ND15 接入。")
-				} else {
-					ui.Text(c, "新任务草稿区").
-						FontSize(float32(tokens.UIFontSize(tokens.UIFontLG, tokens.DefaultUIFontSize))).
-						TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
-					v.hint(c, palette, "输入与会话创建随 ND15。")
-				}
-			})
+				})
+			} else {
+				v.draftInput(c, palette)
+			}
 		})
 	if element.Clicked() {
 		if projection.groupID != "" {

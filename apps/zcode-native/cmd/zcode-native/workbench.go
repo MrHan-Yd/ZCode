@@ -23,10 +23,23 @@ type workbenchRuntime struct {
 	tasks      *app.TaskListController
 	navigation *app.NavigationController
 	center     *app.CommandCenterController
+	shortcuts  *app.ShortcutController
+	mentions   *app.MentionController
+}
+
+// newDraftController 装配隔离根下的草稿存储；存储不可用时退化为内存态。
+func newDraftController(userDataRoot string) *app.DraftController {
+	var store ports.DraftStore
+	if fileStore, err := platform.NewFileDraftStore(userDataRoot); err != nil {
+		log.Printf("草稿存储不可用: %v", err)
+	} else {
+		store = fileStore
+	}
+	return app.NewDraftController(store, nil)
 }
 
 // buildWorkbenchRuntime 在 Host ready 后装配工作台；数据面不可用时降级为空视图。
-func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPaths, layoutController *app.LayoutController, notify func()) *workbenchRuntime {
+func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPaths, layoutController *app.LayoutController, draftController *app.DraftController, notify func()) *workbenchRuntime {
 	var source ports.WorkbenchSource
 	if hostManager != nil {
 		conn, err := hostManager.Channel()
@@ -50,11 +63,21 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 	tasks := app.NewTaskListController(source, notify)
 	navigation := app.NewNavigationController(workspaces, tasks, notify)
 	center := app.NewCommandCenterController(source, tasks, workspaces, historyStore, app.DefaultCommands(), notify)
+	// ND12 默认生效表；设置页（ND31）接线后通过 SetOverrides 写入用户改绑。
+	shortcuts := app.NewShortcutController(nil)
+	// ND13 候选发现：@ 走 Host 有界文件搜索，# 走任务列表，/ 走内置命令；其余目录待接入。
+	mentions := app.NewMentionController(source, app.NewWorkbenchMentionCatalog(tasks, workspaces, app.DefaultCommands()), notify)
 	// workspace 事件只触发失效；任务事实仍以 Host 查询结果为准。
-	workspaces.SetEventHook(func(workspaceKey string) { tasks.Invalidate(workspaceKey) })
+	workspaces.SetEventHook(func(workspaceKey string) {
+		tasks.Invalidate(workspaceKey)
+		mentions.Invalidate(workspaceKey)
+	})
 	workspaces.EnsureSettings()
 	if layoutController != nil {
 		layoutController.SetNotify(notify)
+	}
+	if draftController != nil {
+		draftController.SetNotify(notify)
 	}
 
 	view := workbench.New(workbench.Deps{
@@ -63,6 +86,9 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 		Navigation: navigation,
 		Center:     center,
 		Layout:     layoutController,
+		Drafts:     draftController,
+		Shortcuts:  shortcuts,
+		Mentions:   mentions,
 		OpenFolder: func() (string, bool) {
 			paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Title: "打开工作区", Directory: true})
 			if err != nil || len(paths) == 0 {
@@ -71,7 +97,7 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 			return paths[0], true
 		},
 	})
-	return &workbenchRuntime{view: view, workspaces: workspaces, tasks: tasks, navigation: navigation, center: center}
+	return &workbenchRuntime{view: view, workspaces: workspaces, tasks: tasks, navigation: navigation, center: center, shortcuts: shortcuts, mentions: mentions}
 }
 
 // renderSplash 在 Host 连接前显示占位内容。

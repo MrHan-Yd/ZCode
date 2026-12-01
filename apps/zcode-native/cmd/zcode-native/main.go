@@ -94,11 +94,13 @@ func main() {
 		layoutController = app.NewLayoutController(store, nil)
 		defer layoutController.Close()
 	}
+	draftController := newDraftController(layout.UserDataRoot)
+	defer draftController.Close()
 	registry := app.NewAttachmentRegistry()
 	hostManager := buildHostManager(layout, version)
 
 	startup := app.NewStartup()
-	exitCoordinator := app.NewExitCoordinator(exitSteps(startup, relay, hostManager, registry, layoutController))
+	exitCoordinator := app.NewExitCoordinator(exitSteps(startup, relay, hostManager, registry, layoutController, draftController))
 	spec := contracts.DefaultWindowSpec(product.ProductName)
 
 	submitLaunchArgs(startup, product, forwardArgs(os.Args[1:]), currentDir(), "")
@@ -154,7 +156,7 @@ func main() {
 			} else {
 				log.Printf("窗口 Host 未就绪：缺少 runtime/bundle，先运行 pnpm native:host:prepare 与 pnpm native:host:bundle")
 			}
-			runtime = buildWorkbenchRuntime(hostManager, layout, layoutController, func() { win.Invalidate() })
+			runtime = buildWorkbenchRuntime(hostManager, layout, layoutController, draftController, func() { win.Invalidate() })
 			win.Invalidate()
 			return nil
 		})
@@ -268,7 +270,7 @@ func buildHostManager(layout contracts.RootPaths, version string) *app.HostManag
 	return app.NewHostManager(launcher, version, "zcode-native")
 }
 
-func exitSteps(startup *app.Startup, relay *platform.InstanceRelay, hostManager *app.HostManager, registry *app.AttachmentRegistry, layoutController *app.LayoutController) map[contracts.ExitStep]app.ExitStepFunc {
+func exitSteps(startup *app.Startup, relay *platform.InstanceRelay, hostManager *app.HostManager, registry *app.AttachmentRegistry, layoutController *app.LayoutController, draftController *app.DraftController) map[contracts.ExitStep]app.ExitStepFunc {
 	return map[contracts.ExitStep]app.ExitStepFunc{
 		contracts.ExitBlockNewWork: func(context.Context) error {
 			// 先关闭写门禁与启动请求入口，再停止中继，避免转发请求在退出期间进入主线程。
@@ -286,11 +288,15 @@ func exitSteps(startup *app.Startup, relay *platform.InstanceRelay, hostManager 
 			return nil
 		},
 		contracts.ExitPersistState: func(ctx context.Context) error {
-			// 布局是派生投影：退出时同步落盘一次，失败不回滚内存态。
-			if layoutController == nil {
-				return nil
+			// 布局与草稿都是派生投影：退出时同步落盘一次，失败不回滚内存态。
+			var layoutErr, draftErr error
+			if layoutController != nil {
+				layoutErr = layoutController.Flush(ctx)
 			}
-			return layoutController.Flush(ctx)
+			if draftController != nil {
+				draftErr = draftController.Flush(ctx)
+			}
+			return errors.Join(layoutErr, draftErr)
 		},
 		contracts.ExitStopChildren: func(ctx context.Context) error {
 			if hostManager == nil {
