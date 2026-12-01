@@ -126,7 +126,7 @@ Agent/服务：执行、权限、持久化、工具与工作流
 
 ## 4. 任务总表与依赖顺序
 
-**ND00 已完成基线/账本合同交付；ND01 自动化/技术资格与人工矩阵已完成（用户实测 2026-12-01，DPI 书面例外），B01–B03 产品级实物保真仍 blocked；ND02–ND49 未开始。** ND00 的完成证据见 [ND00 入口](nd00/README.md) 与 [验证记录](nd00/validation.md)，ND01 见 [ND01 记录](nd01/README.md)；不代表原版全部交互或原生场景已通过。其他任务状态只由相应实现/验证证据更新；任务可并行的前提是独立 owner、稳定端口、正式 fixture 和无重复状态。
+**ND00 已完成基线/账本合同交付；ND01 自动化/技术资格与人工矩阵已完成（用户实测 2026-12-01，DPI 书面例外），B01–B03 产品级实物保真仍 blocked；ND02 已完成模块与架构纳管；ND03 进行中（阶段 1–4 代码完成：token、核心控件、覆盖层与主题色板；同平台视觉对比与键盘/朗读矩阵未执行）；ND04–ND49 未开始。** ND00 的完成证据见 [ND00 入口](nd00/README.md) 与 [验证记录](nd00/validation.md)，ND01 见 [ND01 记录](nd01/README.md)，ND02 见 [ND02 记录](nd02/README.md)，ND03 见 [ND03 记录](nd03/README.md)；不代表原版全部交互或原生场景已通过。其他任务状态只由相应实现/验证证据更新；任务可并行的前提是独立 owner、稳定端口、正式 fixture 和无重复状态。
 
 | 阶段                      | 任务      | 交付门槛                                                                                                             |
 | ------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -184,6 +184,8 @@ P3 中受 B01–B03 阻断的内容，必须早在 P0/P1 做资格试验，不�
 ### ND03 设计体系、基础控件与可访问性
 
 **依赖：**ND01–ND02。**归属：**原生 design/UI。
+
+**状态：进行中（2026-12-01，阶段 1 token、阶段 2 核心控件、阶段 3 覆盖层、阶段 4 主题色板完成）。** 已建立 `internal/ui/tokens`、`internal/ui/theme`（Zai Light/Dark 色板）与 `internal/ui/controls`（Button/Input/Toggle/Tabs/Select 与 Menu/Popover/Dialog/Alert/Toast/Tooltip），含 `ui.NewTester` 单测。同平台视觉对比与键盘/Narrator/NVDA 动作矩阵需本机执行，未完成前 ND03 不标记完成。详见 [ND03 记录](nd03/README.md)。
 
 - 将 `DESIGN.md` 的语义颜色、`text-ui-*` 字号尺度、代码/Diff/终端独立字体、4px间距节奏、圆角层级、密度和 icon 映射为原生 token。
 - 复建 Button/Input/Select/菜单/Popover/Dialog/Tooltip/Toast/Toggle/Tabs/可调整面板；保留禁用、hover、focus、选中、错误、loading、菜单顺序与快捷键提示。
@@ -818,7 +820,7 @@ Main/relay不建第二业务队列。失效owner/lease、Host死亡、cancel/ret
 
 ## 9. 当前验证与实施缺口
 
-- 准备任务书之后已完成 ND00 六域账本、真实注册快照及只读校验，以及 ND01 的 MyGo 资格验证（项目内 Go 1.27.3/MyGo v0.10.0、D3D11 原生窗口、headless 输入/列表/可访问性、Ghostty/ConPTY、B01–B03 样本、Chromium 引擎探针、三场景最小性能基线）；ND01 人工矩阵用户实测完成（DPI 150%/200% 与多显示器书面暂缓为例外），B01–B03 产品级实物保真仍 blocked。ND02 已完成正式 Go module、入口、正式测试与架构纳管；ND03–ND49 仍 planned，没有产品功能实现；ND00/ND01/ND02 的局部结果见 [ND00 验证记录](nd00/validation.md)、[ND01 记录](nd01/README.md) 与 [ND02 记录](nd02/README.md)。
+- 准备任务书之后已完成 ND00 六域账本、真实注册快照及只读校验，以及 ND01 的 MyGo 资格验证（项目内 Go 1.27.3/MyGo v0.10.0、D3D11 原生窗口、headless 输入/列表/可访问性、Ghostty/ConPTY、B01–B03 样本、Chromium 引擎探针、三场景最小性能基线）；ND01 人工矩阵用户实测完成（DPI 150%/200% 与多显示器书面暂缓为例外），B01–B03 产品级实物保真仍 blocked。ND02 已完成正式 Go module、入口、正式测试与架构纳管；ND03 已建立原生设计 token 层、主题色板与核心控件/覆盖层封装（Button/Input/Toggle/Tabs/Select、Menu/Popover/Dialog/Alert/Toast/Tooltip，阶段 1–4 代码），同平台视觉对比与键盘/朗读矩阵未执行；ND04–ND49 仍 planned，没有产品功能实现；ND00/ND01/ND02/ND03 的局部结果见 [ND00 验证记录](nd00/validation.md)、[ND01 记录](nd01/README.md)、[ND02 记录](nd02/README.md) 与 [ND03 记录](nd03/README.md)。
 - 原版logic/browser/static render各有正式测试，覆盖范围需实现时逐体核对；目录/名称不能推断完整覆盖。
 - 现有真实参考包括：[输入触发](../../packages/ui/test/promptInputTriggers.test.ts)、[引用](../../packages/ui/test/mentionMarkdown.test.ts)、[状态发送浏览器](../../packages/ui/test/statusPanelSendAutoOpen.browser.test.ts)、[编排静态渲染](../../packages/ui/test/orchestrationStatusPanelRender.test.ts)、[Git操作](../../packages/ui/test/gitPaneFileActions.test.ts)、[Git图谱浏览器](../../packages/ui/test/gitGraphFilters.browser.test.ts)、[runtime admission](../../apps/zcode-cli/packages/core/test/orchestrationAdmission.test.ts)、[runtime取消](../../apps/zcode-cli/packages/core/test/orchestrationCancellation.test.ts)、[runtime恢复](../../apps/zcode-cli/packages/core/test/orchestrationRestore.test.ts)。本轮未运行这些交互用例。
 - 本轮实际执行根 `pnpm typecheck` 与 `pnpm lint`，结果在原生入口的验证记录中写明；这些仅验证原有TypeScript基线，不能代表ND48通过。
