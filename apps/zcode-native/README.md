@@ -2,7 +2,7 @@
 
 ## 当前状态
 
-这是原生重构版的入口。ND02 已建立正式 Go module、最小入口、正式测试与架构纳管；ND03 已完成设计 token、主题色板与高对比适配、核心控件/覆盖层，并通过自动化与真实窗口 UIA 矩阵；ND04 已打通 Go↔Node 服务兼容桥竖切（独立 Node Host 打包、握手、最小 Channel 编解码、`system.info` 调用、`file-watcher` 事件流、取消/关闭/错误保真与开销记录）；ND05 已完成 V4 物理帧（wire3）与逻辑帧的严格编解码、CRC32/base64、分片/重组、限额与失败原子性、序列水位/epoch 与 `subscribe → ACK → activate` 屏障原语，并用真实 TS codec 生成的 golden vectors 做跨语言对账（真实 Host 端到端订阅随 ND15）；ND06 已完成原生身份/根布局/单实例锁/原版根只读盘点与记忆、技能、子代理显式导入（历史库与凭据/设置导入延期）；ND07 已完成窗口生命周期竖切（MyGo `StateKey` 窗口状态、启动阶段与写门禁、关闭到托盘判定、规范退出顺序、单实例参数转发与 workspace/open 深链解析；托盘需显式 `--tray-icon`）。ND08 已完成窗口级 Host 生命周期、attachment 路由与控制面隔离（真实会话订阅随 ND15）；产品 UI 与安装包仍未实现。
+这是原生重构版的入口。ND02 已建立正式 Go module、最小入口、正式测试与架构纳管；ND03 已完成设计 token、主题色板与高对比适配、核心控件/覆盖层，并通过自动化与真实窗口 UIA 矩阵；ND04 已打通 Go↔Node 服务兼容桥竖切（独立 Node Host 打包、握手、最小 Channel 编解码、`system.info` 调用、`file-watcher` 事件流、取消/关闭/错误保真与开销记录）；ND05 已完成 V4 物理帧（wire3）与逻辑帧的严格编解码、CRC32/base64、分片/重组、限额与失败原子性、序列水位/epoch 与 `subscribe → ACK → activate` 屏障原语，并用真实 TS codec 生成的 golden vectors 做跨语言对账（真实 Host 端到端订阅随 ND15）；ND06 已完成原生身份/根布局/单实例锁/原版根只读盘点与记忆、技能、子代理显式导入（历史库与凭据/设置导入延期）；ND07 已完成窗口生命周期竖切（MyGo `StateKey` 窗口状态、启动阶段与写门禁、关闭到托盘判定、规范退出顺序、单实例参数转发与 workspace/open 深链解析；托盘需显式 `--tray-icon`）。ND08 已完成窗口级 Host 生命周期、attachment 路由与控制面隔离（真实会话订阅随 ND15）；ND09 已完成工作台数据面与最小界面（`zcode-task`/`file`/`setting`、任务列表查询缓存与失效、前后导航、Command Center 命令/会话/文件分区与搜索历史；liveStatus 与任务内会话查找随 ND15）；产品 UI 与安装包仍未实现。
 
 - 技术方向：MyGo / Go 原生 UI，工作台不使用 WebView。
 - 当前分支：`native/mygo`。
@@ -74,7 +74,7 @@ pnpm native:golden:gen   # RPC + V4 golden vectors（真实 TS 产出）
 pnpm native:test         # 含 V4 编解码/分片/重组/水位/屏障与 golden 测试
 ```
 
-**未在本轮执行（诚实登记）**：真实 Host `v4/conversation/subscribe` 的 ACK→首帧端到端、resync/unsubscribe、runtime 换代依赖 ND08 的窗口级 Host 与会话，随其联调；`desktop-continuous` 与 `web-remote-replayable` 实链路随 ND08/ND45 验证。详见 [ND05 记录](../../specs/native-desktop/nd05/README.md)。
+**未在本轮执行（诚实登记）**：真实 Host `v4/conversation/subscribe` 的 ACK→首帧端到端、resync/unsubscribe、runtime 换代依赖 ND08 的窗口级 Host 与 ND15 的真实会话，随其联调；`desktop-continuous` 与 `web-remote-replayable` 实链路随 ND15/ND45 验证。详见 [ND05 记录](../../specs/native-desktop/nd05/README.md)。
 
 ## ND06 双版本身份、数据隔离与兼容（已完成：含延期项）
 
@@ -133,6 +133,26 @@ pnpm native:test:integration # 真实 Host：拉起→握手→system.info→Sto
 ```
 
 延期（如实登记）：会话创建/发送/排队与真实 `v4/conversation/subscribe` 端到端随 ND15（ND08 已提供窗口 Host 与通道）；scheduler 随 ND40；多窗口随 ND10；远程 attachment 全链路随 ND35/ND45；plugin/mcp 控制面业务随 ND33/ND34；安装包内 runtime 路径随 ND49。详见 [ND08 记录](../../specs/native-desktop/nd08/README.md)。
+
+## ND09 workspace、任务列表、导航与 Command Center（已完成：数据面竖切）
+
+ND09 把原版工作台的任务列表、workspace 选择、前后导航和全局搜索接到 Host，并给出最小可用界面：
+
+- `internal/contracts/workbench.go`：`WorkspaceScope`、`TaskListQuery`/`TaskListResult`、`TaskAddress`/`TaskMutation`、文件条目与 `recentProjects` 投影；身份 key 统一 `workspaceIdentity?.trim() || workspacePath`。
+- `internal/contracts/navigation.go`、`command.go`、`search_history.go`：cursor 栈（上限 50、相邻去重、删除目标跳过）、`>`/`#`/`@` scope 前缀与命令匹配、搜索历史归一化（上限 20、大小写不敏感去重）。
+- `internal/transport/workbench_client.go`：`zcode-task.listTaskList`/任务变更、`file.searchWorkspaceFiles`、`setting.get/update` 与 `onDynamicWorkspaceEvent`；允许清单新增 `zcode-task`、`file`、`setting`。
+- `internal/app/task_list.go`：查询结果唯一所有者；每查询 serial，迟到结果丢弃，失败保留上次列表，workspace 事件只失效覆盖 scope 的查询。
+- `internal/app/workspace.go`、`navigation.go`：打开 scope/选中/最近项目与目录可用性；导航前进后退读取任务缓存判断目标是否仍存在。
+- `internal/app/command_center.go`：命令、会话（复用任务列表查询）与文件三类结果；文件搜索按 workspace + query serial 丢弃迟到响应。
+- `internal/platform`：`DirectoryChecker` 与隔离根下的搜索历史 JSON 存储（临时文件 + rename）。
+- `internal/ui/workbench`：侧栏（置顶/项目/最近/任务行/归档）与 Command Center 覆盖层；`Ctrl/Cmd+K` 打开，列表支持键盘选择与回车执行。
+
+```bash
+pnpm native:test               # 查询缓存/失效、identity 隔离、导航、命令中心与界面标签
+pnpm native:test:integration   # 真实 Host：listTaskList / searchWorkspaceFiles / setting / workspace 事件
+```
+
+延期（如实登记）：真实会话 `liveStatus`、任务内会话内容查找与跳转高亮随 ND15；自定义分组与拖拽、布局随 ND10；Changes 查找随 ND22；远端 workspace 随 ND35/ND45；打开标签持久化与快捷键全集随 ND31；新建 draft/session 随 ND15。详见 [ND09 记录](../../specs/native-desktop/nd09/README.md)。
 
 ## ND01 资格验证（已完成：用户实测，DPI 书面例外）
 

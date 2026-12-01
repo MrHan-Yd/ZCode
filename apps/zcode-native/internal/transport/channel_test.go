@@ -182,7 +182,7 @@ func TestChannelCloseFailsPending(t *testing.T) {
 func TestChannelDeniedChannel(t *testing.T) {
 	channel, _, cleanup := newReadyChannel(t)
 	defer cleanup()
-	_, err := channel.Call(context.Background(), "file", "read", nil)
+	_, err := channel.Call(context.Background(), "credential", "read", nil)
 	if !errors.Is(err, contracts.ErrDenied) {
 		t.Fatalf("denied error = %v, want ErrDenied", err)
 	}

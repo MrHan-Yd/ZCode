@@ -4,10 +4,13 @@ import "zcode-native/internal/contracts"
 
 // 第一批公开端口；未列入的 channel 一律拒绝，不透出 Repo/凭据/任意求值。
 const (
-	ChannelSystem      = "system"
-	ChannelFileWatcher = "file-watcher"
-	ChannelSession     = "zcode-session"
-	ChannelAgent       = "zcode-agent"
+	ChannelSystem        = "system"
+	ChannelFileWatcher   = "file-watcher"
+	ChannelSession       = "zcode-session"
+	ChannelAgent         = "zcode-agent"
+	ChannelTask          = "zcode-task"
+	ChannelWorkspaceFile = "file"
+	ChannelSetting       = "setting"
 )
 
 // Allowlist 是原生桥允许调用的服务 channel 集合。
@@ -24,9 +27,17 @@ func NewAllowlist(channels ...string) *Allowlist {
 	return &Allowlist{channels: set}
 }
 
-// DefaultAllowlist 返回 ND04 竖切使用的最小公开端口。
+// DefaultAllowlist 返回原生竖切使用的公开端口。
 func DefaultAllowlist() *Allowlist {
-	return NewAllowlist(ChannelSystem, ChannelFileWatcher, ChannelSession, ChannelAgent)
+	return NewAllowlist(
+		ChannelSystem,
+		ChannelFileWatcher,
+		ChannelSession,
+		ChannelAgent,
+		ChannelTask,
+		ChannelWorkspaceFile,
+		ChannelSetting,
+	)
 }
 
 // Allows 判断 channel 是否在允许清单内。

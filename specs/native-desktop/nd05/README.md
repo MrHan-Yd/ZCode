@@ -1,6 +1,6 @@
 # ND05：RPC/V4 编解码、订阅与恢复
 
-**状态：实施中（2026-12-01）——wire 层与订阅屏障原语完成，真实 Host 端到端订阅留 ND08。** 依赖 ND04。本轮交付 V4 物理帧（wire3）与逻辑帧的严格编解码、CRC32/base64、分片/重组、限额与失败原子性、序列水位与 epoch 变更、`subscribe → ACK → activate` 屏障状态机的 Go 实现，并用**真实 TypeScript codec 生成 golden vectors** 做跨语言对账。真实会话订阅、query 命令与 runtime 换代的端到端链路依赖会话与窗口级 Host，随 ND08（窗口 Host、CLI 控制面）联调，不在本轮伪造。
+**状态：实施中（2026-12-01）——wire 层与订阅屏障原语完成，真实 Host 端到端订阅留 ND15。** 依赖 ND04。本轮交付 V4 物理帧（wire3）与逻辑帧的严格编解码、CRC32/base64、分片/重组、限额与失败原子性、序列水位与 epoch 变更、`subscribe → ACK → activate` 屏障状态机的 Go 实现，并用**真实 TypeScript codec 生成 golden vectors** 做跨语言对账。真实会话订阅、query 命令与 runtime 换代的端到端链路依赖真实会话（ND15）；ND08 已提供窗口级 Host 与通道，但会话创建不在 ND08 范围，仍不在本轮伪造。
 
 ## 目标
 
@@ -12,7 +12,7 @@
 ## 非目标
 
 - 不实现会话业务、CommandInbox 或第二份权威投影（ND15+）。
-- 不实现真实 Host 上的 `v4/conversation/subscribe` 端到端往返（随 ND08 的窗口 Host 与会话联调）。
+- 不实现真实 Host 上的 `v4/conversation/subscribe` 端到端往返（随 ND15 的真实会话联调）。
 - 不改 `main`/`ZCode-classic`，不改 `@zcode/shared` 版本号与现有 TS 协议。
 
 ## 一、已核实的事实（写此规格的依据）
@@ -110,8 +110,8 @@ internal/transport/v4wire_barrier.go   subscribe→ACK→activate 屏障状态�
 
 **未在本轮执行（诚实登记）：**
 
-- 真实 Host `v4/conversation/subscribe` 的 ACK→首帧端到端、resync、unsubscribe、runtime 换代 —— 依赖 ND08 窗口 Host 与会话，随其联调。
-- `desktop-continuous` 与 `web-remote-replayable` 两种语义的实链路 —— 随 ND08/ND45 验证；本轮只固定屏障与水位的不变量。
+- 真实 Host `v4/conversation/subscribe` 的 ACK→首帧端到端、resync、unsubscribe、runtime 换代 —— 依赖 ND15 的真实会话；ND08 已提供窗口 Host 与通道但无会话，随 ND15 联调。
+- `desktop-continuous` 与 `web-remote-replayable` 两种语义的实链路 —— 随 ND15/ND45 验证；本轮只固定屏障与水位的不变量。
 
 ## 七、风险与开放问题
 

@@ -21,8 +21,6 @@ import (
 	"zcode-native/internal/platform"
 	"zcode-native/internal/ports"
 	"zcode-native/internal/transport"
-	internalui "zcode-native/internal/ui"
-	"zcode-native/internal/ui/tokens"
 )
 
 // nativeVersion 由构建注入（-ldflags "-X main.nativeVersion=..."），
@@ -116,15 +114,30 @@ func main() {
 
 	mygo.App.WhenReady(func() {
 		var windowManager *app.WindowManager
+		var runtime *workbenchRuntime
 		err := startup.RunPhase(contracts.PhaseLoading, func() error {
-			manager, createErr := createMainWindow(spec, *trayIconPath, *registerDeepLink)
+			manager, win, createErr := createMainWindow(spec, *trayIconPath, *registerDeepLink, func(c *ui.Context) {
+				if runtime != nil && runtime.view != nil {
+					runtime.view.Content(c)
+					return
+				}
+				renderSplash(c, spec.Title)
+			})
 			if createErr != nil {
 				return createErr
 			}
 			windowManager = manager
 			startup.SetLaunchDelivery(func(request contracts.LaunchRequest) {
 				windowManager.FocusForLaunch()
-				log.Printf("启动请求 %s: %s（工作区界面随 ND09）", request.Kind, request.Path)
+				if runtime == nil || request.Kind != contracts.LaunchOpenWorkspace || request.Path == "" {
+					return
+				}
+				if addErr := runtime.workspaces.AddScope(contracts.WorkspaceScope{
+					WorkspacePath:    request.Path,
+					WorkspacePurpose: contracts.WorkspacePurposeProject,
+				}); addErr != nil {
+					log.Printf("打开启动工作区失败: %v", addErr)
+				}
 			})
 			// Host 启动失败不阻塞窗口：降级运行，退出步骤仍能安全收口。
 			if hostManager != nil {
@@ -134,6 +147,8 @@ func main() {
 			} else {
 				log.Printf("窗口 Host 未就绪：缺少 runtime/bundle，先运行 pnpm native:host:prepare 与 pnpm native:host:bundle")
 			}
+			runtime = buildWorkbenchRuntime(hostManager, layout, func() { win.Invalidate() })
+			win.Invalidate()
 			return nil
 		})
 		if err != nil {
@@ -167,23 +182,14 @@ func prepareMyGoPaths(product contracts.ProductIdentity, layout contracts.RootPa
 	mygo.App.SetPath(mygo.PathLogs, logsRoot)
 }
 
-func createMainWindow(spec contracts.WindowSpec, trayIconPath string, registerDeepLink bool) (*app.WindowManager, error) {
+func createMainWindow(spec contracts.WindowSpec, trayIconPath string, registerDeepLink bool, content func(*ui.Context)) (*app.WindowManager, *mygo.Window, error) {
 	options := platform.WindowOptions(spec)
-	options.Content = ui.View(func(c *ui.Context) {
-		ui.Column(c).Fill().Children(func() {
-			internalui.TitleBar(c, spec.Title)
-			ui.Column(c).Fill().Center().Gap(float32(tokens.Space3)).Children(func() {
-				ui.Text(c, spec.Title).FontSize(20).Bold()
-				ui.Text(c, "原生窗口生命周期已就绪").
-					FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize)))
-			})
-		})
-	})
+	options.Content = ui.View(content)
 	win := mygo.NewWindow(options)
 
 	manager, err := app.NewWindowManager(spec, windowSurface{win: win}, runtime.GOOS)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	win.OnClose(func(event *mygo.CloseEvent) {
 		switch manager.HandleCloseRequest(true) {
@@ -204,7 +210,7 @@ func createMainWindow(spec contracts.WindowSpec, trayIconPath string, registerDe
 			log.Printf("注册深链失败: %v", err)
 		}
 	}
-	return manager, nil
+	return manager, win, nil
 }
 
 func createTray(manager *app.WindowManager, title, iconPath string) {
