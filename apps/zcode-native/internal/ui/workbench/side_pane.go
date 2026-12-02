@@ -196,6 +196,10 @@ func (v *View) sidePaneContent(c *ui.Context, palette theme.Palette, tabs []cont
 		v.subagentDirectoryPanel(c, palette, *active)
 		return
 	}
+	if active.Type == contracts.SidePaneCodeViewer && active.SourcePath != "" {
+		v.filePreviewPanel(c, palette, *active)
+		return
+	}
 	ui.Column(c).Fill().Padding(float32(tokens.Space2)).Gap(float32(tokens.Space2)).Children(func() {
 		ui.Text(c, sidePaneTabLabel(*active)).
 			Bold().
@@ -214,7 +218,7 @@ func sidePanePlaceholder(tabType contracts.SidePaneTabType) string {
 	case contracts.SidePaneGit:
 		return "Git 面板随 ND22。"
 	case contracts.SidePaneCodeViewer:
-		return "代码查看随 ND21/ND24。"
+		return "从左侧文件视图打开文件；图片/媒体/PDF 等富内容随 ND24。"
 	case contracts.SidePanePlanDetail:
 		return "计划详情随 ND29。"
 	case contracts.SidePaneWorkflowRun, contracts.SidePaneWorkflowRunDir,

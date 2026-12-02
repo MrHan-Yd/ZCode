@@ -35,6 +35,10 @@ type Deps struct {
 	Shares *app.ShareController
 	// SideChat 是 ND19 选区侧聊的创建 owner；nil 时隐藏侧聊动作。
 	SideChat *app.SideChatController
+	// Files 是 ND21 文件树的唯一 owner；nil 时隐藏文件视图。
+	Files *app.FileTreeController
+	// Preview 是 ND21 只读代码预览与行评论的 owner；nil 时隐藏预览正文。
+	Preview *app.FilePreviewController
 	// SubmitDraft 是仅测试/嵌入注入的同步发送缝；生产装配只使用 Commands。
 	SubmitDraft func(contracts.ComposerDraft) error
 	// OpenFolder 打开原生目录选择器；返回空表示取消。
@@ -75,6 +79,8 @@ type viewState struct {
 	share           shareViewState
 	sideChat        sideChatViewState
 	status          statusPanelViewState
+	files           filesViewState
+	preview         previewViewState
 }
 
 // New 构造工作台视图。
@@ -93,6 +99,7 @@ func New(deps Deps) *View {
 			share:        newShareViewState(),
 			sideChat:     newSideChatViewState(),
 			status:       newStatusPanelViewState(),
+			preview:      newPreviewViewState(),
 		},
 	}
 }
@@ -130,16 +137,20 @@ func (v *View) Content(c *ui.Context) {
 }
 
 func (v *View) sidebar(c *ui.Context, palette theme.Palette) {
-	pinned := v.loadSection(contracts.TaskListPinned)
-	timeline := v.loadSection(contracts.TaskListTimeline)
-	states := v.deps.Workspaces.States()
-	groups := app.GroupTasksByWorkspace(timeline.Items)
-
 	ui.Column(c).Width(280).FillHeight().
 		Padding(float32(tokens.Space3)).
 		Gap(float32(tokens.Space2)).
 		Background(palette.MustColor(tokens.ColorSidebar)).
 		Children(func() {
+			v.sidebarModeToggle(c, palette)
+			if v.state.files.files {
+				v.fileTreePanel(c, palette)
+				return
+			}
+			pinned := v.loadSection(contracts.TaskListPinned)
+			timeline := v.loadSection(contracts.TaskListTimeline)
+			states := v.deps.Workspaces.States()
+			groups := app.GroupTasksByWorkspace(timeline.Items)
 			if controls.Button(c, controls.ButtonOptions{
 				Label: "命令中心", Tooltip: "Ctrl+K", ParentRadius: tokens.RadiusLG, Palette: &palette,
 			}) {

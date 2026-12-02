@@ -30,12 +30,20 @@ type workbenchRuntime struct {
 	attachments *app.AttachmentController
 	commands    *app.SessionCommandController
 	shares      *app.ShareController
+	files       *app.FileTreeController
+	preview     *app.FilePreviewController
 }
 
 // Close 取消工作台控制器持有的在途操作；退出前调用。
 func (r *workbenchRuntime) Close() {
 	if r == nil {
 		return
+	}
+	if r.preview != nil {
+		r.preview.Close()
+	}
+	if r.files != nil {
+		r.files.Close()
 	}
 	if r.commands != nil {
 		r.commands.Close()
@@ -117,14 +125,28 @@ func newDraftController(userDataRoot string) *app.DraftController {
 // buildWorkbenchRuntime 在 Host ready 后装配工作台；数据面不可用时降级为空视图。
 func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPaths, layoutController *app.LayoutController, draftController *app.DraftController, notify func()) *workbenchRuntime {
 	var source ports.WorkbenchSource
+	var fileSource ports.FileBrowserSource
+	var fileWatcher ports.FileTreeWatcher
 	if hostManager != nil {
 		conn, err := hostManager.Channel()
 		if err != nil {
 			log.Printf("工作台数据面不可用（降级运行）: %v", err)
-		} else if client, clientErr := transport.NewWorkbenchClient(conn); clientErr != nil {
-			log.Printf("工作台客户端构造失败（降级运行）: %v", clientErr)
 		} else {
-			source = client
+			if client, clientErr := transport.NewWorkbenchClient(conn); clientErr != nil {
+				log.Printf("工作台客户端构造失败（降级运行）: %v", clientErr)
+			} else {
+				source = client
+			}
+			if client, clientErr := transport.NewFileClient(conn); clientErr != nil {
+				log.Printf("文件浏览端口不可用（降级运行）: %v", clientErr)
+			} else {
+				fileSource = client
+			}
+			if client, clientErr := transport.NewFileWatcherClient(conn); clientErr != nil {
+				log.Printf("文件监听端口不可用（降级为手动刷新）: %v", clientErr)
+			} else {
+				fileWatcher = client
+			}
 		}
 	}
 
@@ -158,6 +180,9 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 	}
 	shares := app.NewShareController(shareGateway, notify)
 	sideChat := app.NewSideChatController(commands, layoutController, draftController, notify)
+	// ND21 文件树与只读预览：目录/搜索走 file 服务，watcher 事件只触发失效。
+	files := app.NewFileTreeController(fileSource, fileWatcher, notify)
+	preview := app.NewFilePreviewController(fileSource, platform.NewFileOpener(), notify)
 	// workspace 事件只触发失效；任务事实仍以 Host 查询结果为准。
 	workspaces.SetEventHook(func(workspaceKey string) {
 		tasks.Invalidate(workspaceKey)
@@ -170,6 +195,8 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 	if draftController != nil {
 		draftController.SetNotify(notify)
 	}
+	files.SetNotify(notify)
+	preview.SetNotify(notify)
 
 	view := workbench.New(workbench.Deps{
 		Workspaces:  workspaces,
@@ -184,6 +211,8 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 		Commands:    commands,
 		Shares:      shares,
 		SideChat:    sideChat,
+		Files:       files,
+		Preview:     preview,
 		OpenFolder: func() (string, bool) {
 			paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Title: "打开工作区", Directory: true})
 			if err != nil || len(paths) == 0 {
@@ -204,7 +233,7 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 	return &workbenchRuntime{
 		view: view, workspaces: workspaces, tasks: tasks, navigation: navigation,
 		center: center, shortcuts: shortcuts, mentions: mentions, attachments: attachments,
-		commands: commands, shares: shares,
+		commands: commands, shares: shares, files: files, preview: preview,
 	}
 }
 

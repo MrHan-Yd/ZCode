@@ -60,8 +60,12 @@ type SidePaneTab struct {
 	RootSessionID   string          `json:"rootSessionId,omitempty"`
 	ParentSessionID string          `json:"parentSessionId,omitempty"`
 	Title           string          `json:"title,omitempty"`
-	OpenedAt        int64           `json:"openedAt,omitempty"`
-	Ordinal         int             `json:"ordinal,omitempty"`
+	// SourcePath 是 code-viewer 等来源标签的只读来源路径；空表示占位标签。
+	SourcePath string `json:"sourcePath,omitempty"`
+	// LineAnchor 是打开时的定位行（1-based）；0 表示不定位。
+	LineAnchor int   `json:"lineAnchor,omitempty"`
+	OpenedAt   int64 `json:"openedAt,omitempty"`
+	Ordinal    int   `json:"ordinal,omitempty"`
 }
 
 // Validate 校验 id、类型与非草稿标签的必要归属。
