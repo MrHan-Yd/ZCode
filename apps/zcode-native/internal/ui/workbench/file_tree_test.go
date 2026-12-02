@@ -2,6 +2,7 @@ package workbench
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +16,7 @@ import (
 type fileBrowserTestSource struct {
 	dirs     map[string][]contracts.FileNode
 	texts    map[string]string
+	images   map[string]contracts.FileMediaPreview
 	searched []contracts.FileEntry
 }
 
@@ -34,6 +36,14 @@ func (s *fileBrowserTestSource) ReadTextFile(_ context.Context, path string, _, 
 	return contracts.FileTextSlice{
 		Path: path, Content: content, BytesRead: len(content), TotalBytes: int64(len(content)),
 	}, nil
+}
+
+func (s *fileBrowserTestSource) ReadMediaPreview(_ context.Context, path string, _ int) (contracts.FileMediaPreview, error) {
+	preview, ok := s.images[path]
+	if !ok {
+		return contracts.FileMediaPreview{}, fmt.Errorf("no such file: %s", path)
+	}
+	return preview, nil
 }
 
 func (s *fileBrowserTestSource) SearchWorkspaceFiles(context.Context, string, string, string, int) ([]contracts.FileEntry, error) {
@@ -68,7 +78,7 @@ func setupFileView(t *testing.T) (*View, *ui.Tester, contracts.WorkspaceScope, *
 		t.Fatalf("登记 workspace 失败: %v", err)
 	}
 	files := app.NewFileTreeController(source, nil, nil)
-	preview := app.NewFilePreviewController(source, nil, nil)
+	preview := app.NewFilePreviewController(source, nil, nil, nil)
 	deps.Files = files
 	deps.Preview = preview
 	view := New(deps)
@@ -165,10 +175,10 @@ func TestFilePreviewCommentJoinsDraftReference(t *testing.T) {
 		ID: "code-viewer:" + scope.Key() + ":" + path, Type: contracts.SidePaneCodeViewer,
 		WorkspaceKey: scope.Key(), SourcePath: path,
 	}
-	view.selectCodeLine(tab, 3, false)
+	view.selectCodeLine(tab, contracts.PreviewSourceFile, 3, false)
 	tester.Frame()
 	waitWorkbenchText(t, tester, "已选择第 3-3 行")
-	view.addPreviewComment(tab, scope, "这里需要确认")
+	view.addPreviewComment(tab, scope, contracts.PreviewSourceFile, "这里需要确认")
 	tester.Frame()
 	draftScope := contracts.NewDraftScope(contracts.PaneWorkspaceScope{
 		WorkspacePath: scope.WorkspacePath,

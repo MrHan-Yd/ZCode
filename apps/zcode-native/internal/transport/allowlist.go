@@ -17,6 +17,8 @@ const (
 	ChannelConversationShare = "conversation-share"
 	// ChannelTerminal 是 Node terminal 服务：PTY 由服务拥有，原生端只渲染与转发输入。
 	ChannelTerminal = "terminal"
+	// ChannelMediaPreview 是媒体预览授权服务：本地路径/远端 URL/内联字节由 Host 决定。
+	ChannelMediaPreview = "media-preview"
 )
 
 // Allowlist 是原生桥允许调用的服务 channel 集合。
@@ -47,6 +49,7 @@ func DefaultAllowlist() *Allowlist {
 		ChannelModelSelection,
 		ChannelConversationShare,
 		ChannelTerminal,
+		ChannelMediaPreview,
 	)
 }
 

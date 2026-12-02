@@ -248,11 +248,11 @@ func (v *View) sidePaneContent(c *ui.Context, palette theme.Palette, tabs []cont
 func sidePanePlaceholder(tabType contracts.SidePaneTabType) string {
 	switch tabType {
 	case contracts.SidePaneTerminal:
-		return "终端与 PTY 随 ND23。"
+		return "从底部或 Header 打开终端。"
 	case contracts.SidePaneBrowser, contracts.SidePaneBrowserUse:
 		return "浏览器与 CDP 随 ND28。"
 	case contracts.SidePaneCodeViewer:
-		return "从左侧文件视图打开文件；图片/媒体/PDF 等富内容随 ND24。"
+		return "从左侧文件视图打开文件；PDF/Office/PPTX 富内容随 ND25–ND27。"
 	case contracts.SidePanePlanDetail:
 		return "计划详情随 ND29。"
 	case contracts.SidePaneWorkflowRun, contracts.SidePaneWorkflowRunDir,
@@ -346,6 +346,8 @@ func (v *View) releaseSidePaneTab(tab contracts.SidePaneTab) {
 		}
 		delete(v.state.terminal.background, tab.ID)
 		delete(v.state.terminal.backgroundErrors, tab.ID)
+	case contracts.SidePaneCodeViewer:
+		v.releaseCodeViewerTab(tab)
 	}
 }
 

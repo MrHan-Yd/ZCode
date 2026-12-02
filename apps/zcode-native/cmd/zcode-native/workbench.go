@@ -158,6 +158,7 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 	var source ports.WorkbenchSource
 	var fileSource ports.FileBrowserSource
 	var fileWatcher ports.FileTreeWatcher
+	var mediaPreview ports.MediaPreviewSource
 	if hostManager != nil {
 		conn, err := hostManager.Channel()
 		if err != nil {
@@ -177,6 +178,12 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 				log.Printf("文件监听端口不可用（降级为手动刷新）: %v", clientErr)
 			} else {
 				fileWatcher = client
+			}
+			// ND24 媒体预览：本地授权路径/内联字节由 media-preview 服务决定。
+			if client, clientErr := transport.NewMediaPreviewClient(conn); clientErr != nil {
+				log.Printf("媒体预览端口不可用（降级为不可播放）: %v", clientErr)
+			} else {
+				mediaPreview = client
 			}
 		}
 	}
@@ -213,7 +220,7 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 	sideChat := app.NewSideChatController(commands, layoutController, draftController, notify)
 	// ND21 文件树与只读预览：目录/搜索走 file 服务，watcher 事件只触发失效。
 	files := app.NewFileTreeController(fileSource, fileWatcher, notify)
-	preview := app.NewFilePreviewController(fileSource, platform.NewFileOpener(), notify)
+	preview := app.NewFilePreviewController(fileSource, mediaPreview, platform.NewFileOpener(), notify)
 	git := newGitController(hostManager, notify)
 	files.SetChangeSource(git)
 	// ND23 终端：PTY 归 Node terminal 服务；底部/侧栏与后台输出各有独立 owner。
@@ -323,4 +330,12 @@ func renderSplash(c *ui.Context, title string) {
 				FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize)))
 		})
 	})
+}
+
+// wirePreviewFullscreen 把媒体全屏动作接到主窗口；视图不直接持有 Window。
+func wirePreviewFullscreen(runtime *workbenchRuntime, win *mygo.Window) {
+	if runtime == nil || runtime.view == nil || win == nil {
+		return
+	}
+	runtime.view.SetToggleFullscreen(win.ToggleFullScreen)
 }

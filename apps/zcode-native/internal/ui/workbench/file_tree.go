@@ -337,11 +337,13 @@ func (v *View) openFilePreview(scope contracts.WorkspaceScope, path string, line
 		return
 	}
 	if v.deps.Preview == nil || v.deps.Layout == nil {
-		v.state.files.actionMessage = "代码预览未接线"
+		v.state.files.actionMessage = "预览未接线"
 		v.state.files.actionFailed = true
 		return
 	}
-	v.deps.Preview.Open(scope, normalized, line)
+	// ND24：按路径保留 source 判别（file/image/media/pdf/pptx），同一路径复用原 tab id。
+	sourceType := contracts.InferPreviewSourceType(normalized)
+	v.deps.Preview.OpenSource(scope, sourceType, normalized, line)
 	workspaceKey := scope.Key()
 	tab := contracts.SidePaneTab{
 		ID:           "code-viewer:" + workspaceKey + ":" + normalized,
@@ -349,6 +351,7 @@ func (v *View) openFilePreview(scope contracts.WorkspaceScope, path string, line
 		WorkspaceKey: workspaceKey,
 		Title:        contracts.PathLeaf(normalized),
 		SourcePath:   normalized,
+		SourceType:   sourceType,
 		LineAnchor:   line,
 	}
 	if task, ok := v.deps.Workspaces.ActiveTask(workspaceKey); ok {

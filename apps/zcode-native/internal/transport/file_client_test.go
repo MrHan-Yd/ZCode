@@ -185,3 +185,38 @@ func TestFileClientSatisfiesPort(t *testing.T) {
 	var _ ports.FileTreeWatcher = (*FileWatcherClient)(nil)
 	var _ = contracts.FileViewerMaxTextBytes
 }
+
+func TestFileClientReadMediaPreview(t *testing.T) {
+	conn := &fakeFileConn{responses: map[string]json.RawMessage{
+		"readMediaPreview": json.RawMessage(`{"path":"/w/a.png","mediaType":"image/png","dataBase64":"cG5n","totalBytes":3}`),
+	}}
+	client, err := NewFileClient(conn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	preview, err := client.ReadMediaPreview(context.Background(), "/w/a.png", 0)
+	if err != nil {
+		t.Fatalf("ReadMediaPreview: %v", err)
+	}
+	if preview.MediaType != "image/png" || string(preview.Data) != "png" || preview.TotalBytes != 3 {
+		t.Fatalf("预览 = %+v", preview)
+	}
+	if got := marshalArgs(t, conn.calls[0].args); got != `[{"path":"/w/a.png"}]` {
+		t.Fatalf("默认参数 = %s", got)
+	}
+	if _, err := client.ReadMediaPreview(context.Background(), "/w/a.png", 4096); err != nil {
+		t.Fatalf("带上限读取: %v", err)
+	}
+	if got := marshalArgs(t, conn.calls[1].args); got != `[{"maxBytes":4096,"path":"/w/a.png"}]` {
+		t.Fatalf("带上限参数 = %s", got)
+	}
+
+	conn.responses["readMediaPreview"] = json.RawMessage(`{"path":"/w/a.png","mediaType":"image/png","dataBase64":"!!!","totalBytes":3}`)
+	if _, err := client.ReadMediaPreview(context.Background(), "/w/a.png", 0); err == nil {
+		t.Fatal("损坏 base64 应被拒绝")
+	}
+	conn.responses["readMediaPreview"] = json.RawMessage(`{"path":"/w/a.png","mediaType":"image/png","dataBase64":"","totalBytes":0}`)
+	if _, err := client.ReadMediaPreview(context.Background(), "/w/a.png", 0); err == nil {
+		t.Fatal("空预览字节应被拒绝")
+	}
+}

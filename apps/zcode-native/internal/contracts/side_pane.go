@@ -62,6 +62,8 @@ type SidePaneTab struct {
 	Title           string          `json:"title,omitempty"`
 	// SourcePath 是 code-viewer 等来源标签的只读来源路径；空表示占位标签。
 	SourcePath string `json:"sourcePath,omitempty"`
+	// SourceType 是 ND24 来源判别；空表示按 SourcePath 推断（兼容旧布局）。
+	SourceType PreviewSourceType `json:"sourceType,omitempty"`
 	// LineAnchor 是打开时的定位行（1-based）；0 表示不定位。
 	LineAnchor int `json:"lineAnchor,omitempty"`
 	// WorkID 是 bash-output 标签指向的后台 work；标签只保存引用，不复制 work 状态。

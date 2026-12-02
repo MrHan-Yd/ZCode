@@ -16,6 +16,8 @@ type FileBrowserSource interface {
 	StatFile(ctx context.Context, path string) (contracts.FileStat, error)
 	// ReadTextFile 读取一段文本；length<=0 时由实现使用默认上限。
 	ReadTextFile(ctx context.Context, path string, offset, length int) (contracts.FileTextSlice, error)
+	// ReadMediaPreview 读取图片预览字节；maxBytes<=0 时由 Host 使用默认上限。
+	ReadMediaPreview(ctx context.Context, path string, maxBytes int) (contracts.FileMediaPreview, error)
 	// SearchWorkspaceFiles 在当前 workspace 内做有界文件匹配。
 	SearchWorkspaceFiles(ctx context.Context, rootPath, workspaceIdentity, query string, limit int) ([]contracts.FileEntry, error)
 }

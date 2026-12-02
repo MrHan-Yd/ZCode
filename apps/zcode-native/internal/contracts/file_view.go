@@ -31,11 +31,41 @@ type FilePreviewView struct {
 	Loaded       bool
 	Loading      bool
 	Error        string
+	ErrorKind    PreviewErrorKind
 	LineAnchor   int
+	// SourceType 是 ND24 路由后的来源判别；图片/媒体不填充文本切片。
+	SourceType PreviewSourceType
+	// 图片状态：ImageVersion 随每次重新加载推进，UI 据此失效解码缓存。
+	ImageLoaded     bool
+	ImageLoading    bool
+	ImageError      string
+	ImageErrKind    PreviewErrorKind
+	ImageMediaType  string
+	ImageTotalBytes int64
+	ImageVersion    uint64
+	ImageData       []byte
+	// 媒体状态：MediaPreparation 只保存 Host 返回的授权路径或字节。
+	MediaKind        PreviewMediaKind
+	MediaReady       bool
+	MediaLoading     bool
+	MediaError       string
+	MediaErrKind     PreviewErrorKind
+	MediaVersion     uint64
+	MediaPreparation MediaPreviewPreparation
 	// SelectionStart/End 是 1-based 闭区间；0 表示未选择。
 	SelectionStart int
 	SelectionEnd   int
 	Comments       []CodeComment
+}
+
+// IsImage 判断快照是否走图片渲染。
+func (v FilePreviewView) IsImage() bool {
+	return v.SourceType == PreviewSourceImage
+}
+
+// IsMedia 判断快照是否走媒体渲染。
+func (v FilePreviewView) IsMedia() bool {
+	return v.SourceType == PreviewSourceMedia
 }
 
 // HasSelection 判断当前是否选中了行范围。

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -15,6 +16,7 @@ type fakeFileBrowser struct {
 	mu           sync.Mutex
 	readDirFn    func(path string) ([]contracts.FileNode, error)
 	readTextFn   func(path string, offset, length int) (contracts.FileTextSlice, error)
+	readMediaFn  func(path string, maxBytes int) (contracts.FileMediaPreview, error)
 	searchFn     func(root, identity, query string, limit int) ([]contracts.FileEntry, error)
 	readDirCalls []string
 	readTextCall []string
@@ -45,6 +47,16 @@ func (f *fakeFileBrowser) ReadTextFile(_ context.Context, path string, offset, l
 		return contracts.FileTextSlice{Path: path}, nil
 	}
 	return fn(path, offset, length)
+}
+
+func (f *fakeFileBrowser) ReadMediaPreview(_ context.Context, path string, maxBytes int) (contracts.FileMediaPreview, error) {
+	f.mu.Lock()
+	fn := f.readMediaFn
+	f.mu.Unlock()
+	if fn == nil {
+		return contracts.FileMediaPreview{}, fmt.Errorf("no such file: %s", path)
+	}
+	return fn(path, maxBytes)
 }
 
 func (f *fakeFileBrowser) SearchWorkspaceFiles(_ context.Context, root, identity, query string, limit int) ([]contracts.FileEntry, error) {

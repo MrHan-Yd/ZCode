@@ -161,6 +161,7 @@ func main() {
 				log.Printf("窗口 Host 未就绪：缺少 runtime/bundle，先运行 pnpm native:host:prepare 与 pnpm native:host:bundle")
 			}
 			wbRuntime = buildWorkbenchRuntime(hostManager, layout, layoutController, draftController, func() { win.Invalidate() })
+			wirePreviewFullscreen(wbRuntime, win)
 			win.Invalidate()
 			return nil
 		})

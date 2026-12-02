@@ -91,6 +91,29 @@ func (c *FileClient) ReadTextFile(ctx context.Context, path string, offset, leng
 	return slice, nil
 }
 
+// ReadMediaPreview 调用 file.readMediaPreview；maxBytes<=0 时使用 Host 默认上限。
+func (c *FileClient) ReadMediaPreview(ctx context.Context, path string, maxBytes int) (contracts.FileMediaPreview, error) {
+	if strings.TrimSpace(path) == "" {
+		return contracts.FileMediaPreview{}, fmt.Errorf("读取图片预览需要路径")
+	}
+	params := map[string]any{"path": path}
+	if maxBytes > 0 {
+		params["maxBytes"] = maxBytes
+	}
+	raw, err := c.conn.Call(ctx, ChannelWorkspaceFile, "readMediaPreview", []any{params})
+	if err != nil {
+		return contracts.FileMediaPreview{}, fmt.Errorf("读取图片预览失败: %w", err)
+	}
+	var preview contracts.FileMediaPreview
+	if err := json.Unmarshal(raw, &preview); err != nil {
+		return contracts.FileMediaPreview{}, fmt.Errorf("解析图片预览失败: %w", err)
+	}
+	if err := preview.Validate(); err != nil {
+		return contracts.FileMediaPreview{}, err
+	}
+	return preview, nil
+}
+
 // SearchWorkspaceFiles 调用 file.searchWorkspaceFiles。
 func (c *FileClient) SearchWorkspaceFiles(ctx context.Context, rootPath, workspaceIdentity, query string, limit int) ([]contracts.FileEntry, error) {
 	if limit <= 0 || limit > contracts.FileTreeSearchLimit {

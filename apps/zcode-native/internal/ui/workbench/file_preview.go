@@ -12,8 +12,8 @@ import (
 	"zcode-native/internal/ui/tokens"
 )
 
-// ND21 只读代码预览：面包屑、行号 gutter、行选区与代码评论。
-// 预览内容来自 app.FilePreviewController；评论通过草稿引用加入聊天，不直接发送。
+// ND21/ND24 侧栏预览：source 路由、面包屑与头部动作。
+// 正文按来源分派到文本/图片/媒体；状态由 app.FilePreviewController 唯一拥有。
 
 type previewViewState struct {
 	lists         map[string]*ui.ListState
@@ -22,12 +22,27 @@ type previewViewState struct {
 	commentError  string
 	anchorApplied map[string]int
 	notice        string
+	// modes 是 Markdown/SVG 的源码(1)/预览(0)模式；wrap 是代码换行开关。
+	modes     map[string]int
+	wrap      map[string]bool
+	fontSize  map[string]int
+	zoom      map[string]float32
+	images    map[string]*previewImageRuntime
+	media     map[string]*previewMediaRuntime
+	immersive map[string]bool
 }
 
 func newPreviewViewState() previewViewState {
 	return previewViewState{
 		lists:         map[string]*ui.ListState{},
 		anchorApplied: map[string]int{},
+		modes:         map[string]int{},
+		wrap:          map[string]bool{},
+		fontSize:      map[string]int{},
+		zoom:          map[string]float32{},
+		images:        map[string]*previewImageRuntime{},
+		media:         map[string]*previewMediaRuntime{},
+		immersive:     map[string]bool{},
 	}
 }
 
@@ -43,9 +58,16 @@ func (v *View) previewList(tabID string) *ui.ListState {
 	return list
 }
 
+func (v *View) previewFontSize(tabID string) int {
+	if size := v.state.preview.fontSize[tabID]; size > 0 {
+		return size
+	}
+	return int(tokens.CodeDefaultFontSize)
+}
+
 func (v *View) filePreviewPanel(c *ui.Context, palette theme.Palette, tab contracts.SidePaneTab) {
 	if v.deps.Preview == nil {
-		v.hint(c, palette, "代码预览未接线。")
+		v.hint(c, palette, "预览未接线。")
 		return
 	}
 	scope, ok := v.scopeForKey(tab.WorkspaceKey)
@@ -53,42 +75,32 @@ func (v *View) filePreviewPanel(c *ui.Context, palette theme.Palette, tab contra
 		v.hint(c, palette, "找不到该文件的 workspace。")
 		return
 	}
-	view := v.deps.Preview.View(scope.Key(), tab.SourcePath)
-	if view.Path == "" && view.Error == "" && !view.Loading {
+	sourceType := contracts.ResolvePreviewSourceType(tab.SourceType, tab.SourcePath)
+	view := v.deps.Preview.ViewSource(scope.Key(), sourceType, tab.SourcePath)
+	if view.Path == "" {
 		// 布局恢复出的标签没有预览状态：按来源路径重新打开一次。
-		v.deps.Preview.Open(scope, tab.SourcePath, tab.LineAnchor)
-		view = v.deps.Preview.View(scope.Key(), tab.SourcePath)
+		v.deps.Preview.OpenSource(scope, sourceType, tab.SourcePath, tab.LineAnchor)
+		view = v.deps.Preview.ViewSource(scope.Key(), sourceType, tab.SourcePath)
 	}
+	if view.SourceType == "" {
+		view.SourceType = sourceType
+	}
+	immersive := v.state.preview.immersive[tab.ID]
 	ui.Column(c).Fill().FillWidth().Gap(float32(tokens.Space2)).
 		Padding(float32(tokens.Space2)).Children(func() {
-		v.previewHeader(c, palette, tab, scope, view)
-		if view.Loading && !view.Loaded {
-			v.hint(c, palette, "正在读取文件…")
-			return
+		if immersive {
+			// 沉浸模式隐藏头部；保留一个可见出口，避免只能靠再次打开标签退出。
+			ui.Row(c).FillWidth().Children(func() {
+				if controls.Button(c, controls.ButtonOptions{
+					Label: "退出全屏", ParentRadius: tokens.RadiusMD, Palette: &palette,
+				}) {
+					v.togglePreviewImmersive(tab.ID)
+				}
+			})
+		} else {
+			v.previewHeader(c, palette, tab, scope, view)
 		}
-		if view.Error != "" {
-			v.hint(c, palette, "读取失败："+view.Error)
-			if controls.Button(c, controls.ButtonOptions{
-				Label: "重试", ParentRadius: tokens.RadiusMD, Palette: &palette,
-			}) {
-				v.deps.Preview.Reload(scope.Key(), tab.SourcePath)
-			}
-			return
-		}
-		if view.Slice.IsBinary {
-			v.hint(c, palette, "二进制文件不支持文本预览。")
-			return
-		}
-		if view.Slice.Truncated {
-			v.hint(c, palette, fmt.Sprintf("文件较大，仅显示前 %s。", formatFileSize(int64(view.Slice.BytesRead))))
-		}
-		lines := view.Slice.Lines()
-		if len(lines) == 0 {
-			v.hint(c, palette, "文件为空。")
-			return
-		}
-		v.previewLineList(c, palette, tab, view, lines)
-		v.previewCommentEditor(c, palette, tab, scope, view)
+		v.previewBody(c, palette, tab, scope, view)
 	})
 }
 
@@ -98,200 +110,149 @@ func (v *View) previewHeader(c *ui.Context, palette theme.Palette, tab contracts
 	if breadcrumb == "" {
 		breadcrumb = view.Title
 	}
-	ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
-		ui.Text(c, breadcrumb).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontSM, tokens.DefaultUIFontSize))).
-			TextColor(palette.MustColor(tokens.ColorForeground)).
-			Tooltip(view.Path)
-		ui.Column(c).Fill()
-		if controls.Button(c, controls.ButtonOptions{
-			Label: "重新加载", ParentRadius: tokens.RadiusMD, Palette: &palette,
-		}) {
-			v.deps.Preview.Reload(scope.Key(), tab.SourcePath)
-		}
-		if controls.Button(c, controls.ButtonOptions{
-			Label: "复制路径", ParentRadius: tokens.RadiusMD, Palette: &palette,
-		}) {
-			c.WriteClipboard(view.Path)
-			c.Toast("路径已复制")
-		}
-		if controls.Button(c, controls.ButtonOptions{
-			Label: "资源管理器", ParentRadius: tokens.RadiusMD, Palette: &palette,
-		}) {
-			v.revealFile(view.Path)
+	ui.Column(c).FillWidth().Gap(float32(tokens.Space1)).Children(func() {
+		ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Wrap().Children(func() {
+			ui.Text(c, breadcrumb).
+				FontSize(float32(tokens.UIFontSize(tokens.UIFontSM, tokens.DefaultUIFontSize))).
+				TextColor(palette.MustColor(tokens.ColorForeground)).
+				Tooltip(view.Path)
+			ui.Column(c).Fill()
+			v.previewHeaderActions(c, palette, tab, scope, view)
+		})
+		v.previewMetaLine(c, palette, tab, view)
+		v.previewModeActions(c, palette, tab, view)
+		if v.state.preview.notice != "" {
+			v.hint(c, palette, v.state.preview.notice)
 		}
 	})
-	if view.Loaded {
-		v.hint(c, palette, fmt.Sprintf("%d 行 · %s · %s",
-			view.Slice.LineCount(), formatFileSize(view.Slice.TotalBytes), languageLabel(view.Language)))
+}
+
+func (v *View) previewHeaderActions(c *ui.Context, palette theme.Palette, tab contracts.SidePaneTab,
+	scope contracts.WorkspaceScope, view contracts.FilePreviewView) {
+	if controls.Button(c, controls.ButtonOptions{
+		Label: "重新加载", ParentRadius: tokens.RadiusMD, Palette: &palette,
+	}) {
+		v.deps.Preview.ReloadSource(scope.Key(), view.SourceType, tab.SourcePath)
+	}
+	if controls.Button(c, controls.ButtonOptions{
+		Label: "复制路径", ParentRadius: tokens.RadiusMD, Palette: &palette,
+	}) {
+		c.WriteClipboard(view.Path)
+		c.Toast("路径已复制")
+	}
+	if controls.Button(c, controls.ButtonOptions{
+		Label: "资源管理器", ParentRadius: tokens.RadiusMD, Palette: &palette,
+	}) {
+		v.revealFile(view.Path)
+	}
+}
+
+func (v *View) previewMetaLine(c *ui.Context, palette theme.Palette, tab contracts.SidePaneTab,
+	view contracts.FilePreviewView) {
+	switch view.SourceType {
+	case contracts.PreviewSourceImage:
+		if view.ImageLoaded {
+			v.hint(c, palette, fmt.Sprintf("%s · %s",
+				formatFileSize(view.ImageTotalBytes), languageLabel(view.ImageMediaType)))
+		}
+	case contracts.PreviewSourceMedia:
+		if view.MediaReady || view.MediaLoading {
+			v.hint(c, palette, fmt.Sprintf("%s · %s",
+				languageLabel(string(view.MediaKind)), languageLabel(view.MediaPreparation.MediaType)))
+		}
+	default:
+		if view.Loaded {
+			v.hint(c, palette, fmt.Sprintf("%d 行 · %s · %s",
+				view.Slice.LineCount(), formatFileSize(view.Slice.TotalBytes), languageLabel(view.Language)))
+		}
 	}
 	if view.LineAnchor > 0 {
 		v.hint(c, palette, fmt.Sprintf("已定位到第 %d 行", view.LineAnchor))
 	}
-	if v.state.preview.notice != "" {
-		v.hint(c, palette, v.state.preview.notice)
-	}
 }
 
-func (v *View) previewLineList(c *ui.Context, palette theme.Palette, tab contracts.SidePaneTab,
-	view contracts.FilePreviewView, lines []string) {
-	list := v.previewList(tab.ID)
-	list.Key = func(index int) any { return index + 1 }
-	if view.LineAnchor > 0 && v.state.preview.anchorApplied[tab.ID] != view.LineAnchor {
-		anchor := view.LineAnchor
-		if anchor > len(lines) {
-			anchor = len(lines)
+func (v *View) previewModeActions(c *ui.Context, palette theme.Palette, tab contracts.SidePaneTab,
+	view contracts.FilePreviewView) {
+	sourceType := view.SourceType
+	path := tab.SourcePath
+	// 文件树的 .svg 走图片来源，没有源码视图；源码/预览只用于内联 text 与 Markdown 文件。
+	showMode := sourceType == contracts.PreviewSourceText ||
+		(sourceType == contracts.PreviewSourceFile && contracts.IsMarkdownPreviewPath(path))
+	ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Wrap().Children(func() {
+		if showMode {
+			mode := v.previewMode(tab.ID)
+			labels := []string{"预览", "源码"}
+			controls.Tabs(c, &mode, labels, controls.TabsOptions{})
+			v.state.preview.modes[tab.ID] = mode
 		}
-		if anchor > 0 {
-			list.ScrollIntoView(anchor - 1)
-			v.state.preview.anchorApplied[tab.ID] = view.LineAnchor
+		if sourceType == contracts.PreviewSourceFile && !contracts.IsMarkdownPreviewPath(path) &&
+			!contracts.IsSVGPreviewPath(path) {
+			wrap := v.state.preview.wrap[tab.ID]
+			controls.Toggle(c, &wrap, controls.ToggleOptions{
+				Label: "换行", ParentRadius: tokens.RadiusMD,
+			})
+			v.state.preview.wrap[tab.ID] = wrap
+			size := v.previewFontSize(tab.ID)
+			if controls.Button(c, controls.ButtonOptions{
+				Label: "字号-", ParentRadius: tokens.RadiusMD, Palette: &palette,
+				Disabled: size <= 10,
+			}) {
+				v.state.preview.fontSize[tab.ID] = size - 1
+			}
+			if controls.Button(c, controls.ButtonOptions{
+				Label: fmt.Sprintf("字号 %d", size), ParentRadius: tokens.RadiusMD, Palette: &palette,
+			}) {
+				v.state.preview.fontSize[tab.ID] = int(tokens.CodeDefaultFontSize)
+			}
+			if controls.Button(c, controls.ButtonOptions{
+				Label: "字号+", ParentRadius: tokens.RadiusMD, Palette: &palette,
+				Disabled: size >= 24,
+			}) {
+				v.state.preview.fontSize[tab.ID] = size + 1
+			}
 		}
-	}
-	ui.List(c, list, len(lines), func(index int) {
-		v.codeLineRow(c, palette, tab, view, index, lines[index])
-	}).FillWidth().AlignItems(ui.Stretch).Fill()
-}
-
-func (v *View) codeLineRow(c *ui.Context, palette theme.Palette, tab contracts.SidePaneTab,
-	view contracts.FilePreviewView, index int, text string) {
-	line := index + 1
-	selected := view.HasSelection() && line >= view.SelectionStart && line <= view.SelectionEnd
-	background := palette.MustColor(tokens.ColorBackground)
-	if selected {
-		background = palette.MustColor(tokens.ColorCardSelected)
-	}
-	row := ui.Row(c).FillWidth().
-		Padding(float32(tokens.Space1)).
-		Gap(float32(tokens.Space2)).
-		Background(background)
-	row.Children(func() {
-		ui.Text(c, fmt.Sprintf("%5d", line)).
-			FontSize(float32(tokens.CodeDefaultFontSize - 1)).
-			TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
-		if text == "" {
-			ui.Text(c, " ").FontSize(float32(tokens.CodeDefaultFontSize))
-			return
+		if sourceType == contracts.PreviewSourceImage && view.ImageLoaded {
+			v.previewZoomActions(c, palette, tab, view)
 		}
-		ui.RichText(c, highlightCode(view.Language, text, palette)...).
-			FontSize(float32(tokens.CodeDefaultFontSize))
+		if sourceType == contracts.PreviewSourceMedia && view.MediaReady &&
+			view.MediaKind == contracts.PreviewMediaVideo {
+			immersive := v.state.preview.immersive[tab.ID]
+			label := "全屏"
+			if immersive {
+				label = "退出全屏"
+			}
+			if controls.Button(c, controls.ButtonOptions{
+				Label: label, ParentRadius: tokens.RadiusMD, Palette: &palette,
+			}) {
+				v.togglePreviewImmersive(tab.ID)
+			}
+		}
 	})
-	row.OnClick(func() {
-		mods := row.ClickModifiers()
-		v.selectCodeLine(tab, line, mods&ui.Shift != 0)
-	})
 }
 
-func (v *View) selectCodeLine(tab contracts.SidePaneTab, line int, extend bool) {
-	if v.deps.Preview == nil {
-		return
+func (v *View) previewMode(tabID string) int {
+	if mode, ok := v.state.preview.modes[tabID]; ok {
+		return mode
 	}
-	key := tab.WorkspaceKey
-	current := v.deps.Preview.View(key, tab.SourcePath)
-	if extend && current.HasSelection() {
-		v.deps.Preview.SelectLines(key, tab.SourcePath, current.SelectionStart, line)
-		return
-	}
-	v.deps.Preview.SelectLines(key, tab.SourcePath, line, line)
+	return 0
 }
 
-func (v *View) previewCommentEditor(c *ui.Context, palette theme.Palette, tab contracts.SidePaneTab,
+func (v *View) previewBody(c *ui.Context, palette theme.Palette, tab contracts.SidePaneTab,
 	scope contracts.WorkspaceScope, view contracts.FilePreviewView) {
-	if !view.HasSelection() {
-		v.hint(c, palette, "点击行号选择代码范围后添加评论。")
-		return
+	switch view.SourceType {
+	case contracts.PreviewSourceImage:
+		v.previewImagePanel(c, palette, tab, view)
+	case contracts.PreviewSourceMedia:
+		v.previewMediaPanel(c, palette, tab, view)
+	case contracts.PreviewSourcePDF:
+		v.hint(c, palette, "PDF 原生排版与导航随 ND25。")
+	case contracts.PreviewSourcePptx:
+		v.hint(c, palette, "PPTX 预览、元素引用与导出随 ND27。")
+	case contracts.PreviewSourcePatch, contracts.PreviewSourceMultiFileDiff:
+		v.hint(c, palette, "补丁与多文件 diff 来自会话工具结果，随后续内容视图接线。")
+	default:
+		v.previewTextPanel(c, palette, tab, scope, view)
 	}
-	v.hint(c, palette, fmt.Sprintf("已选择第 %d-%d 行", view.SelectionStart, view.SelectionEnd))
-	buffer := v.previewCommentBuffer(tab.ID)
-	controls.TextArea(c, buffer, controls.InputOptions{
-		Label: "代码评论", Placeholder: "说明需要修改或确认的地方", MinLines: 2, MaxLines: 5,
-		ParentRadius: tokens.RadiusMD, Palette: &palette,
-	})
-	if v.state.preview.commentError != "" {
-		v.hint(c, palette, v.state.preview.commentError)
-	}
-	ui.Row(c).FillWidth().Gap(float32(tokens.Space1)).Children(func() {
-		if controls.Button(c, controls.ButtonOptions{
-			Label: "加入聊天", Variant: controls.ButtonPrimary,
-			ParentRadius: tokens.RadiusMD, Palette: &palette,
-		}) {
-			v.addPreviewComment(tab, scope, buffer.String())
-		}
-		if controls.Button(c, controls.ButtonOptions{
-			Label: "复制选中代码", ParentRadius: tokens.RadiusMD, Palette: &palette,
-		}) {
-			c.WriteClipboard(view.SelectedCode())
-			c.Toast("代码已复制")
-		}
-		if controls.Button(c, controls.ButtonOptions{
-			Label: "取消选择", ParentRadius: tokens.RadiusMD, Palette: &palette,
-		}) {
-			v.deps.Preview.SelectLines(scope.Key(), tab.SourcePath, 0, 0)
-		}
-	})
-	for _, comment := range view.Comments {
-		v.previewCommentRow(c, palette, tab, scope, comment)
-	}
-}
-
-func (v *View) previewCommentRow(c *ui.Context, palette theme.Palette, tab contracts.SidePaneTab,
-	scope contracts.WorkspaceScope, comment contracts.CodeComment) {
-	ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
-		ui.Text(c, "L"+comment.LineLabel()+" · "+comment.Comment).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontSM, tokens.DefaultUIFontSize))).
-			TextColor(palette.MustColor(tokens.ColorForeground))
-		ui.Column(c).Fill()
-		if controls.Button(c, controls.ButtonOptions{
-			Label: "移除", ParentRadius: tokens.RadiusMD, Palette: &palette,
-		}) {
-			v.deps.Preview.RemoveComment(scope.Key(), tab.SourcePath, comment.ID)
-		}
-	})
-}
-
-func (v *View) addPreviewComment(tab contracts.SidePaneTab, scope contracts.WorkspaceScope, comment string) {
-	trimmed := strings.TrimSpace(comment)
-	if trimmed == "" {
-		v.state.preview.commentError = "评论内容为空"
-		return
-	}
-	record, err := v.deps.Preview.AddComment(scope.Key(), tab.SourcePath, trimmed)
-	if err != nil {
-		v.state.preview.commentError = err.Error()
-		return
-	}
-	draftScope, ok := v.draftScopeForWorkspace(scope.Key())
-	if !ok || v.deps.Drafts == nil {
-		v.state.preview.commentError = "当前没有可写入的草稿"
-		return
-	}
-	reference, refErr := contracts.NewCodeCommentReference(contracts.ReferenceScope{
-		WorkspacePath:     draftScope.WorkspacePath,
-		WorkspaceIdentity: draftScope.WorkspaceIdentity,
-		RemoteSessionID:   draftScope.RemoteSessionID,
-	}, record)
-	if refErr != nil {
-		v.state.preview.commentError = refErr.Error()
-		return
-	}
-	if !v.deps.Drafts.AddReference(draftScope, reference) {
-		v.state.preview.commentError = "写入草稿失败"
-		return
-	}
-	v.state.preview.commentError = ""
-	v.state.preview.notice = "评论已加入聊天草稿"
-	if v.state.preview.comment != nil {
-		v.state.preview.comment.Set("")
-	}
-	v.deps.Preview.SelectLines(scope.Key(), tab.SourcePath, 0, 0)
-}
-
-func (v *View) previewCommentBuffer(tabID string) *ui.TextBuffer {
-	if v.state.preview.comment == nil || v.state.preview.commentTab != tabID {
-		v.state.preview.comment = ui.NewTextBuffer("")
-		v.state.preview.commentTab = tabID
-		v.state.preview.commentError = ""
-	}
-	return v.state.preview.comment
 }
 
 func (v *View) scopeForKey(key string) (contracts.WorkspaceScope, bool) {
