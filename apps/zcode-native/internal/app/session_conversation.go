@@ -28,3 +28,18 @@ func (c *SessionCommandController) ConversationRows(sessionID string) ([]contrac
 	rows, totalCount, firstRowID := projection.RowsSnapshot()
 	return rows, totalCount, firstRowID
 }
+
+// SharedContextImport 返回指定会话的导入分享 provenance；缺失时 nil。
+func (c *SessionCommandController) SharedContextImport(sessionID string) *contracts.SharedContextImport {
+	if c == nil || strings.TrimSpace(sessionID) == "" {
+		return nil
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	projection, ok := c.projections[sessionID]
+	if !ok || projection == nil || projection.SharedContextImport == nil {
+		return nil
+	}
+	copied := *projection.SharedContextImport
+	return &copied
+}

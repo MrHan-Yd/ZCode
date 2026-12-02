@@ -11,6 +11,8 @@ const (
 	ChannelTask          = "zcode-task"
 	ChannelWorkspaceFile = "file"
 	ChannelSetting       = "setting"
+	// ChannelConversationShare 是会话分享发布/预览/导入服务。
+	ChannelConversationShare = "conversation-share"
 )
 
 // Allowlist 是原生桥允许调用的服务 channel 集合。
@@ -37,6 +39,7 @@ func DefaultAllowlist() *Allowlist {
 		ChannelTask,
 		ChannelWorkspaceFile,
 		ChannelSetting,
+		ChannelConversationShare,
 	)
 }
 

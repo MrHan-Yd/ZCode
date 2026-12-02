@@ -27,3 +27,6 @@ func newUUIDv7(now time.Time) string {
 	buffer[8] = (buffer[8] & 0x3f) | 0x80
 	return fmt.Sprintf("%x-%x-%x-%x-%x", buffer[0:4], buffer[4:6], buffer[6:8], buffer[8:10], buffer[10:16])
 }
+
+// NewRequestID 生成分享/导入的 clientRequestId；同一用户动作在重试时由调用方复用。
+func NewRequestID() string { return newUUIDv7(time.Now()) }

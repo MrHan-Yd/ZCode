@@ -184,6 +184,10 @@ func (v *View) sidePaneContent(c *ui.Context, palette theme.Palette, tabs []cont
 		v.hint(c, palette, "选择或打开一个标签。")
 		return
 	}
+	if active.Type == contracts.SidePaneSelectionSideChat && active.SessionID != "" {
+		v.sideChatPanel(c, palette, *active)
+		return
+	}
 	ui.Column(c).Fill().Padding(float32(tokens.Space2)).Gap(float32(tokens.Space2)).Children(func() {
 		ui.Text(c, sidePaneTabLabel(*active)).
 			Bold().

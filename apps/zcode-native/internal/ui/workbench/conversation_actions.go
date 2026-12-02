@@ -88,10 +88,23 @@ func (v *View) setActionResult(message string, failed bool) {
 	v.state.conversation.actionFailed = failed
 }
 
-func (v *View) conversationTurnMenu(turn conversationTurn) func(m *ui.Menu) {
+func (v *View) conversationTurnMenu(turn conversationTurn, content ui.Element) func(m *ui.Menu) {
 	plain := conversationTurnPlainText(turn)
 	markdown := conversationTurnMarkdown(turn)
 	return func(m *ui.Menu) {
+		if selection, ok := v.conversationSelection(turn, content); ok {
+			if m.Item("引用选中内容（加入主聊）").Chosen() {
+				v.addSelectionToDraft(turn, selection)
+			}
+			sideDisabled := v.deps.SideChat == nil
+			if m.Item("在侧聊中提问").Disabled(sideDisabled).Chosen() && !sideDisabled {
+				v.openSelectionSideChat(turn, selection)
+			}
+			if m.Item("复制选中内容").Chosen() {
+				v.state.conversation.copyText = selection.Context.Text
+			}
+			m.Separator()
+		}
 		if m.Item("复制整轮").Chosen() {
 			v.state.conversation.copyText = plain
 		}
@@ -265,6 +278,7 @@ func (v *View) actionTarget(sessionID string) (contracts.AttachmentTarget, error
 	return contracts.AttachmentTarget{
 		WorkspacePath:     scope.WorkspacePath,
 		WorkspaceIdentity: scope.WorkspaceIdentity,
+		RemoteSessionID:   scope.RemoteSessionID,
 		SessionID:         sessionID,
 	}, nil
 }

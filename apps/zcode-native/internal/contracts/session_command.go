@@ -56,6 +56,10 @@ const (
 	CommandApplyFileRewind CommandType = "applyFileRewind"
 	// CommandSetAssistantFeedback 点赞/点踩稳定 assistant 行。
 	CommandSetAssistantFeedback CommandType = "setAssistantFeedback"
+	// CommandCreateSelectionSideSession 从父会话派生选区侧聊 child。
+	CommandCreateSelectionSideSession CommandType = "createSelectionSideSession"
+	// CommandDiscardSharedContext 丢弃导入的分享上下文，不再随发送附加。
+	CommandDiscardSharedContext CommandType = "discardSharedContext"
 )
 
 // commandTypes 是 ND15 允许构造的命令集合。
@@ -78,11 +82,13 @@ var commandTypes = map[CommandType]struct{}{
 	CommandRevokeWorkspaceHookTrust:        {},
 	CommandRequestWorkspaceHookReview:      {},
 
-	CommandForkAssistant:        {},
-	CommandEditUserQuery:        {},
-	CommandRetryTurn:            {},
-	CommandApplyFileRewind:      {},
-	CommandSetAssistantFeedback: {},
+	CommandForkAssistant:              {},
+	CommandEditUserQuery:              {},
+	CommandRetryTurn:                  {},
+	CommandApplyFileRewind:            {},
+	CommandSetAssistantFeedback:       {},
+	CommandCreateSelectionSideSession: {},
+	CommandDiscardSharedContext:       {},
 }
 
 // casCommandTypes 是必须携带 baseRevision 的命令。
@@ -209,29 +215,6 @@ type CreateSessionConfig struct {
 	FollowupMode   string                 `json:"followupMode,omitempty"`
 	Mode           string                 `json:"mode,omitempty"`
 	PlanEnabled    *bool                  `json:"planEnabled,omitempty"`
-}
-
-// SendTextPayload 是 sendText 的 payload。
-type SendTextPayload struct {
-	Text                     string                 `json:"text"`
-	Attachments              []AttachmentRef        `json:"attachments,omitempty"`
-	RequestedDelivery        Delivery               `json:"requestedDelivery,omitempty"`
-	HeldQueueDisposition     HeldQueueDisposition   `json:"heldQueueDisposition,omitempty"`
-	ExpectedHeldQueueItemIDs []string               `json:"expectedHeldQueueItemIds,omitempty"`
-	ModelSelection           *CommandModelSelection `json:"modelSelection,omitempty"`
-	Mode                     string                 `json:"mode,omitempty"`
-	PlanEnabled              *bool                  `json:"planEnabled,omitempty"`
-}
-
-// SendGoalPayload 是 sendGoalCommand 的 payload；held 面与 sendText 相同。
-type SendGoalPayload struct {
-	Text                     string                 `json:"text"`
-	DisplayText              string                 `json:"displayText,omitempty"`
-	ModelSelection           *CommandModelSelection `json:"modelSelection,omitempty"`
-	Mode                     string                 `json:"mode,omitempty"`
-	PlanEnabled              *bool                  `json:"planEnabled,omitempty"`
-	HeldQueueDisposition     HeldQueueDisposition   `json:"heldQueueDisposition,omitempty"`
-	ExpectedHeldQueueItemIDs []string               `json:"expectedHeldQueueItemIds,omitempty"`
 }
 
 // StopPayload 精确停止投影中看到的执行。

@@ -22,6 +22,8 @@ type ConversationProjection struct {
 	// RowsTotalCount 是当前全序行数；RowsFirstRowID 是全序首行，用于分页锚点。
 	RowsTotalCount int64
 	RowsFirstRowID *int64
+	// SharedContextImport 是导入分享的脱敏 provenance；nil 表示普通会话。
+	SharedContextImport *SharedContextImport
 }
 
 type conversationFrameWire struct {
@@ -60,6 +62,7 @@ type conversationSnapshotWire struct {
 	} `json:"rows"`
 	PendingInteractions    json.RawMessage `json:"pendingInteractions"`
 	WorkspaceHookAdmission json.RawMessage `json:"workspaceHookAdmission"`
+	SharedContextImport    json.RawMessage `json:"sharedContextImport"`
 }
 
 type queueWire struct {
@@ -105,6 +108,7 @@ type conversationDeltaWire struct {
 		Queue                  *queueWire      `json:"queue"`
 		PendingInteractions    json.RawMessage `json:"pendingInteractions"`
 		WorkspaceHookAdmission json.RawMessage `json:"workspaceHookAdmission"`
+		SharedContextImport    json.RawMessage `json:"sharedContextImport"`
 	} `json:"patch"`
 }
 
@@ -180,9 +184,14 @@ func (p *ConversationProjection) applySnapshot(raw json.RawMessage, toSeq int64)
 	if err != nil {
 		return false, err
 	}
+	sharedContext, err := ParseSharedContextImport(snapshot.SharedContextImport)
+	if err != nil {
+		return false, err
+	}
 	p.State = merged
 	p.Interactions = interactions
 	p.HookAdmission = admission
+	p.SharedContextImport = sharedContext
 	p.Rows = rows
 	p.RowsTotalCount = totalCount
 	p.RowsFirstRowID = firstRowID
@@ -237,6 +246,14 @@ func (p *ConversationProjection) applyDelta(raw json.RawMessage) (bool, error) {
 				return false, err
 			}
 			p.HookAdmission = admission
+			changed = true
+		}
+		if delta.Patch.SharedContextImport != nil {
+			sharedContext, err := ParseSharedContextImport(delta.Patch.SharedContextImport)
+			if err != nil {
+				return false, err
+			}
+			p.SharedContextImport = sharedContext
 			changed = true
 		}
 		if !changed {

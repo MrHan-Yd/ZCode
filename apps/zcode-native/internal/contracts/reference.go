@@ -65,6 +65,10 @@ type ReferenceContext struct {
 	ElementID      string `json:"elementId,omitempty"`
 	SessionID      string `json:"sessionId,omitempty"`
 	Path           string `json:"path,omitempty"`
+	// SourceRowID 与 ContentType 只用于会话选区引用的定位与去重；
+	// 发送尾块仍只序列化 text/path，与上游 userselect 合同一致。
+	SourceRowID int64  `json:"sourceRowId,omitempty"`
+	ContentType string `json:"contentType,omitempty"`
 }
 
 // DraftReference 是一个结构化引用。

@@ -69,8 +69,12 @@ func (v *View) conversationTimeline(c *ui.Context, palette theme.Palette, paneID
 				}
 			}
 		})
+		v.shareToolbar(c, palette, sessionID, focused)
+		if focused {
+			v.sharedContextImportBlock(c, palette, paneID, sessionID)
+		}
 		ui.List(c, list, len(turns), func(index int) {
-			v.conversationTurnView(c, palette, turns[index], index == len(turns)-1)
+			v.conversationTurnView(c, palette, turns[index], index == len(turns)-1, false)
 		}).FillWidth().AlignItems(ui.Stretch).Fill()
 	})
 	// 上翻到顶且内容超出视口时自动预取一页；在途标记防止重复请求。
@@ -80,6 +84,16 @@ func (v *View) conversationTimeline(c *ui.Context, palette theme.Palette, paneID
 		(firstRowID == nil || *firstRowID > 1 || v.state.conversation.hasMoreOlder) {
 		v.requestOlderRows(sessionID)
 	}
+}
+
+// conversationPreviewTimeline 渲染只读回放：无动作按钮、无右键菜单。
+func (v *View) conversationPreviewTimeline(c *ui.Context, palette theme.Palette, rows []contracts.ConversationRow, sessionID string) {
+	turns := buildConversationTurns(rows, sessionID)
+	ui.Column(c).FillWidth().Gap(float32(tokens.Space3)).Children(func() {
+		for index := range turns {
+			v.conversationTurnView(c, palette, turns[index], index == len(turns)-1, true)
+		}
+	})
 }
 
 func (v *View) conversationSkeleton(c *ui.Context, palette theme.Palette) {
@@ -94,7 +108,7 @@ func (v *View) conversationSkeleton(c *ui.Context, palette theme.Palette) {
 		})
 }
 
-func (v *View) conversationTurnView(c *ui.Context, palette theme.Palette, turn conversationTurn, isLast bool) {
+func (v *View) conversationTurnView(c *ui.Context, palette theme.Palette, turn conversationTurn, isLast bool, readonly bool) {
 	content := ui.Column(c).FillWidth().Gap(float32(tokens.Space2))
 	content.Children(func() {
 		v.conversationTurnHeader(c, palette, turn)
@@ -120,10 +134,15 @@ func (v *View) conversationTurnView(c *ui.Context, palette theme.Palette, turn c
 			v.conversationHook(c, palette, row)
 		}
 		v.conversationFileSummary(c, palette, turn)
-		v.conversationTurnActions(c, palette, turn)
+		if !readonly {
+			v.conversationTurnActions(c, palette, turn)
+		}
 	})
 	// ND17-3：整轮作为一个 Selectable 容器，块间共享选区；右键菜单提供复制与编辑命令。
-	content.Selectable().ContextMenu(v.conversationTurnMenu(turn))
+	content.Selectable()
+	if !readonly {
+		content.ContextMenu(v.conversationTurnMenu(turn, content))
+	}
 }
 
 func (v *View) markdownMessage(c *ui.Context, palette theme.Palette, text string) {

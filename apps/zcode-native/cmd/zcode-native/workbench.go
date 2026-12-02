@@ -29,6 +29,7 @@ type workbenchRuntime struct {
 	mentions    *app.MentionController
 	attachments *app.AttachmentController
 	commands    *app.SessionCommandController
+	shares      *app.ShareController
 }
 
 // Close 取消工作台控制器持有的在途操作；退出前调用。
@@ -38,6 +39,9 @@ func (r *workbenchRuntime) Close() {
 	}
 	if r.commands != nil {
 		r.commands.Close()
+	}
+	if r.shares != nil {
+		r.shares.Close()
 	}
 	if r.attachments != nil {
 		r.attachments.Close()
@@ -143,6 +147,17 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 	attachments := newAttachmentController(hostManager, layout.UserDataRoot, notify)
 	// ND15 命令：create/send/队列/对账与待对账账本。
 	commands := newSessionCommandController(hostManager, layout.UserDataRoot, notify)
+	// ND19 分享：能力/预检/发布/导入；Host 不可用时只显示不可用。
+	var shareGateway ports.ShareGateway
+	if hostManager != nil {
+		if client, err := transport.NewShareClientFrom(hostManager); err != nil {
+			log.Printf("分享服务不可用（降级运行）: %v", err)
+		} else {
+			shareGateway = client
+		}
+	}
+	shares := app.NewShareController(shareGateway, notify)
+	sideChat := app.NewSideChatController(commands, layoutController, draftController, notify)
 	// workspace 事件只触发失效；任务事实仍以 Host 查询结果为准。
 	workspaces.SetEventHook(func(workspaceKey string) {
 		tasks.Invalidate(workspaceKey)
@@ -167,6 +182,8 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 		Mentions:    mentions,
 		Attachments: attachments,
 		Commands:    commands,
+		Shares:      shares,
+		SideChat:    sideChat,
 		OpenFolder: func() (string, bool) {
 			paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Title: "打开工作区", Directory: true})
 			if err != nil || len(paths) == 0 {
@@ -187,7 +204,7 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 	return &workbenchRuntime{
 		view: view, workspaces: workspaces, tasks: tasks, navigation: navigation,
 		center: center, shortcuts: shortcuts, mentions: mentions, attachments: attachments,
-		commands: commands,
+		commands: commands, shares: shares,
 	}
 }
 

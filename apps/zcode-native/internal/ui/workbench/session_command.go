@@ -113,9 +113,27 @@ func (v *View) beginSubmit(paneID string, scope contracts.DraftScope, text strin
 		return commands.Submit(ctx, app.SubmitRequest{
 			Target: target, Text: draft.Text, Attachments: refs,
 			Intent: intent, HeldQueue: decision, RequestedDelivery: override,
+			ContextRefs: v.attachableShareContextRefs(scope),
 		})
 	})
 	return true
+}
+
+// attachableShareContextRefs 只提交当前会话的非 discarded 导入上下文；
+// 完整正文由 runtime provenance 解析，不从 UI 传入。
+func (v *View) attachableShareContextRefs(scope contracts.DraftScope) []contracts.SharedContextRef {
+	if v.deps.Commands == nil || scope.IsRoot() {
+		return nil
+	}
+	shared := v.deps.Commands.SharedContextImport(scope.ScopeID())
+	if shared == nil || !shared.Attachable() {
+		return nil
+	}
+	reference, err := contracts.NewSharedContextRef(shared.ContextID)
+	if err != nil {
+		return nil
+	}
+	return []contracts.SharedContextRef{reference}
 }
 
 // beginCreateOnly 在附件等待会话时先创建空会话；创建成功不等于首发成功。

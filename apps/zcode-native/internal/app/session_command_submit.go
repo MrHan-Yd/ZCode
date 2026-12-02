@@ -149,6 +149,9 @@ func (c *SessionCommandController) submitSendText(ctx context.Context, scope str
 		Mode:           req.Intent.Mode,
 		PlanEnabled:    planBool(req.Intent.PlanEnabled),
 	}
+	if len(req.ContextRefs) > 0 {
+		payload.ContextRefs = append([]contracts.SharedContextRef(nil), req.ContextRefs...)
+	}
 	if req.RequestedDelivery != "" {
 		payload.RequestedDelivery = req.RequestedDelivery
 	}
@@ -255,7 +258,8 @@ func outcomeForAck(envelope contracts.CommandEnvelope, ack contracts.CommandAck)
 	}
 	switch ack.Status {
 	case contracts.AckAccepted, contracts.AckDuplicate:
-		if ack.Result != nil && ack.Result.Type == "createSession" {
+		if ack.Result != nil && (ack.Result.Type == "createSession" ||
+			ack.Result.Type == "createSelectionSideSession") {
 			outcome.Status = SubmitCreated
 			outcome.SessionID = ack.Result.SessionID
 		} else {

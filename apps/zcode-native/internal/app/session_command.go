@@ -55,6 +55,8 @@ type SubmitRequest struct {
 	Intent            contracts.SubmissionIntent
 	RequestedDelivery contracts.Delivery
 	HeldQueue         *contracts.HeldQueueDecision
+	// ContextRefs 是导入分享 handover；最多 1 条，正文由 runtime provenance 解析。
+	ContextRefs []contracts.SharedContextRef
 }
 
 // SubmitOutcome 是提交结论；UI 只读该快照。
@@ -240,6 +242,14 @@ func (c *SessionCommandController) Submit(ctx context.Context, req SubmitRequest
 	}
 	if req.HeldQueue != nil {
 		if err := req.HeldQueue.ValidateShape(); err != nil {
+			return SubmitOutcome{}, err
+		}
+	}
+	if len(req.ContextRefs) > contracts.MaxSharedContextRefsPerMsg {
+		return SubmitOutcome{}, fmt.Errorf("每次发送最多附加 1 条分享上下文")
+	}
+	for _, reference := range req.ContextRefs {
+		if err := reference.Validate(); err != nil {
 			return SubmitOutcome{}, err
 		}
 	}

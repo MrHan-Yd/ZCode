@@ -4,7 +4,6 @@
 package workbench
 
 import (
-	"context"
 	"fmt"
 	"path/filepath"
 
@@ -32,6 +31,10 @@ type Deps struct {
 	Attachments *app.AttachmentController
 	// Commands 是 ND15 命令提交与待对账账本的唯一 owner；nil 时发送降级为只读提示。
 	Commands *app.SessionCommandController
+	// Shares 是 ND19 分享发布/导入的唯一 owner；nil 时隐藏分享入口。
+	Shares *app.ShareController
+	// SideChat 是 ND19 选区侧聊的创建 owner；nil 时隐藏侧聊动作。
+	SideChat *app.SideChatController
 	// SubmitDraft 是仅测试/嵌入注入的同步发送缝；生产装配只使用 Commands。
 	SubmitDraft func(contracts.ComposerDraft) error
 	// OpenFolder 打开原生目录选择器；返回空表示取消。
@@ -69,6 +72,8 @@ type viewState struct {
 	command         commandViewState
 	interaction     interactionViewState
 	conversation    conversationViewState
+	share           shareViewState
+	sideChat        sideChatViewState
 }
 
 // New 构造工作台视图。
@@ -84,6 +89,8 @@ func New(deps Deps) *View {
 			command:      newCommandViewState(),
 			interaction:  newInteractionViewState(),
 			conversation: newConversationViewState(),
+			share:        newShareViewState(),
+			sideChat:     newSideChatViewState(),
 		},
 	}
 }
@@ -117,6 +124,7 @@ func (v *View) Content(c *ui.Context) {
 		v.sidePaneOverview(c, palette)
 	}
 	v.interactionLayer(c, palette)
+	v.shareDialogs(c, palette)
 }
 
 func (v *View) sidebar(c *ui.Context, palette theme.Palette) {
@@ -349,49 +357,4 @@ func (v *View) sectionQuery(kind contracts.TaskListKind) (contracts.TaskListQuer
 		SortBy: contracts.TaskListSortUpdated,
 		Limit:  80,
 	}, true
-}
-
-func (v *View) taskTitle(workspaceKey, taskID string) string {
-	for _, kind := range []contracts.TaskListKind{contracts.TaskListTimeline, contracts.TaskListPinned, contracts.TaskListArchived} {
-		view := v.loadSection(kind)
-		for _, item := range view.Items {
-			if item.TaskID == taskID && item.WorkspaceKey() == workspaceKey {
-				return item.Title
-			}
-		}
-	}
-	return taskID
-}
-
-func (v *View) pickFolder() {
-	if v.deps.OpenFolder == nil {
-		return
-	}
-	go func() {
-		path, ok := v.deps.OpenFolder()
-		if !ok || path == "" {
-			return
-		}
-		v.openPath(path)
-	}()
-}
-
-func (v *View) openPath(path string) {
-	_ = v.deps.Workspaces.AddScope(contracts.WorkspaceScope{
-		WorkspacePath:    path,
-		WorkspacePurpose: contracts.WorkspacePurposeProject,
-	})
-}
-
-func (v *View) mutate(address contracts.TaskAddress, mutation contracts.TaskMutation) {
-	go func() {
-		_, _ = v.deps.Tasks.Mutate(context.Background(), address, mutation)
-	}()
-}
-
-func (v *View) palette() theme.Palette {
-	if v.deps.Palette != nil {
-		return v.deps.Palette()
-	}
-	return currentPalette()
 }
