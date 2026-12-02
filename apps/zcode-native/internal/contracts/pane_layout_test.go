@@ -136,3 +136,19 @@ func TestPaneRestoredValidationMarker(t *testing.T) {
 		t.Fatal("无标记时应 no-op")
 	}
 }
+
+func TestBindDraftLeafSession(t *testing.T) {
+	layout := InitialPaneLayout()
+	binding := PaneBinding{WorkspaceScope: testScope("/tmp/a"), SessionID: "s1"}
+	layout = BindDraftLeafSession(layout, PrimaryPaneID, binding)
+	if layout.Panes[PrimaryPaneID].SessionID != "s1" {
+		t.Fatalf("初始 primary 应可绑定首发 session: %+v", layout.Panes)
+	}
+	other := PaneBinding{WorkspaceScope: testScope("/tmp/a"), SessionID: "s2"}
+	if again := BindDraftLeafSession(layout, PrimaryPaneID, other); again.Panes[PrimaryPaneID].SessionID != "s1" {
+		t.Fatal("已有其他 session 的 pane 不应被覆盖")
+	}
+	if untouched := BindDraftLeafSession(layout, "missing", binding); untouched.Panes[PrimaryPaneID].SessionID != "s1" {
+		t.Fatal("非叶子 pane 应 no-op")
+	}
+}

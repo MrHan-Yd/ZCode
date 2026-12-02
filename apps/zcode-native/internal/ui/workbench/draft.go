@@ -24,12 +24,26 @@ type draftBufferState struct {
 	pasteRejected bool
 }
 
-func (v *View) draftScope() (contracts.DraftScope, bool) {
+func (v *View) draftScopeFor(paneID, sessionID string) (contracts.DraftScope, bool) {
 	scope, ok := v.activePaneScope()
 	if !ok {
 		return contracts.DraftScope{}, false
 	}
-	return contracts.NewDraftScope(scope, ""), true
+	if v.deps.Layout != nil {
+		if binding, exists := v.deps.Layout.PaneLayout().Panes[paneID]; exists &&
+			binding.SessionID == sessionID && binding.WorkspaceScope.Validate() == nil {
+			scope = binding.WorkspaceScope
+		} else {
+			for _, group := range v.deps.Layout.Groups().Groups {
+				if binding, found := group.PaneBinding(paneID); found &&
+					binding.SessionID == sessionID && binding.WorkspaceScope.Validate() == nil {
+					scope = binding.WorkspaceScope
+					break
+				}
+			}
+		}
+	}
+	return contracts.NewDraftScope(scope, sessionID), true
 }
 
 // syncDraftBuffer 让视图缓冲区与控制器草稿保持一致。
@@ -75,8 +89,8 @@ func (v *View) syncDraftBuffer(scope contracts.DraftScope) *ui.TextBuffer {
 	return buffer
 }
 
-func (v *View) draftInput(c *ui.Context, palette theme.Palette) {
-	scope, ok := v.draftScope()
+func (v *View) draftInput(c *ui.Context, palette theme.Palette, paneID, sessionID string) {
+	scope, ok := v.draftScopeFor(paneID, sessionID)
 	if !ok {
 		v.hint(c, palette, "打开工作区后可编辑草稿。")
 		return
@@ -85,6 +99,10 @@ func (v *View) draftInput(c *ui.Context, palette theme.Palette) {
 	if buffer == nil {
 		v.hint(c, palette, "草稿存储不可用，本次运行的输入不会保存。")
 		return
+	}
+	v.drainCommandEvents(scope, buffer)
+	if !scope.IsRoot() {
+		v.watchSession(v.targetFor(scope))
 	}
 	var input ui.Element
 	column := ui.Column(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
@@ -107,7 +125,7 @@ func (v *View) draftInput(c *ui.Context, palette theme.Palette) {
 			return v.draftKeyGuard(scope, event)
 		})
 		input = input.OnTextKey(func(key ui.TextKey) bool {
-			return v.draftKey(scope, key)
+			return v.draftKey(paneID, scope, key)
 		})
 		v.state.draft.composing = input.Composing()
 
@@ -127,9 +145,10 @@ func (v *View) draftInput(c *ui.Context, palette theme.Palette) {
 		}
 		v.draftReferenceChips(c, palette, scope)
 		v.attachmentChips(c, palette, scope)
+		v.commandPanel(c, palette, paneID, scope, buffer)
 		switch {
-		case v.deps.SubmitDraft == nil:
-			v.hint(c, palette, "发送链路随 ND15；当前 Enter 按换行处理，@ / $ # ; 可插入引用。")
+		case !v.sendAvailable():
+			v.hint(c, palette, "发送链路未接线；当前 Enter 按换行处理，@ / $ # ; 可插入引用。")
 		case v.deps.Mentions == nil:
 			v.hint(c, palette, "Enter 发送，Shift+Enter 换行。")
 		default:
@@ -170,7 +189,7 @@ func (v *View) draftKeyGuard(scope contracts.DraftScope, event ui.InputEvent) bo
 			return true
 		}
 	}
-	if !event.Repeat || v.deps.SubmitDraft == nil {
+	if !event.Repeat || !v.sendAvailable() {
 		return false
 	}
 	shortcut := shortcutEventFromInput(event)
@@ -183,7 +202,7 @@ func (v *View) draftKeyGuard(scope contracts.DraftScope, event ui.InputEvent) bo
 //
 // 组合态以最近一帧快照为准，组合中的 Ctrl 组合键也不发送；命中换行或未命中
 // 都放行编辑器主链（Shift+Enter 与裸 Enter 回落由编辑器插入换行）。
-func (v *View) draftKey(scope contracts.DraftScope, key ui.TextKey) bool {
+func (v *View) draftKey(paneID string, scope contracts.DraftScope, key ui.TextKey) bool {
 	if v.state.draft.composing {
 		return false
 	}
@@ -198,14 +217,14 @@ func (v *View) draftKey(scope contracts.DraftScope, key ui.TextKey) bool {
 	case contracts.ComposerActionNewline:
 		return false
 	case contracts.ComposerActionSend:
-		return v.sendDraft(scope, key)
+		return v.sendDraft(paneID, scope, key)
 	default:
 		return false
 	}
 }
 
-func (v *View) sendDraft(scope contracts.DraftScope, key ui.TextKey) bool {
-	if v.deps.SubmitDraft == nil {
+func (v *View) sendDraft(paneID string, scope contracts.DraftScope, key ui.TextKey) bool {
+	if !v.sendAvailable() {
 		// 发送未接线按 submitDisabled 规则退回换行，不吞键。
 		return false
 	}
@@ -215,6 +234,16 @@ func (v *View) sendDraft(scope contracts.DraftScope, key ui.TextKey) bool {
 	text := key.Text()
 	if strings.TrimSpace(text) == "" {
 		return true
+	}
+	if v.deps.Commands != nil {
+		v.state.mention.token = nil
+		v.state.mention.panelOpen = false
+		var override contracts.Delivery
+		if key.Mods&ui.Cmd != 0 {
+			// Cmd/Ctrl+Enter 只覆盖本次投递，不改变会话 followup 设置。
+			override = contracts.DeliveryStartNow
+		}
+		return v.beginSubmit(paneID, scope, text, nil, override)
 	}
 	if !v.attachmentSendGate(scope) {
 		return true

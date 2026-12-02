@@ -58,6 +58,18 @@ func (c *LayoutController) BindPaneSession(paneID, sessionID string) bool {
 	})
 }
 
+// BindDraftLeafSession 给尚无 binding 的叶 pane（初始 primary 或新拆 draft）绑定首发 session。
+func (c *LayoutController) BindDraftLeafSession(paneID string, scope contracts.PaneWorkspaceScope, sessionID string) bool {
+	return c.mutateLayout(func(layout contracts.PaneLayoutSnapshot) contracts.PaneLayoutSnapshot {
+		if scope.Validate() != nil || sessionID == "" {
+			return layout
+		}
+		return contracts.BindDraftLeafSession(layout, paneID, contracts.PaneBinding{
+			WorkspaceScope: scope, SessionID: sessionID,
+		})
+	})
+}
+
 // ReplacePaneBinding 原位替换 pane 的 workspace/session。
 func (c *LayoutController) ReplacePaneBinding(paneID string, scope contracts.PaneWorkspaceScope, sessionID string) bool {
 	return c.mutateLayout(func(layout contracts.PaneLayoutSnapshot) contracts.PaneLayoutSnapshot {

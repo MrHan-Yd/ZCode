@@ -31,7 +31,9 @@ type Deps struct {
 	Mentions   *app.MentionController
 	// Attachments 是 composer 附件唯一所有者；nil 时隐藏附件入口。
 	Attachments *app.AttachmentController
-	// SubmitDraft 提交 composer 草稿；返回错误表示拒绝并保留草稿。ND15 接线。
+	// Commands 是 ND15 命令提交与待对账账本的唯一 owner；nil 时发送降级为只读提示。
+	Commands *app.SessionCommandController
+	// SubmitDraft 是仅测试/嵌入注入的同步发送缝；生产装配只使用 Commands。
 	SubmitDraft func(contracts.ComposerDraft) error
 	// OpenFolder 打开原生目录选择器；返回空表示取消。
 	OpenFolder func() (string, bool)
@@ -63,6 +65,7 @@ type viewState struct {
 	draft           draftBufferState
 	mention         mentionViewState
 	attachment      attachmentViewState
+	command         commandViewState
 }
 
 // New 构造工作台视图。
@@ -75,6 +78,7 @@ func New(deps Deps) *View {
 		state: viewState{
 			manualScope: contracts.SearchScopeAll,
 			expanded:    map[string]bool{},
+			command:     newCommandViewState(),
 		},
 	}
 }

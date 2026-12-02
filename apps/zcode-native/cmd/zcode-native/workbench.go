@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log"
 
 	"github.com/egoist/mygo"
@@ -17,7 +18,7 @@ import (
 	"zcode-native/internal/ui/workbench"
 )
 
-// workbenchRuntime 持有 ND09/ND13/ND14 控制器，供内容闭包与启动请求投递共享。
+// workbenchRuntime 持有 ND09/ND13/ND14/ND15 控制器，供内容闭包与启动请求投递共享。
 type workbenchRuntime struct {
 	view        *workbench.View
 	workspaces  *app.WorkspaceController
@@ -27,6 +28,7 @@ type workbenchRuntime struct {
 	shortcuts   *app.ShortcutController
 	mentions    *app.MentionController
 	attachments *app.AttachmentController
+	commands    *app.SessionCommandController
 }
 
 // Close 取消工作台控制器持有的在途操作；退出前调用。
@@ -34,12 +36,46 @@ func (r *workbenchRuntime) Close() {
 	if r == nil {
 		return
 	}
+	if r.commands != nil {
+		r.commands.Close()
+	}
 	if r.attachments != nil {
 		r.attachments.Close()
 	}
 	if r.mentions != nil {
 		r.mentions.Close()
 	}
+}
+
+// newSessionCommandController 装配 ND15 命令网关、会话订阅与待对账账本。
+func newSessionCommandController(hostManager *app.HostManager, userDataRoot string, notify func()) *app.SessionCommandController {
+	var gateway ports.CommandGateway
+	var projection ports.ConversationProjectionSource
+	if hostManager != nil {
+		if client, err := transport.NewCommandClientFrom(hostManager); err != nil {
+			log.Printf("命令网关不可用（降级运行）: %v", err)
+		} else {
+			gateway = client
+		}
+		if client, err := transport.NewProjectionClientFrom(hostManager); err != nil {
+			log.Printf("会话订阅端口不可用（降级运行）: %v", err)
+		} else {
+			projection = client
+		}
+	}
+	var store ports.PendingCommandStore
+	if fileStore, err := platform.NewFilePendingCommandStore(userDataRoot); err != nil {
+		log.Printf("待对账账本存储不可用: %v", err)
+	} else {
+		store = fileStore
+	}
+	controller := app.NewSessionCommandController(gateway, store, notify)
+	controller.SetProjectionSource(projection)
+	controller.SetErrorHandler(func(err error) { log.Printf("命令账本/订阅错误: %v", err) })
+	if err := controller.Load(context.Background()); err != nil {
+		log.Printf("恢复待对账账本失败: %v", err)
+	}
+	return controller
 }
 
 // newAttachmentController 装配附件上传与临时文件端口；不可用时降级为只读本地路径。
@@ -105,6 +141,8 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 	mentions := app.NewMentionController(source, app.NewWorkbenchMentionCatalog(tasks, workspaces, app.DefaultCommands()), notify)
 	// ND14 附件：本地路径零拷贝，无路径走 Host begin/chunk/commit；会话由 ND15 提供。
 	attachments := newAttachmentController(hostManager, layout.UserDataRoot, notify)
+	// ND15 命令：create/send/队列/对账与待对账账本。
+	commands := newSessionCommandController(hostManager, layout.UserDataRoot, notify)
 	// workspace 事件只触发失效；任务事实仍以 Host 查询结果为准。
 	workspaces.SetEventHook(func(workspaceKey string) {
 		tasks.Invalidate(workspaceKey)
@@ -128,6 +166,7 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 		Shortcuts:   shortcuts,
 		Mentions:    mentions,
 		Attachments: attachments,
+		Commands:    commands,
 		OpenFolder: func() (string, bool) {
 			paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Title: "打开工作区", Directory: true})
 			if err != nil || len(paths) == 0 {
@@ -147,6 +186,7 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 	return &workbenchRuntime{
 		view: view, workspaces: workspaces, tasks: tasks, navigation: navigation,
 		center: center, shortcuts: shortcuts, mentions: mentions, attachments: attachments,
+		commands: commands,
 	}
 }
 

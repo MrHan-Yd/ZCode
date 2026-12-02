@@ -195,6 +195,31 @@ func BindPaneSession(snapshot PaneLayoutSnapshot, paneID, sessionID string) Pane
 	return PaneLayoutSnapshot{Root: snapshot.Root, Panes: panes, FocusedPaneID: snapshot.FocusedPaneID}
 }
 
+// BindDraftLeafSession 给尚无 binding 的叶 pane（初始 primary 或新拆 draft）
+// 写入首发 session；已有其他 session 的 pane 保持不动。
+func BindDraftLeafSession(snapshot PaneLayoutSnapshot, paneID string, binding PaneBinding) PaneLayoutSnapshot {
+	if binding.WorkspaceScope.Validate() != nil || strings.TrimSpace(binding.SessionID) == "" {
+		return snapshot
+	}
+	found := false
+	for _, leaf := range LeafPaneIDs(snapshot.Root) {
+		if leaf == paneID {
+			found = true
+			break
+		}
+	}
+	if !found {
+		return snapshot
+	}
+	if existing, ok := snapshot.Panes[paneID]; ok && existing.SessionID != "" &&
+		existing.SessionID != binding.SessionID {
+		return snapshot
+	}
+	panes := copyPaneBindings(snapshot.Panes)
+	panes[paneID] = binding
+	return PaneLayoutSnapshot{Root: snapshot.Root, Panes: panes, FocusedPaneID: snapshot.FocusedPaneID}
+}
+
 // ReplacePaneBinding 原位替换非 primary pane 的完整 binding，并聚焦它。
 func ReplacePaneBinding(snapshot PaneLayoutSnapshot, paneID string, binding PaneBinding) PaneLayoutSnapshot {
 	if paneID == PrimaryPaneID {
