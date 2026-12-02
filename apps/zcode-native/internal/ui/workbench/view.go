@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
 	"zcode-native/internal/app"
@@ -66,6 +65,7 @@ type viewState struct {
 	mention         mentionViewState
 	attachment      attachmentViewState
 	command         commandViewState
+	interaction     interactionViewState
 }
 
 // New 构造工作台视图。
@@ -79,6 +79,7 @@ func New(deps Deps) *View {
 			manualScope: contracts.SearchScopeAll,
 			expanded:    map[string]bool{},
 			command:     newCommandViewState(),
+			interaction: newInteractionViewState(),
 		},
 	}
 }
@@ -110,6 +111,7 @@ func (v *View) Content(c *ui.Context) {
 	if v.state.overviewOpen {
 		v.sidePaneOverview(c, palette)
 	}
+	v.interactionLayer(c, palette)
 }
 
 func (v *View) sidebar(c *ui.Context, palette theme.Palette) {
@@ -387,11 +389,4 @@ func (v *View) palette() theme.Palette {
 		return v.deps.Palette()
 	}
 	return currentPalette()
-}
-
-func currentPalette() theme.Palette {
-	if mygo.Theme.IsDark() {
-		return theme.ZaiDark()
-	}
-	return theme.ZaiLight()
 }

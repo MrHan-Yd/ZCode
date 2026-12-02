@@ -13,6 +13,10 @@ import (
 type ConversationProjection struct {
 	State SessionCommandState
 	Seq   int64
+	// Interactions 是阻塞交互（权限/问答/Hook 审查）的权威快照。
+	Interactions []PendingInteraction
+	// HookAdmission 是软门禁提示条状态；nil 表示无需提示。
+	HookAdmission *WorkspaceHookAdmission
 }
 
 type conversationFrameWire struct {
@@ -47,6 +51,8 @@ type conversationSnapshotWire struct {
 	Rows  struct {
 		Window []rowWire `json:"window"`
 	} `json:"rows"`
+	PendingInteractions    json.RawMessage `json:"pendingInteractions"`
+	WorkspaceHookAdmission json.RawMessage `json:"workspaceHookAdmission"`
 }
 
 type queueWire struct {
@@ -91,7 +97,9 @@ type conversationDeltaWire struct {
 		Config *struct {
 			FollowupMode string `json:"followupMode"`
 		} `json:"config"`
-		Queue *queueWire `json:"queue"`
+		Queue                  *queueWire      `json:"queue"`
+		PendingInteractions    json.RawMessage `json:"pendingInteractions"`
+		WorkspaceHookAdmission json.RawMessage `json:"workspaceHookAdmission"`
 	} `json:"patch"`
 }
 
@@ -154,7 +162,17 @@ func (p *ConversationProjection) applySnapshot(raw json.RawMessage, toSeq int64)
 	if merged.SessionID == "" {
 		return false, fmt.Errorf("会话 snapshot 字段非法")
 	}
+	interactions, err := ParsePendingInteractions(snapshot.PendingInteractions)
+	if err != nil {
+		return false, err
+	}
+	admission, err := ParseWorkspaceHookAdmission(snapshot.WorkspaceHookAdmission)
+	if err != nil {
+		return false, err
+	}
 	p.State = merged
+	p.Interactions = interactions
+	p.HookAdmission = admission
 	p.Seq = toSeq
 	return true, nil
 }
@@ -190,6 +208,22 @@ func (p *ConversationProjection) applyDelta(raw json.RawMessage) (bool, error) {
 		}
 		if delta.Patch.Queue != nil {
 			next.Queue = queueStateOf(*delta.Patch.Queue)
+			changed = true
+		}
+		if delta.Patch.PendingInteractions != nil {
+			interactions, err := ParsePendingInteractions(delta.Patch.PendingInteractions)
+			if err != nil {
+				return false, err
+			}
+			p.Interactions = interactions
+			changed = true
+		}
+		if delta.Patch.WorkspaceHookAdmission != nil {
+			admission, err := ParseWorkspaceHookAdmission(delta.Patch.WorkspaceHookAdmission)
+			if err != nil {
+				return false, err
+			}
+			p.HookAdmission = admission
 			changed = true
 		}
 		if !changed {

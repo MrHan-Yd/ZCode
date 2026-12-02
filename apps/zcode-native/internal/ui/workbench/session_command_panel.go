@@ -22,6 +22,11 @@ func (v *View) commandPanel(c *ui.Context, palette theme.Palette, paneID string,
 		return
 	}
 	target := v.targetFor(scope)
+	if !v.state.interaction.reviewOpen && !scope.IsRoot() && paneID == v.projection().focused {
+		if admission := commands.HookAdmission(scope.ScopeID()); admission != nil && admission.PendingCount > 0 {
+			v.hookBanner(c, palette, target, admission, firstHookInteraction(commands.PendingInteractions(scope.ScopeID())))
+		}
+	}
 	if outcome, ok := commands.LastOutcome(target); ok {
 		v.outcomeRow(c, palette, outcome)
 		if outcome.Status == app.SubmitConfirmationRequired && !v.state.command.attempting {

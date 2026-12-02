@@ -54,7 +54,7 @@ func TestCommandEnvelopeRejectsInvalidShapes(t *testing.T) {
 		{
 			name: "未知命令",
 			input: CommandEnvelopeInput{CommandID: "c", ClientID: "cl", SessionID: &session,
-				Type: CommandType("resolveInteraction"), Payload: map[string]any{"x": 1}, IssuedAt: 1},
+				Type: CommandType("unknownCommand"), Payload: map[string]any{"x": 1}, IssuedAt: 1},
 		},
 	}
 	for _, tc := range cases {

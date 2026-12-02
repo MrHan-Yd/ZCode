@@ -34,6 +34,18 @@ const (
 	CommandSetAutoDrain CommandType = "setAutoDrain"
 	// CommandSetFollowupMode 设置后续输入默认投递方式。
 	CommandSetFollowupMode CommandType = "setFollowupMode"
+	// CommandResolveInteraction 提交阻塞交互应答（权限/问答/elicitation）。
+	CommandResolveInteraction CommandType = "resolveInteraction"
+	// CommandSnoozeInteractionAutoResolution 暂停 AskUserQuestion 本次自动结束。
+	CommandSnoozeInteractionAutoResolution CommandType = "snoozeInteractionAutoResolution"
+	// CommandRespondWorkspaceHookReview 提交 Hook 信任回执。
+	CommandRespondWorkspaceHookReview CommandType = "respondWorkspaceHookReview"
+	// CommandToggleWorkspaceHookReviewItem 启停审查项。
+	CommandToggleWorkspaceHookReviewItem CommandType = "toggleWorkspaceHookReviewItem"
+	// CommandRevokeWorkspaceHookTrust 撤销 Hook 信任。
+	CommandRevokeWorkspaceHookTrust CommandType = "revokeWorkspaceHookTrust"
+	// CommandRequestWorkspaceHookReview 按需打开 Hook 审核 flow。
+	CommandRequestWorkspaceHookReview CommandType = "requestWorkspaceHookReview"
 )
 
 // commandTypes 是 ND15 允许构造的命令集合。
@@ -48,6 +60,13 @@ var commandTypes = map[CommandType]struct{}{
 	CommandSendQueuedNow:    {},
 	CommandSetAutoDrain:     {},
 	CommandSetFollowupMode:  {},
+
+	CommandResolveInteraction:              {},
+	CommandSnoozeInteractionAutoResolution: {},
+	CommandRespondWorkspaceHookReview:      {},
+	CommandToggleWorkspaceHookReviewItem:   {},
+	CommandRevokeWorkspaceHookTrust:        {},
+	CommandRequestWorkspaceHookReview:      {},
 }
 
 // casCommandTypes 是必须携带 baseRevision 的命令。
