@@ -16,7 +16,7 @@ import (
 // ND17 会话时间线：轮头、用户输入、工作历史、最终正文、轮尾与文件摘要。
 // 只读 SessionCommandController 快照；展开态是本地视图状态。
 
-func (v *View) conversationTimeline(c *ui.Context, palette theme.Palette, sessionID string) {
+func (v *View) conversationTimeline(c *ui.Context, palette theme.Palette, paneID string, focused bool, sessionID string) {
 	commands := v.deps.Commands
 	if commands == nil {
 		v.hint(c, palette, "发送链路未接线；消息渲染需要会话投影。")
@@ -24,27 +24,79 @@ func (v *View) conversationTimeline(c *ui.Context, palette theme.Palette, sessio
 	}
 	rows, totalCount, firstRowID := commands.ConversationRows(sessionID)
 	if len(rows) == 0 {
-		v.hint(c, palette, "等待会话消息…")
+		if totalCount > 0 {
+			v.conversationSkeleton(c, palette)
+		} else {
+			v.hint(c, palette, "等待会话消息…")
+		}
 		return
 	}
-	turns := buildConversationTurns(rows)
-	ui.Scroll(c).Fill().Children(func() {
-		ui.Column(c).FillWidth().Gap(float32(tokens.Space4)).Children(func() {
-			if firstRowID != nil && *firstRowID > 1 {
-				v.hint(c, palette, "还有更早的消息（历史分页随 ND18）。")
-			}
-			for index := range turns {
-				v.conversationTurnView(c, palette, turns[index], index == len(turns)-1)
+	if focused && v.matchesCommandShortcut(c, contracts.ShortcutCommandFindInTask) {
+		v.state.conversation.findOpen = true
+		v.state.conversation.findSession = sessionID
+	}
+	turns := buildConversationTurns(rows, sessionID)
+	for index := range turns {
+		turns[index].PaneID = paneID
+	}
+	list := v.timelineList(paneID + "::" + sessionID)
+	list.FollowEnd = true
+	list.Key = func(index int) any { return turns[index].TurnID }
+	findOpen := v.state.conversation.findOpen && v.state.conversation.findSession == sessionID
+	ui.Column(c).Fill().FillWidth().Selectable().Children(func() {
+		if findOpen {
+			v.conversationFindBar(c, palette, turns, list)
+		}
+		ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
+			if firstRowID != nil && (*firstRowID > 1 || v.state.conversation.hasMoreOlder) {
+				if v.state.conversation.loadingOlder {
+					v.hint(c, palette, "正在加载更早消息…")
+				} else if controls.Button(c, controls.ButtonOptions{
+					Label: "加载更早消息", ParentRadius: tokens.RadiusLG, Palette: &palette,
+				}) {
+					v.requestOlderRows(sessionID)
+				}
 			}
 			if totalCount > int64(len(rows)) {
 				v.hint(c, palette, fmt.Sprintf("已加载 %d / %d 条消息。", len(rows), totalCount))
 			}
+			ui.Column(c).Fill()
+			if !list.AtEnd() {
+				if controls.Button(c, controls.ButtonOptions{
+					Label: "跳到底部", ParentRadius: tokens.RadiusLG, Palette: &palette,
+				}) {
+					list.ScrollToEnd()
+				}
+			}
 		})
+		ui.List(c, list, len(turns), func(index int) {
+			v.conversationTurnView(c, palette, turns[index], index == len(turns)-1)
+		}).FillWidth().AlignItems(ui.Stretch).Fill()
 	})
+	// 上翻到顶且内容超出视口时自动预取一页；在途标记防止重复请求。
+	// 内容能完整显示时 AtEnd 为真，不因“首行可见”无限补历史。
+	first, last := list.Visible()
+	if last >= 0 && first == 0 && !list.AtEnd() && !v.state.conversation.loadingOlder &&
+		(firstRowID == nil || *firstRowID > 1 || v.state.conversation.hasMoreOlder) {
+		v.requestOlderRows(sessionID)
+	}
+}
+
+func (v *View) conversationSkeleton(c *ui.Context, palette theme.Palette) {
+	ui.Column(c).FillWidth().Gap(float32(tokens.Space2)).Padding(float32(tokens.Space3)).
+		Children(func() {
+			v.hint(c, palette, "正在加载会话消息…")
+			for index := 0; index < 3; index++ {
+				ui.Column(c).FillWidth().Height(float32(14 + index*6)).
+					Radius(float32(tokens.RadiusMD)).
+					Background(palette.MustColor(tokens.ColorSurface))
+			}
+		})
 }
 
 func (v *View) conversationTurnView(c *ui.Context, palette theme.Palette, turn conversationTurn, isLast bool) {
-	ui.Column(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
+	content := ui.Column(c).FillWidth().Gap(float32(tokens.Space2))
+	content.Children(func() {
 		v.conversationTurnHeader(c, palette, turn)
 		for _, row := range turn.Leading {
 			v.conversationMarker(c, palette, row)
@@ -68,90 +120,20 @@ func (v *View) conversationTurnView(c *ui.Context, palette theme.Palette, turn c
 			v.conversationHook(c, palette, row)
 		}
 		v.conversationFileSummary(c, palette, turn)
+		v.conversationTurnActions(c, palette, turn)
 	})
+	// ND17-3：整轮作为一个 Selectable 容器，块间共享选区；右键菜单提供复制与编辑命令。
+	content.Selectable().ContextMenu(v.conversationTurnMenu(turn))
 }
 
-func (v *View) conversationTurnHeader(c *ui.Context, palette theme.Palette, turn conversationTurn) {
-	parts := make([]string, 0, 3)
-	if turn.Header != nil {
-		if origin := conversationTurnOriginLabel(turn.Header.Origin); origin != "" {
-			parts = append(parts, origin)
-		}
-		if state := conversationTurnStateLabel(turn.Header.State); state != "" {
-			parts = append(parts, state)
-		}
-	}
-	if len(parts) == 0 {
+func (v *View) markdownMessage(c *ui.Context, palette theme.Palette, text string) {
+	if strings.TrimSpace(text) == "" {
 		return
 	}
-	text := strings.Join(parts, " · ")
-	if duration := formatConversationDuration(turn.Duration); duration != "" {
-		text += " · 用时 " + duration
-	}
-	ui.Text(c, text).
-		FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
-		TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
-}
-
-func (v *View) conversationUserInput(c *ui.Context, palette theme.Palette, row contracts.ConversationRow) {
-	ui.Column(c).FillWidth().
-		Padding(float32(tokens.Space3)).
-		Gap(float32(tokens.Space2)).
-		Radius(float32(tokens.RadiusLG)).
-		Background(palette.MustColor(tokens.ColorCard)).
-		Children(func() {
-			if origin := conversationUserOriginLabel(row.Origin); origin != "" {
-				ui.Text(c, origin).
-					FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
-					Bold().TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
-			}
-			body, epilogue := row.BodyText(), ""
-			if row.EpilogueStart != nil {
-				body, epilogue = splitEpilogue(row.BodyText(), *row.EpilogueStart)
-			}
-			v.messageText(c, palette, body)
-			if epilogue != "" {
-				v.epilogue(c, palette, row.RowID, epilogue)
-			}
-			for _, attachment := range row.Attachments {
-				label := "附件 " + attachment.FileName
-				if attachment.Bytes > 0 {
-					label += " · " + formatByteSize(attachment.Bytes)
-				}
-				v.hint(c, palette, label)
-			}
-		})
-}
-
-func (v *View) epilogue(c *ui.Context, palette theme.Palette, rowID int64, epilogue string) {
-	key := fmt.Sprintf("epilogue:%d", rowID)
-	open := v.expandedState(key, false)
-	label := "显示引擎尾注"
-	if open {
-		label = "收起引擎尾注"
-	}
-	if open {
-		ui.Text(c, epilogue).
-			Selectable().
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
-			TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
-	}
-	if controls.Button(c, controls.ButtonOptions{
-		Label: label, ParentRadius: tokens.RadiusLG, Palette: &palette,
-	}) {
-		v.setExpanded(key, !open)
-	}
-}
-
-func (v *View) conversationAssistantText(c *ui.Context, palette theme.Palette, row contracts.ConversationRow) {
-	ui.Column(c).FillWidth().Gap(float32(tokens.Space1)).Children(func() {
-		v.messageText(c, palette, row.BodyText())
-		if state := conversationTextStateLabel(row.State); state != "" {
-			v.hint(c, palette, state)
-		}
-		if row.Model != "" {
-			v.hint(c, palette, "模型 "+row.Model)
-		}
+	v.markdownBlocks(c, palette, parseMarkdown(text), markdownOptions{
+		Size:  tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize),
+		Color: tokens.ColorForeground,
+		Find:  v.state.conversation.findQuery,
 	})
 }
 
@@ -234,7 +216,7 @@ func (v *View) conversationReasoning(c *ui.Context, palette theme.Palette, row c
 		v.setExpanded(key, !open)
 	}
 	if open {
-		v.messageText(c, palette, row.BodyText())
+		v.markdownMessage(c, palette, row.BodyText())
 	}
 }
 
@@ -290,7 +272,6 @@ func (v *View) messageText(c *ui.Context, palette theme.Palette, text string) {
 		return
 	}
 	ui.Text(c, text).
-		Selectable().
 		LineHeight(1.5).
 		FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize))).
 		TextColor(palette.MustColor(tokens.ColorForeground))
@@ -311,6 +292,10 @@ func (v *View) setExpanded(key string, value bool) {
 		v.state.expanded = map[string]bool{}
 	}
 	v.state.expanded[key] = value
+	// 折叠改变行高：保持点击行在指针下，而不是被 live tail 拉回底部。
+	for _, list := range v.state.conversation.lists {
+		list.HoldPlace()
+	}
 }
 
 func defaultWorkOpen(turn conversationTurn, isLast bool) bool {

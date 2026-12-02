@@ -64,14 +64,18 @@ type AcceptedInput struct {
 	MessageID string   `json:"messageId,omitempty"`
 }
 
-// CommandResult 是 ACK 中的结果联合；只保留 ND15 需要读取的字段。
+// CommandResult 是 ACK 中的结果联合；只保留原生端需要读取的字段。
 type CommandResult struct {
-	Type      string         `json:"type"`
-	SessionID string         `json:"sessionId,omitempty"`
-	Input     *AcceptedInput `json:"input,omitempty"`
-	Delivery  Delivery       `json:"delivery,omitempty"`
-	InputID   string         `json:"inputId,omitempty"`
-	MessageID string         `json:"messageId,omitempty"`
+	Type        string             `json:"type"`
+	SessionID   string             `json:"sessionId,omitempty"`
+	Input       *AcceptedInput     `json:"input,omitempty"`
+	Delivery    Delivery           `json:"delivery,omitempty"`
+	InputID     string             `json:"inputId,omitempty"`
+	MessageID   string             `json:"messageId,omitempty"`
+	Disposition string             `json:"disposition,omitempty"`
+	Applied     bool               `json:"applied,omitempty"`
+	Response    string             `json:"response,omitempty"`
+	Preview     *FileRewindPreview `json:"-"`
 }
 
 // InputDelivery 返回本次输入的实际投递方式。
@@ -137,6 +141,11 @@ func ParseCommandAck(raw []byte) (CommandAck, error) {
 		if strings.TrimSpace(result.Type) == "" {
 			return CommandAck{}, fmt.Errorf("ACK result 缺少 type")
 		}
+		preview, err := resultPreview(wire.Result)
+		if err != nil {
+			return CommandAck{}, err
+		}
+		result.Preview = preview
 		if err := result.validate(); err != nil {
 			return CommandAck{}, err
 		}
@@ -165,8 +174,39 @@ func (r CommandResult) validate() error {
 		if !IsValidDelivery(r.Delivery) {
 			return fmt.Errorf("inputDisposition 缺少合法 delivery")
 		}
+	case "editUserQuery":
+		switch r.Disposition {
+		case "rewind", "fork", "blocked":
+		default:
+			return fmt.Errorf("editUserQuery 的 disposition 非法 %q", r.Disposition)
+		}
+		if strings.TrimSpace(r.SessionID) == "" {
+			return fmt.Errorf("editUserQuery 缺少 sessionId")
+		}
+	case "applyFileRewind":
+		if r.Preview == nil {
+			return fmt.Errorf("applyFileRewind 缺少 preview")
+		}
 	}
 	return nil
+}
+
+// resultPreview 从 ACK result 中解出文件回滚预检载荷。
+func resultPreview(raw json.RawMessage) (*FileRewindPreview, error) {
+	var wire struct {
+		Preview json.RawMessage `json:"preview"`
+	}
+	if err := json.Unmarshal(raw, &wire); err != nil {
+		return nil, fmt.Errorf("解析 ACK result preview 失败: %w", err)
+	}
+	if len(wire.Preview) == 0 || string(wire.Preview) == "null" {
+		return nil, nil
+	}
+	preview, err := ParseFileRewindPreview(wire.Preview)
+	if err != nil {
+		return nil, err
+	}
+	return &preview, nil
 }
 
 // CommandKey 是命令查询键；sessionId 为 nil 只属于 createSession 全局桶。

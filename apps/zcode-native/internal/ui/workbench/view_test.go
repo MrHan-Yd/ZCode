@@ -21,6 +21,7 @@ func testDeps() Deps {
 		Layout:     app.NewLayoutController(nil, nil),
 		Drafts:     app.NewDraftController(nil, nil),
 		Palette:    func() theme.Palette { return theme.ZaiLight() },
+		Redraw:     func() {},
 	}
 }
 

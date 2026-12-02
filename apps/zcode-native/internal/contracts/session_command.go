@@ -46,6 +46,16 @@ const (
 	CommandRevokeWorkspaceHookTrust CommandType = "revokeWorkspaceHookTrust"
 	// CommandRequestWorkspaceHookReview 按需打开 Hook 审核 flow。
 	CommandRequestWorkspaceHookReview CommandType = "requestWorkspaceHookReview"
+	// CommandForkAssistant 从稳定 assistant 行分叉新会话。
+	CommandForkAssistant CommandType = "forkAssistant"
+	// CommandEditUserQuery 用新文本替换该轮用户输入。
+	CommandEditUserQuery CommandType = "editUserQuery"
+	// CommandRetryTurn 重试目标轮次。
+	CommandRetryTurn CommandType = "retryTurn"
+	// CommandApplyFileRewind 按轮恢复/删除文件，不截断聊天历史。
+	CommandApplyFileRewind CommandType = "applyFileRewind"
+	// CommandSetAssistantFeedback 点赞/点踩稳定 assistant 行。
+	CommandSetAssistantFeedback CommandType = "setAssistantFeedback"
 )
 
 // commandTypes 是 ND15 允许构造的命令集合。
@@ -67,6 +77,12 @@ var commandTypes = map[CommandType]struct{}{
 	CommandToggleWorkspaceHookReviewItem:   {},
 	CommandRevokeWorkspaceHookTrust:        {},
 	CommandRequestWorkspaceHookReview:      {},
+
+	CommandForkAssistant:        {},
+	CommandEditUserQuery:        {},
+	CommandRetryTurn:            {},
+	CommandApplyFileRewind:      {},
+	CommandSetAssistantFeedback: {},
 }
 
 // casCommandTypes 是必须携带 baseRevision 的命令。
@@ -77,6 +93,21 @@ var casCommandTypes = map[CommandType]struct{}{
 	CommandSendQueuedNow:    {},
 	CommandSetAutoDrain:     {},
 	CommandSetFollowupMode:  {},
+
+	CommandForkAssistant:        {},
+	CommandEditUserQuery:        {},
+	CommandRetryTurn:            {},
+	CommandApplyFileRewind:      {},
+	CommandSetAssistantFeedback: {},
+}
+
+// rowTargetCommandTypes 是除 baseRevision 外还必须携带 baseLogEpoch 的行目标命令。
+var rowTargetCommandTypes = map[CommandType]struct{}{
+	CommandForkAssistant:        {},
+	CommandEditUserQuery:        {},
+	CommandRetryTurn:            {},
+	CommandApplyFileRewind:      {},
+	CommandSetAssistantFeedback: {},
 }
 
 // IsValidCommandType 判断类型是否属于 ND15 合同。
@@ -88,6 +119,12 @@ func IsValidCommandType(typ CommandType) bool {
 // CommandRequiresBaseRevision 判断命令是否走 CAS。
 func CommandRequiresBaseRevision(typ CommandType) bool {
 	_, ok := casCommandTypes[typ]
+	return ok
+}
+
+// CommandRequiresBaseLogEpoch 判断行目标命令是否必须绑定日志纪元。
+func CommandRequiresBaseLogEpoch(typ CommandType) bool {
+	_, ok := rowTargetCommandTypes[typ]
 	return ok
 }
 
@@ -234,6 +271,27 @@ type SetFollowupModePayload struct {
 	Mode string `json:"mode"`
 }
 
+// RowTargetPayload 是 forkAssistant / retryTurn / applyFileRewind 的共同 payload。
+type RowTargetPayload struct {
+	Target ConversationRowTarget `json:"target"`
+}
+
+// EditUserQueryPayload 用新文本替换该轮用户输入。
+//
+// Attachments 为 nil 表示保留 canonical 原附件；显式空切片表示全部删除。
+type EditUserQueryPayload struct {
+	Target        ConversationRowTarget `json:"target"`
+	NewText       string                `json:"newText"`
+	Attachments   *[]AttachmentRef      `json:"attachments,omitempty"`
+	WorkspaceMode string                `json:"workspaceMode,omitempty"`
+}
+
+// SetAssistantFeedbackPayload 点赞/点踩稳定 assistant 行；nil 表示取消。
+type SetAssistantFeedbackPayload struct {
+	Target   ConversationRowTarget `json:"target"`
+	Feedback *string               `json:"feedback"`
+}
+
 // CommandEnvelopeInput 是构造信封所需的已冻结字段。
 type CommandEnvelopeInput struct {
 	CommandID    string
@@ -309,6 +367,10 @@ func (e CommandEnvelope) Validate() error {
 	}
 	if CommandRequiresBaseRevision(e.Type) && e.BaseRevision == nil {
 		return fmt.Errorf("%s 是 CAS 命令，必须携带 baseRevision", e.Type)
+	}
+	if CommandRequiresBaseLogEpoch(e.Type) &&
+		(e.BaseLogEpoch == nil || strings.TrimSpace(*e.BaseLogEpoch) == "") {
+		return fmt.Errorf("%s 是行目标命令，必须携带 baseLogEpoch", e.Type)
 	}
 	if len(e.Payload) == 0 || !json.Valid(e.Payload) {
 		return fmt.Errorf("命令 payload 不是有效 JSON")

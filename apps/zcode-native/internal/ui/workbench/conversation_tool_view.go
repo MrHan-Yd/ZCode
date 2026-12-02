@@ -84,9 +84,8 @@ func (v *View) toolInput(c *ui.Context, palette theme.Palette, row contracts.Con
 	}
 	v.hint(c, palette, "输入")
 	ui.Scroll(c).MaxHeight(160).Children(func() {
-		ui.Text(c, input).Selectable().
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
-			TextColor(palette.MustColor(tokens.ColorForeground))
+		v.findHighlightedText(c, palette, input,
+			float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize)), tokens.ColorForeground)
 	})
 }
 
@@ -134,9 +133,8 @@ func (v *View) toolOutput(c *ui.Context, palette theme.Palette, row contracts.Co
 
 func (v *View) toolOutputText(c *ui.Context, palette theme.Palette, window toolOutputWindow) {
 	ui.Scroll(c).MaxHeight(240).Children(func() {
-		ui.Text(c, window.Text).Selectable().
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
-			TextColor(palette.MustColor(tokens.ColorForeground))
+		v.findHighlightedText(c, palette, window.Text,
+			float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize)), tokens.ColorForeground)
 	})
 	if window.Omitted > 0 || window.Truncated {
 		detail := fmt.Sprintf("已省略 %d 行", window.Omitted)
@@ -153,7 +151,6 @@ func (v *View) toolError(c *ui.Context, palette theme.Palette, toolError *contra
 		detail = toolError.Code + ": " + detail
 	}
 	ui.Text(c, "错误 · "+detail).
-		Selectable().
 		FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
 		TextColor(palette.MustColor(tokens.ColorDestructive))
 }

@@ -78,7 +78,7 @@ func (v *View) sidePanel(c *ui.Context, palette theme.Palette) {
 	}
 	activeID := contracts.ResolveActiveSidePaneTabID(state, scope, "")
 
-	ui.Column(c).Width(320).Fill().
+	ui.Column(c).Width(320).FillHeight().
 		Padding(float32(tokens.Space3)).
 		Gap(float32(tokens.Space2)).
 		Background(palette.MustColor(tokens.ColorSidebar)).

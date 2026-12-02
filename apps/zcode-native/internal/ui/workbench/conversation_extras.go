@@ -114,7 +114,6 @@ func (v *View) conversationFileSummary(c *ui.Context, palette theme.Palette, tur
 	if open {
 		for _, file := range turn.Files {
 			ui.Text(c, fmt.Sprintf("%s  +%d −%d", file.Path, file.Additions, file.Deletions)).
-				Selectable().
 				FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
 				TextColor(palette.MustColor(tokens.ColorForeground))
 		}

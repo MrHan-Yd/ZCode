@@ -91,6 +91,52 @@ func (c *CommandClient) QueryCommands(ctx context.Context, target contracts.Atta
 	return result, nil
 }
 
+// RowsRange 调用 v4/conversation/rowsRange（宿主 zcode-agent 的 V4 方法名）。
+func (c *CommandClient) RowsRange(ctx context.Context, target contracts.AttachmentTarget, params contracts.RowsRangeParams) (contracts.RowsRangeResult, error) {
+	if err := params.Validate(); err != nil {
+		return contracts.RowsRangeResult{}, err
+	}
+	conn, err := c.channel()
+	if err != nil {
+		return contracts.RowsRangeResult{}, err
+	}
+	args := commandTargetArgs(target)
+	args["sessionId"] = params.SessionID
+	args["limit"] = params.Limit
+	if params.BeforeRowID != nil {
+		args["beforeRowId"] = *params.BeforeRowID
+	}
+	raw, err := conn.Call(ctx, ChannelAgent, "conversationRowsRangeV4", []any{args})
+	if err != nil {
+		return contracts.RowsRangeResult{}, fmt.Errorf("拉取历史行失败: %w", err)
+	}
+	return contracts.ParseRowsRangeResult(raw)
+}
+
+// PreviewFileRewind 调用 v4/conversation/fileRewindPreview。
+func (c *CommandClient) PreviewFileRewind(ctx context.Context, target contracts.AttachmentTarget, sessionID string, rowTarget contracts.ConversationRowTarget, baseRevision int64, baseLogEpoch string) (contracts.FileRewindPreview, error) {
+	if err := rowTarget.Validate(); err != nil {
+		return contracts.FileRewindPreview{}, err
+	}
+	if strings.TrimSpace(sessionID) == "" || strings.TrimSpace(baseLogEpoch) == "" || baseRevision < 0 {
+		return contracts.FileRewindPreview{}, fmt.Errorf("文件回滚预检缺少会话/纪元/revision")
+	}
+	conn, err := c.channel()
+	if err != nil {
+		return contracts.FileRewindPreview{}, err
+	}
+	args := commandTargetArgs(target)
+	args["sessionId"] = sessionID
+	args["target"] = rowTarget
+	args["baseRevision"] = baseRevision
+	args["baseLogEpoch"] = baseLogEpoch
+	raw, err := conn.Call(ctx, ChannelAgent, "conversationFileRewindPreviewV4", []any{args})
+	if err != nil {
+		return contracts.FileRewindPreview{}, fmt.Errorf("文件回滚预检失败: %w", err)
+	}
+	return contracts.ParseFileRewindPreview(raw)
+}
+
 func commandTargetArgs(target contracts.AttachmentTarget) map[string]any {
 	args := map[string]any{}
 	if path := strings.TrimSpace(target.WorkspacePath); path != "" {
@@ -105,4 +151,7 @@ func commandTargetArgs(target contracts.AttachmentTarget) map[string]any {
 	return args
 }
 
-var _ ports.CommandGateway = (*CommandClient)(nil)
+var (
+	_ ports.CommandGateway           = (*CommandClient)(nil)
+	_ ports.ConversationQueryGateway = (*CommandClient)(nil)
+)

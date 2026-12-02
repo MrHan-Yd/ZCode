@@ -233,6 +233,26 @@ func ReplacePaneBinding(snapshot PaneLayoutSnapshot, paneID string, binding Pane
 	return PaneLayoutSnapshot{Root: snapshot.Root, Panes: panes, FocusedPaneID: paneID}
 }
 
+// RebindPaneSession 原位切换 pane 的会话，允许 primary pane（分叉后原地进入 child）。
+func RebindPaneSession(snapshot PaneLayoutSnapshot, paneID string, binding PaneBinding) PaneLayoutSnapshot {
+	if binding.WorkspaceScope.Validate() != nil || strings.TrimSpace(binding.SessionID) == "" {
+		return snapshot
+	}
+	found := false
+	for _, leaf := range LeafPaneIDs(snapshot.Root) {
+		if leaf == paneID {
+			found = true
+			break
+		}
+	}
+	if !found {
+		return snapshot
+	}
+	panes := copyPaneBindings(snapshot.Panes)
+	panes[paneID] = binding
+	return PaneLayoutSnapshot{Root: snapshot.Root, Panes: panes, FocusedPaneID: paneID}
+}
+
 // FindPaneIDForSession 返回已绑定该 session 的 pane id。
 func FindPaneIDForSession(snapshot PaneLayoutSnapshot, scope PaneWorkspaceScope, sessionID string) string {
 	for paneID, binding := range snapshot.Panes {

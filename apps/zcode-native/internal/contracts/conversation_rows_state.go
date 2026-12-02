@@ -3,6 +3,7 @@ package contracts
 import (
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
 )
 
@@ -174,6 +175,45 @@ func rowCommandIDsOf(rows []ConversationRow) (userInputs, compactMarkers []strin
 		}
 	}
 	return userInputs, compactMarkers
+}
+
+// ApplyOlderRows 把 rowsRange 拉到的更早行前插到窗口。
+//
+// 只接受 rowId < expectedAnchor 的行；当前首行已变化（rewind/压缩/重连替换）
+// 时整批丢弃，避免把旧分支拼到新窗口上。返回值表示是否有行进入窗口。
+func (p *ConversationProjection) ApplyOlderRows(expectedAnchor int64, rows []ConversationRow) bool {
+	if p.RowsFirstRowID == nil || *p.RowsFirstRowID != expectedAnchor {
+		return false
+	}
+	older := make([]ConversationRow, 0, len(rows))
+	for _, row := range rows {
+		if row.RowID >= expectedAnchor {
+			continue
+		}
+		older = append(older, row)
+	}
+	if len(older) == 0 {
+		return false
+	}
+	sort.SliceStable(older, func(i, j int) bool { return older[i].RowID < older[j].RowID })
+	merged := make([]ConversationRow, 0, len(older)+len(p.Rows))
+	seen := make(map[int64]struct{}, len(older))
+	for _, row := range older {
+		if _, ok := seen[row.RowID]; ok {
+			continue
+		}
+		seen[row.RowID] = struct{}{}
+		merged = append(merged, row)
+	}
+	merged = append(merged, p.Rows...)
+	p.Rows = merged
+	first := merged[0].RowID
+	p.RowsFirstRowID = &first
+	if p.RowsTotalCount < int64(len(merged)) {
+		p.RowsTotalCount = int64(len(merged))
+	}
+	p.refreshRowDerivedState()
+	return true
 }
 
 // RowsSnapshot 返回当前行窗口的只读副本。

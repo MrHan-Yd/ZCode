@@ -67,6 +67,14 @@ type SubmitOutcome struct {
 	Message      string
 	QueueItemIDs []string
 	Recovery     bool
+	// Disposition 是 editUserQuery 的服务端裁决（rewind/fork/blocked）。
+	Disposition string
+	// Applied 是 applyFileRewind 是否已执行。
+	Applied bool
+	// Response 是 applyFileRewind 的人类可读结论。
+	Response string
+	// Preview 是回滚预检（applyFileRewind ACK 携带）。
+	Preview *contracts.FileRewindPreview
 }
 
 // SessionCommandController 是窗口内命令提交与待对账账本的唯一 owner。
@@ -75,6 +83,7 @@ type SubmitOutcome struct {
 // 只有用户显式重发才消费 replay 并使用新 commandId。
 type SessionCommandController struct {
 	gateway    ports.CommandGateway
+	queries    ports.ConversationQueryGateway
 	store      ports.PendingCommandStore
 	projection ports.ConversationProjectionSource
 	notify     func()
@@ -97,8 +106,13 @@ type SessionCommandController struct {
 // NewSessionCommandController 构造控制器；gateway/store 可为 nil（降级运行）。
 func NewSessionCommandController(gateway ports.CommandGateway, store ports.PendingCommandStore, notify func()) *SessionCommandController {
 	now := time.Now
+	var queries ports.ConversationQueryGateway
+	if candidate, ok := gateway.(ports.ConversationQueryGateway); ok {
+		queries = candidate
+	}
 	return &SessionCommandController{
 		gateway:     gateway,
+		queries:     queries,
 		store:       store,
 		notify:      notify,
 		now:         now,

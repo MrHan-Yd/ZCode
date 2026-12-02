@@ -42,6 +42,8 @@ type Deps struct {
 	ReadClipboard func() ClipboardPayload
 	// Palette 可覆盖主题解析，供测试注入固定色板。
 	Palette func() theme.Palette
+	// Redraw 请求窗口重绘；异步动作完成后由视图显式调用。
+	Redraw func()
 }
 
 // View 是工作台根视图。
@@ -66,6 +68,7 @@ type viewState struct {
 	attachment      attachmentViewState
 	command         commandViewState
 	interaction     interactionViewState
+	conversation    conversationViewState
 }
 
 // New 构造工作台视图。
@@ -76,10 +79,11 @@ func New(deps Deps) *View {
 	return &View{
 		deps: deps,
 		state: viewState{
-			manualScope: contracts.SearchScopeAll,
-			expanded:    map[string]bool{},
-			command:     newCommandViewState(),
-			interaction: newInteractionViewState(),
+			manualScope:  contracts.SearchScopeAll,
+			expanded:     map[string]bool{},
+			command:      newCommandViewState(),
+			interaction:  newInteractionViewState(),
+			conversation: newConversationViewState(),
 		},
 	}
 }
@@ -87,6 +91,7 @@ func New(deps Deps) *View {
 // Content 构建整窗内容。
 func (v *View) Content(c *ui.Context) {
 	palette := v.palette()
+	v.applyPendingCopy(c)
 	if v.matchesCommandShortcut(c, contracts.ShortcutCommandOpenCommandCenter) {
 		if v.state.centerOpen {
 			v.closeCenter()
@@ -99,9 +104,9 @@ func (v *View) Content(c *ui.Context) {
 	}
 	ui.Column(c).Fill().Background(palette.MustColor(tokens.ColorBackground)).Children(func() {
 		internalui.TitleBar(c, "ZCode Native")
-		ui.Row(c).Fill().Children(func() {
+		ui.Row(c).Fill().FillWidth().Children(func() {
 			v.sidebar(c, palette)
-			ui.Column(c).Width(1).Fill().Background(palette.MustColor(tokens.ColorBorder))
+			ui.Column(c).Width(1).FillHeight().Background(palette.MustColor(tokens.ColorBorder))
 			v.main(c, palette)
 		})
 	})
@@ -120,7 +125,7 @@ func (v *View) sidebar(c *ui.Context, palette theme.Palette) {
 	states := v.deps.Workspaces.States()
 	groups := app.GroupTasksByWorkspace(timeline.Items)
 
-	ui.Column(c).Width(280).Fill().
+	ui.Column(c).Width(280).FillHeight().
 		Padding(float32(tokens.Space3)).
 		Gap(float32(tokens.Space2)).
 		Background(palette.MustColor(tokens.ColorSidebar)).
@@ -275,14 +280,14 @@ func (v *View) archivedRow(c *ui.Context, palette theme.Palette, item contracts.
 
 func (v *View) main(c *ui.Context, palette theme.Palette) {
 	active, ok := v.deps.Workspaces.ActiveScope()
-	ui.Column(c).Fill().Padding(float32(tokens.Space6)).Gap(float32(tokens.Space3)).
+	ui.Column(c).Fill().FillWidth().Padding(float32(tokens.Space6)).Gap(float32(tokens.Space3)).
 		Background(palette.MustColor(tokens.ColorBackground)).Children(func() {
 		if !ok {
 			v.emptyMain(c, palette)
 			return
 		}
 		v.workspaceHeader(c, palette, active)
-		ui.Row(c).Fill().Gap(float32(tokens.Space2)).Children(func() {
+		ui.Row(c).Fill().FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 			ui.Column(c).Fill().Children(func() {
 				if v.deps.Layout == nil {
 					v.hint(c, palette, "分屏布局不可用。")
@@ -291,7 +296,7 @@ func (v *View) main(c *ui.Context, palette theme.Palette) {
 				v.layoutArea(c, palette)
 			})
 			if v.deps.Layout != nil {
-				ui.Column(c).Width(1).Fill().Background(palette.MustColor(tokens.ColorBorder))
+				ui.Column(c).Width(1).FillHeight().Background(palette.MustColor(tokens.ColorBorder))
 				v.sidePanel(c, palette)
 			}
 		})

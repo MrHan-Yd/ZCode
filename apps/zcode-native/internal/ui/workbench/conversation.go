@@ -18,21 +18,23 @@ type conversationFileChange struct {
 }
 
 type conversationTurn struct {
-	TurnID   string
-	Header   *contracts.ConversationRow
-	Leading  []contracts.ConversationRow
-	Inputs   []contracts.ConversationRow
-	Work     []contracts.ConversationRow
-	Final    *contracts.ConversationRow
-	Tail     []contracts.ConversationRow
-	Hooks    []contracts.ConversationRow
-	Running  bool
-	Duration *float64
-	Summary  *contracts.TurnFileChanges
-	Files    []conversationFileChange
+	SessionID string
+	PaneID    string
+	TurnID    string
+	Header    *contracts.ConversationRow
+	Leading   []contracts.ConversationRow
+	Inputs    []contracts.ConversationRow
+	Work      []contracts.ConversationRow
+	Final     *contracts.ConversationRow
+	Tail      []contracts.ConversationRow
+	Hooks     []contracts.ConversationRow
+	Running   bool
+	Duration  *float64
+	Summary   *contracts.TurnFileChanges
+	Files     []conversationFileChange
 }
 
-func buildConversationTurns(rows []contracts.ConversationRow) []conversationTurn {
+func buildConversationTurns(rows []contracts.ConversationRow, sessionID string) []conversationTurn {
 	order := make([]string, 0, 8)
 	byTurn := map[string]*conversationTurn{}
 	for index := range rows {
@@ -40,7 +42,7 @@ func buildConversationTurns(rows []contracts.ConversationRow) []conversationTurn
 		turnID := row.TurnID
 		turn, ok := byTurn[turnID]
 		if !ok {
-			turn = &conversationTurn{TurnID: turnID}
+			turn = &conversationTurn{SessionID: sessionID, TurnID: turnID}
 			byTurn[turnID] = turn
 			order = append(order, turnID)
 		}

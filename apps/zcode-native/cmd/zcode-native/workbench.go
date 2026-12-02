@@ -182,6 +182,7 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 			return paths, true
 		},
 		ReadClipboard: readClipboardAttachments,
+		Redraw:        notify,
 	})
 	return &workbenchRuntime{
 		view: view, workspaces: workspaces, tasks: tasks, navigation: navigation,

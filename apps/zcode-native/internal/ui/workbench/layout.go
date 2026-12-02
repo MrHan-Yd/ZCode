@@ -88,7 +88,7 @@ func (v *View) projection() paneProjection {
 
 func (v *View) layoutArea(c *ui.Context, palette theme.Palette) {
 	projection := v.projection()
-	ui.Column(c).Fill().Children(func() {
+	ui.Column(c).Fill().FillWidth().Children(func() {
 		v.paneNode(c, palette, projection, projection.root)
 	})
 }
@@ -190,7 +190,7 @@ func (v *View) paneLeaf(c *ui.Context, palette theme.Palette, projection panePro
 	scope, scopeOK := v.activePaneScope()
 	canSplit := projection.groupID == "" && scopeOK
 
-	element := ui.Column(c).Fill().
+	element := ui.Column(c).Fill().FillWidth().
 		Padding(float32(tokens.Space3)).
 		Gap(float32(tokens.Space2)).
 		Background(palette.MustColor(background)).
@@ -240,7 +240,7 @@ func (v *View) paneLeaf(c *ui.Context, palette theme.Palette, projection panePro
 				})
 			}
 			if info.Bound {
-				v.conversationTimeline(c, palette, info.Session)
+				v.conversationTimeline(c, palette, paneID, focused, info.Session)
 				v.draftInput(c, palette, paneID, info.Session)
 			} else {
 				v.draftInput(c, palette, paneID, "")

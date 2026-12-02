@@ -82,6 +82,18 @@ func (c *LayoutController) ReplacePaneBinding(paneID string, scope contracts.Pan
 	})
 }
 
+// RebindPaneSession 原位切换 pane 会话（含 primary），用于分叉后进入 child。
+func (c *LayoutController) RebindPaneSession(paneID string, scope contracts.PaneWorkspaceScope, sessionID string) bool {
+	return c.mutateLayout(func(layout contracts.PaneLayoutSnapshot) contracts.PaneLayoutSnapshot {
+		if scope.Validate() != nil || sessionID == "" {
+			return layout
+		}
+		return contracts.RebindPaneSession(layout, paneID, contracts.PaneBinding{
+			WorkspaceScope: scope, SessionID: sessionID,
+		})
+	})
+}
+
 // OpenSessionInNewPane 已存在则聚焦，否则拆分焦点 pane。
 func (c *LayoutController) OpenSessionInNewPane(scope contracts.PaneWorkspaceScope, sessionID string) bool {
 	return c.mutateLayout(func(layout contracts.PaneLayoutSnapshot) contracts.PaneLayoutSnapshot {

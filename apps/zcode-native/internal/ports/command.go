@@ -16,6 +16,16 @@ type CommandGateway interface {
 	QueryCommands(ctx context.Context, target contracts.AttachmentTarget, params contracts.CommandsQueryParams) (contracts.CommandsQueryResult, error)
 }
 
+// ConversationQueryGateway 是会话语义只读查询端口（历史分页、回滚预检）。
+//
+// 查询不推进 revision、不写入投影；与命令网关可共用同一 Host 连接。
+type ConversationQueryGateway interface {
+	// RowsRange 调用 v4/conversation/rowsRange；beforeRowID 缺省从尾部向前。
+	RowsRange(ctx context.Context, target contracts.AttachmentTarget, params contracts.RowsRangeParams) (contracts.RowsRangeResult, error)
+	// PreviewFileRewind 调用 v4/conversation/fileRewindPreview。
+	PreviewFileRewind(ctx context.Context, target contracts.AttachmentTarget, sessionID string, rowTarget contracts.ConversationRowTarget, baseRevision int64, baseLogEpoch string) (contracts.FileRewindPreview, error)
+}
+
 // PendingCommandStore 是待对账账本的持久化端口。
 //
 // Load 在文件不存在时返回 nil, nil；Save 必须原子替换，避免半截 JSON。
