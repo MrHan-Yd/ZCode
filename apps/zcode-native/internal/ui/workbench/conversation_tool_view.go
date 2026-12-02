@@ -35,6 +35,14 @@ func (v *View) conversationTool(c *ui.Context, palette theme.Palette, row contra
 		}
 		if row.Backgrounded {
 			v.hint(c, palette, "后台")
+			if row.WorkID != "" && v.deps.Layout != nil {
+				if controls.Button(c, controls.ButtonOptions{
+					Label: "后台输出", Name: "查看后台输出 " + row.WorkID,
+					ParentRadius: tokens.RadiusLG, Palette: &palette,
+				}) {
+					v.openBackgroundBashTab(row.WorkID)
+				}
+			}
 		}
 		ui.Column(c).Fill()
 		if controls.Button(c, controls.ButtonOptions{

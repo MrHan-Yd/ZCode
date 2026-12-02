@@ -33,12 +33,20 @@ type workbenchRuntime struct {
 	files       *app.FileTreeController
 	preview     *app.FilePreviewController
 	git         *app.GitController
+	terminal    *app.TerminalController
+	background  *app.BackgroundBashController
 }
 
 // Close 取消工作台控制器持有的在途操作；退出前调用。
 func (r *workbenchRuntime) Close() {
 	if r == nil {
 		return
+	}
+	if r.background != nil {
+		r.background.CloseAll()
+	}
+	if r.terminal != nil {
+		r.terminal.Close()
 	}
 	if r.git != nil {
 		r.git.Close()
@@ -208,6 +216,8 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 	preview := app.NewFilePreviewController(fileSource, platform.NewFileOpener(), notify)
 	git := newGitController(hostManager, notify)
 	files.SetChangeSource(git)
+	// ND23 终端：PTY 归 Node terminal 服务；底部/侧栏与后台输出各有独立 owner。
+	terminal, background := newTerminalControllers(hostManager, notify)
 	// workspace 事件只触发失效；任务事实仍以 Host 查询结果为准。
 	workspaces.SetEventHook(func(workspaceKey string) {
 		tasks.Invalidate(workspaceKey)
@@ -224,21 +234,23 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 	preview.SetNotify(notify)
 
 	view := workbench.New(workbench.Deps{
-		Workspaces:  workspaces,
-		Tasks:       tasks,
-		Navigation:  navigation,
-		Center:      center,
-		Layout:      layoutController,
-		Drafts:      draftController,
-		Shortcuts:   shortcuts,
-		Mentions:    mentions,
-		Attachments: attachments,
-		Commands:    commands,
-		Shares:      shares,
-		SideChat:    sideChat,
-		Files:       files,
-		Preview:     preview,
-		Git:         git,
+		Workspaces:     workspaces,
+		Tasks:          tasks,
+		Navigation:     navigation,
+		Center:         center,
+		Layout:         layoutController,
+		Drafts:         draftController,
+		Shortcuts:      shortcuts,
+		Mentions:       mentions,
+		Attachments:    attachments,
+		Commands:       commands,
+		Shares:         shares,
+		SideChat:       sideChat,
+		Files:          files,
+		Preview:        preview,
+		Git:            git,
+		Terminal:       terminal,
+		BackgroundBash: background,
 		OpenFolder: func() (string, bool) {
 			paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Title: "打开工作区", Directory: true})
 			if err != nil || len(paths) == 0 {
@@ -260,7 +272,27 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 		view: view, workspaces: workspaces, tasks: tasks, navigation: navigation,
 		center: center, shortcuts: shortcuts, mentions: mentions, attachments: attachments,
 		commands: commands, shares: shares, files: files, preview: preview, git: git,
+		terminal: terminal, background: background,
 	}
+}
+
+// newTerminalControllers 装配 terminal 服务与后台 Bash 快照读取；不可用时降级为只读提示。
+func newTerminalControllers(hostManager *app.HostManager, notify func()) (*app.TerminalController, *app.BackgroundBashController) {
+	var terminalService ports.TerminalService
+	var backgroundReader ports.BackgroundBashReader
+	if hostManager != nil {
+		if client, err := transport.NewTerminalClientFrom(hostManager); err != nil {
+			log.Printf("终端服务不可用（降级运行）: %v", err)
+		} else {
+			terminalService = client
+		}
+		if client, err := transport.NewCommandClientFrom(hostManager); err != nil {
+			log.Printf("后台 Bash 查询不可用（降级运行）: %v", err)
+		} else {
+			backgroundReader = client
+		}
+	}
+	return app.NewTerminalController(terminalService, notify), app.NewBackgroundBashController(backgroundReader, notify)
 }
 
 // readClipboardAttachments 读取剪贴板文件列表；无文件时尝试 PNG。

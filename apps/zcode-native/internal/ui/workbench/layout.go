@@ -268,6 +268,13 @@ func (v *View) workspaceHeader(c *ui.Context, palette theme.Palette, active cont
 		ui.Column(c).Fill()
 		ui.Row(c).Gap(float32(tokens.Space1)).Children(func() {
 			v.gitHeader(c, palette, active)
+			if v.deps.Terminal != nil {
+				if controls.Button(c, controls.ButtonOptions{
+					Label: "底部终端", Name: "切换底部终端", ParentRadius: tokens.RadiusLG, Palette: &palette,
+				}) {
+					v.deps.Terminal.ToggleBottom(active.Key(), active.WorkspacePath)
+				}
+			}
 			for _, tabType := range []contracts.SidePaneTabType{
 				contracts.SidePaneTerminal, contracts.SidePaneBrowser,
 				contracts.SidePaneDeveloperTools,

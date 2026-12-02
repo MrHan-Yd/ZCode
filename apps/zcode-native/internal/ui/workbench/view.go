@@ -38,6 +38,10 @@ type Deps struct {
 	// Preview 是 ND21 只读代码预览与行评论的 owner；nil 时隐藏预览正文。
 	Preview *app.FilePreviewController
 	Git     *app.GitController // ND22 唯一 Git 查询/提交 owner；nil 时只读不可用。
+	// Terminal 是 ND23 底部/侧栏终端会话 owner；nil 时隐藏终端入口。
+	Terminal *app.TerminalController
+	// BackgroundBash 是 ND23 后台输出轮询 owner；nil 时后台标签显示不可用。
+	BackgroundBash *app.BackgroundBashController
 	// SubmitDraft 是仅测试/嵌入注入的同步发送缝；生产装配只使用 Commands。
 	SubmitDraft func(contracts.ComposerDraft) error
 	// OpenFolder 打开原生目录选择器；返回空表示取消。
@@ -81,6 +85,7 @@ type viewState struct {
 	files           filesViewState
 	preview         previewViewState
 	git             gitViewState
+	terminal        terminalViewState
 }
 
 // New 构造工作台视图。
@@ -100,6 +105,7 @@ func New(deps Deps) *View {
 			sideChat:     newSideChatViewState(),
 			status:       newStatusPanelViewState(),
 			preview:      newPreviewViewState(),
+			terminal:     newTerminalViewState(),
 		},
 	}
 }
@@ -108,6 +114,24 @@ func New(deps Deps) *View {
 func (v *View) Content(c *ui.Context) {
 	palette := v.palette()
 	v.applyPendingCopy(c)
+	if v.matchesCommandShortcut(c, contracts.ShortcutCommandToggleTerminal) {
+		v.toggleBottomTerminal()
+	}
+	if v.deps.Terminal != nil {
+		open := make([]string, 0)
+		for _, state := range v.deps.Workspaces.Scopes() {
+			open = append(open, state.Key())
+		}
+		v.deps.Terminal.ReconcileWorkspaces(open)
+		v.pruneTerminalRuntimes()
+	}
+	if v.deps.BackgroundBash != nil {
+		open := make([]string, 0)
+		for _, state := range v.deps.Workspaces.Scopes() {
+			open = append(open, state.Key())
+		}
+		v.deps.BackgroundBash.ReconcileWorkspaces(open)
+	}
 	if v.matchesCommandShortcut(c, contracts.ShortcutCommandOpenCommandCenter) {
 		if v.state.centerOpen {
 			v.closeCenter()
@@ -322,6 +346,7 @@ func (v *View) main(c *ui.Context, palette theme.Palette) {
 				v.sidePanel(c, palette)
 			}
 		})
+		v.bottomTerminalPanel(c, palette, active)
 	})
 }
 

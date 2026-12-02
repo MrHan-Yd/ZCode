@@ -77,6 +77,15 @@ func (v *View) sidePanel(c *ui.Context, palette theme.Palette) {
 		tabs = contracts.VisibleSidePaneTabs(state.Tabs, scope)
 	}
 	activeID := contracts.ResolveActiveSidePaneTabID(state, scope, "")
+	if v.deps.BackgroundBash != nil {
+		activeBash := ""
+		for _, tab := range tabs {
+			if tab.ID == activeID && tab.Type == contracts.SidePaneBashOutput {
+				activeBash = tab.ID
+			}
+		}
+		v.deps.BackgroundBash.SetVisibleWorkspace(workspaceKey, activeBash)
+	}
 
 	ui.Column(c).Width(320).FillHeight().
 		Padding(float32(tokens.Space3)).
@@ -117,6 +126,13 @@ func (v *View) sidePanel(c *ui.Context, palette theme.Palette) {
 				})
 			})
 			v.sidePaneActions(c, palette, workspaceKey, scope, activeID)
+			// 关闭动作发生在本次渲染中；必须按新状态重算，避免用旧 tabs 重新 Ensure 已释放的终端。
+			if latest := v.deps.Layout.SidePane(workspaceKey); latest != nil {
+				tabs = contracts.VisibleSidePaneTabs(latest.Tabs, scope)
+				activeID = contracts.ResolveActiveSidePaneTabID(latest, scope, "")
+			} else {
+				tabs, activeID = nil, ""
+			}
 			ui.Divider(c)
 			v.sidePaneContent(c, palette, tabs, activeID)
 		})
@@ -147,20 +163,20 @@ func (v *View) sidePaneActions(c *ui.Context, palette theme.Palette, workspaceKe
 				Label: "关闭", Name: "关闭当前标签", Disabled: activeID == "",
 				ParentRadius: tokens.RadiusLG, Palette: &palette,
 			}) {
-				v.deps.Layout.CloseSidePaneTab(workspaceKey, activeID, true)
+				v.closeSidePaneTab(workspaceKey, activeID, true)
 			}
 			if controls.Button(c, controls.ButtonOptions{
 				Label: "关闭其他", Name: "关闭其他标签", Disabled: activeID == "",
 				ParentRadius: tokens.RadiusLG, Palette: &palette,
 			}) {
-				v.deps.Layout.CloseOtherSidePaneTabs(workspaceKey, activeID, scope)
+				v.closeOtherSidePaneTabs(workspaceKey, activeID, scope)
 			}
 		})
 		ui.Row(c).FillWidth().Gap(float32(tokens.Space1)).Children(func() {
 			if controls.Button(c, controls.ButtonOptions{
 				Label: "全部关闭", Name: "关闭全部标签", ParentRadius: tokens.RadiusLG, Palette: &palette,
 			}) {
-				v.deps.Layout.CloseAllSidePaneTabs(workspaceKey, scope)
+				v.closeAllSidePaneTabs(workspaceKey, scope)
 			}
 			if controls.Button(c, controls.ButtonOptions{
 				Label: "重开", Name: "重新打开最近关闭标签", Disabled: len(recent) == 0,
@@ -204,6 +220,22 @@ func (v *View) sidePaneContent(c *ui.Context, palette theme.Palette, tabs []cont
 		v.filePreviewPanel(c, palette, *active)
 		return
 	}
+	if active.Type == contracts.SidePaneTerminal {
+		workspaceKey, _, ok := v.activeSidePaneScope()
+		scope, scopeOK := v.deps.Workspaces.ActiveScope()
+		if ok && scopeOK && scope.Key() == workspaceKey {
+			v.sideTerminalPanel(c, palette, *active, workspaceKey, scope)
+		}
+		return
+	}
+	if active.Type == contracts.SidePaneBashOutput {
+		workspaceKey, _, ok := v.activeSidePaneScope()
+		scope, scopeOK := v.deps.Workspaces.ActiveScope()
+		if ok && scopeOK && scope.Key() == workspaceKey {
+			v.backgroundBashPanel(c, palette, *active, workspaceKey, scope)
+		}
+		return
+	}
 	ui.Column(c).Fill().Padding(float32(tokens.Space2)).Gap(float32(tokens.Space2)).Children(func() {
 		ui.Text(c, sidePaneTabLabel(*active)).
 			Bold().
@@ -228,13 +260,92 @@ func sidePanePlaceholder(tabType contracts.SidePaneTabType) string {
 		contracts.SidePaneWorkflowArtifact:
 		return "工作流详情随 ND29/ND30。"
 	case contracts.SidePaneBashOutput:
-		return "后台 Bash 输出随 ND23。"
+		return "从后台工具行打开输出。"
 	case contracts.SidePaneWhiteboard, contracts.SidePaneModelTrajectory:
 		return "该视图随 ND43。"
 	case contracts.SidePaneSelectionSideChat:
 		return "选区侧聊随 ND19。"
 	default:
 		return "该标签的正文尚未迁移。"
+	}
+}
+
+// closeSidePaneTab 关闭标签并释放其终端/后台输出资源；最近关闭只保留标签元数据。
+func (v *View) closeSidePaneTab(workspaceKey, tabID string, remember bool) bool {
+	tab, ok := v.sidePaneTab(workspaceKey, tabID)
+	if !ok {
+		return false
+	}
+	if !v.deps.Layout.CloseSidePaneTab(workspaceKey, tabID, remember) {
+		return false
+	}
+	v.releaseSidePaneTab(tab)
+	return true
+}
+
+func (v *View) closeOtherSidePaneTabs(workspaceKey, tabID string, scope contracts.SidePaneVisibilityScope) bool {
+	state := v.deps.Layout.SidePane(workspaceKey)
+	if state == nil {
+		return false
+	}
+	var removed []contracts.SidePaneTab
+	for _, tab := range contracts.VisibleSidePaneTabs(state.Tabs, scope) {
+		if tab.ID != tabID {
+			removed = append(removed, tab)
+		}
+	}
+	if !v.deps.Layout.CloseOtherSidePaneTabs(workspaceKey, tabID, scope) {
+		return false
+	}
+	for _, tab := range removed {
+		v.releaseSidePaneTab(tab)
+	}
+	return true
+}
+
+func (v *View) closeAllSidePaneTabs(workspaceKey string, scope contracts.SidePaneVisibilityScope) bool {
+	state := v.deps.Layout.SidePane(workspaceKey)
+	if state == nil {
+		return false
+	}
+	removed := contracts.VisibleSidePaneTabs(state.Tabs, scope)
+	if !v.deps.Layout.CloseAllSidePaneTabs(workspaceKey, scope) {
+		return false
+	}
+	for _, tab := range removed {
+		v.releaseSidePaneTab(tab)
+	}
+	return true
+}
+
+func (v *View) sidePaneTab(workspaceKey, tabID string) (contracts.SidePaneTab, bool) {
+	if v.deps.Layout == nil {
+		return contracts.SidePaneTab{}, false
+	}
+	state := v.deps.Layout.SidePane(workspaceKey)
+	if state == nil {
+		return contracts.SidePaneTab{}, false
+	}
+	for _, tab := range state.Tabs {
+		if tab.ID == tabID {
+			return tab, true
+		}
+	}
+	return contracts.SidePaneTab{}, false
+}
+
+func (v *View) releaseSidePaneTab(tab contracts.SidePaneTab) {
+	switch tab.Type {
+	case contracts.SidePaneTerminal:
+		if v.deps.Terminal != nil {
+			v.deps.Terminal.CloseSide(tab.ID)
+		}
+	case contracts.SidePaneBashOutput:
+		if v.deps.BackgroundBash != nil {
+			v.deps.BackgroundBash.Close(tab.ID)
+		}
+		delete(v.state.terminal.background, tab.ID)
+		delete(v.state.terminal.backgroundErrors, tab.ID)
 	}
 }
 

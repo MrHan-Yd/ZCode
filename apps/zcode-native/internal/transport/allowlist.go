@@ -15,6 +15,8 @@ const (
 	ChannelModelSelection = "model-selection"
 	// ChannelConversationShare 是会话分享发布/预览/导入服务。
 	ChannelConversationShare = "conversation-share"
+	// ChannelTerminal 是 Node terminal 服务：PTY 由服务拥有，原生端只渲染与转发输入。
+	ChannelTerminal = "terminal"
 )
 
 // Allowlist 是原生桥允许调用的服务 channel 集合。
@@ -44,6 +46,7 @@ func DefaultAllowlist() *Allowlist {
 		ChannelGit,
 		ChannelModelSelection,
 		ChannelConversationShare,
+		ChannelTerminal,
 	)
 }
 
