@@ -240,12 +240,7 @@ func (v *View) paneLeaf(c *ui.Context, palette theme.Palette, projection panePro
 				})
 			}
 			if info.Bound {
-				ui.Column(c).Fill().Center().Gap(float32(tokens.Space2)).Children(func() {
-					ui.Text(c, "会话 "+info.Session).
-						FontSize(float32(tokens.UIFontSize(tokens.UIFontLG, tokens.DefaultUIFontSize))).
-						TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
-					v.hint(c, palette, "消息与工具内容随 ND16/ND17；这里可发送、排队与查看状态。")
-				})
+				v.conversationTimeline(c, palette, info.Session)
 				v.draftInput(c, palette, paneID, info.Session)
 			} else {
 				v.draftInput(c, palette, paneID, "")

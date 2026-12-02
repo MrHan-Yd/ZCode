@@ -306,7 +306,7 @@ func TestIngestConversationFrameSettlesPending(t *testing.T) {
 		"payload":{"kind":"snapshot","snapshot":{"protocolVersion":1,"sessionId":"s1","logEpoch":"e1","seq":5,"revision":2,
 		"control":{"canStop":false},"inputRouting":{"mode":"startNow"},"config":{"followupMode":"queue"},
 		"queue":{"items":[],"autoDrain":true},
-		"rows":{"window":[{"kind":"userInput","sourceCommandId":"` + outcome.CommandID + `"}]}}}}`
+		"rows":{"window":[{"rowId":1,"turnId":"t1","kind":"userInput","origin":"realUser","sourceCommandId":"` + outcome.CommandID + `"}]}}}}`
 	if !controller.IngestConversationFrame("s1", []byte(frame)) {
 		t.Fatal("snapshot 应改变状态")
 	}

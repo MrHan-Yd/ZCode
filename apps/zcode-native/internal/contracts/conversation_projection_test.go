@@ -36,9 +36,9 @@ func TestConversationProjectionSnapshot(t *testing.T) {
 		"queue":{"items":[{"queueItemId":"q1","sourceCommandId":"c1","text":"hi","kind":"sendText",
 			"delivery":{"admitted":"queue"},"order":{"admissionSeq":2},"dispatch":{"state":"queued"}}],"autoDrain":false},
 		"rows":{"window":[
-			{"kind":"userInput","sourceCommandId":"c2"},
-			{"kind":"timelineMarker","sourceCommandId":"c3","marker":{"type":"compact"}},
-			{"kind":"assistantText"}
+			{"rowId":1,"turnId":"t1","kind":"userInput","origin":"realUser","sourceCommandId":"c2"},
+			{"rowId":2,"turnId":"t1","kind":"timelineMarker","lane":"assistantWork","sourceCommandId":"c3","marker":{"type":"compact","origin":"auto","status":"success"}},
+			{"rowId":3,"turnId":"t1","kind":"assistantText","state":"complete","text":"hi"}
 		]}}`))
 	if err != nil || !changed {
 		t.Fatalf("snapshot 应生效: %v", err)
@@ -77,7 +77,7 @@ func TestConversationProjectionDelta(t *testing.T) {
 	if changed, err := projection.ApplyFrame(deltaFrame(`{"op":"state.updated","patch":{"revision":9}}`, 11)); err != nil || changed {
 		t.Fatalf("旧水位帧应忽略: %v %v", changed, err)
 	}
-	changed, err = projection.ApplyFrame(deltaFrame(`{"op":"row.appended","row":{"kind":"userInput","sourceCommandId":"c9"}}`, 12))
+	changed, err = projection.ApplyFrame(deltaFrame(`{"op":"row.appended","row":{"rowId":1,"turnId":"t1","kind":"userInput","origin":"realUser","sourceCommandId":"c9"}}`, 12))
 	if err != nil || !changed {
 		t.Fatalf("user row 应结算: %v %v", changed, err)
 	}

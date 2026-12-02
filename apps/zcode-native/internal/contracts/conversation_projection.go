@@ -17,6 +17,11 @@ type ConversationProjection struct {
 	Interactions []PendingInteraction
 	// HookAdmission 是软门禁提示条状态；nil 表示无需提示。
 	HookAdmission *WorkspaceHookAdmission
+	// Rows 是已加载的会话行窗口（rowId 升序）；消息与工具渲染的唯一副本。
+	Rows []ConversationRow
+	// RowsTotalCount 是当前全序行数；RowsFirstRowID 是全序首行，用于分页锚点。
+	RowsTotalCount int64
+	RowsFirstRowID *int64
 }
 
 type conversationFrameWire struct {
@@ -49,7 +54,9 @@ type conversationSnapshotWire struct {
 	} `json:"config"`
 	Queue queueWire `json:"queue"`
 	Rows  struct {
-		Window []rowWire `json:"window"`
+		Window     []json.RawMessage `json:"window"`
+		TotalCount int64             `json:"totalCount"`
+		FirstRowID *int64            `json:"firstRowId"`
 	} `json:"rows"`
 	PendingInteractions    json.RawMessage `json:"pendingInteractions"`
 	WorkspaceHookAdmission json.RawMessage `json:"workspaceHookAdmission"`
@@ -74,18 +81,16 @@ type queueWire struct {
 	AutoDrain bool `json:"autoDrain"`
 }
 
-type rowWire struct {
-	Kind            string `json:"kind"`
-	SourceCommandID string `json:"sourceCommandId"`
-	Marker          struct {
-		Type string `json:"type"`
-	} `json:"marker"`
-}
-
 type conversationDeltaWire struct {
-	Op    string          `json:"op"`
-	Row   json.RawMessage `json:"row"`
-	Patch *struct {
+	Op  string          `json:"op"`
+	Row json.RawMessage `json:"row"`
+	// row.removed：删除 rowId >= FromRowID 的已加载行。
+	FromRowID *int64 `json:"fromRowId"`
+	// row.delta：仅允许四条流式路径。
+	RowID  *int64 `json:"rowId"`
+	Path   string `json:"path"`
+	Append string `json:"append"`
+	Patch  *struct {
 		Revision *int64 `json:"revision"`
 		Control  *struct {
 			CanStop bool `json:"canStop"`
@@ -157,7 +162,12 @@ func (p *ConversationProjection) applySnapshot(raw json.RawMessage, toSeq int64)
 		CanStop:           snapshot.Control.CanStop,
 		Queue:             queueStateOf(snapshot.Queue),
 	}
-	state.UserInputSourceCommandIDs, state.CompactMarkerSourceCommandIDs = rowCommandIDs(snapshot.Rows.Window)
+	rows, totalCount, firstRowID, err := decodeRowsWindow(
+		snapshot.Rows.Window, snapshot.Rows.TotalCount, snapshot.Rows.FirstRowID)
+	if err != nil {
+		return false, err
+	}
+	state.UserInputSourceCommandIDs, state.CompactMarkerSourceCommandIDs = rowCommandIDsOf(rows)
 	merged := MergeSessionCommandState(nil, state)
 	if merged.SessionID == "" {
 		return false, fmt.Errorf("会话 snapshot 字段非法")
@@ -173,6 +183,9 @@ func (p *ConversationProjection) applySnapshot(raw json.RawMessage, toSeq int64)
 	p.State = merged
 	p.Interactions = interactions
 	p.HookAdmission = admission
+	p.Rows = rows
+	p.RowsTotalCount = totalCount
+	p.RowsFirstRowID = firstRowID
 	p.Seq = toSeq
 	return true, nil
 }
@@ -231,42 +244,31 @@ func (p *ConversationProjection) applyDelta(raw json.RawMessage) (bool, error) {
 		}
 		p.State = MergeSessionCommandState(&p.State, next)
 		return true, nil
-	case "row.appended", "row.upserted":
+	case "row.appended":
 		if len(delta.Row) == 0 {
 			return false, nil
 		}
-		var row rowWire
-		if err := json.Unmarshal(delta.Row, &row); err != nil {
-			return false, fmt.Errorf("解析会话行失败: %w", err)
+		return p.applyRowAppended(delta.Row)
+	case "row.upserted":
+		if len(delta.Row) == 0 {
+			return false, nil
 		}
-		return p.addRow(row), nil
+		return p.applyRowUpserted(delta.Row)
+	case "row.removed":
+		if delta.FromRowID == nil {
+			return false, nil
+		}
+		return p.applyRowRemoved(*delta.FromRowID), nil
+	case "row.delta":
+		if delta.RowID == nil {
+			return false, nil
+		}
+		if !isStreamablePath(delta.Path) {
+			return false, fmt.Errorf("行增量路径非法 %q", delta.Path)
+		}
+		return p.applyRowDelta(*delta.RowID, delta.Path, delta.Append), nil
 	default:
 		return false, nil
-	}
-}
-
-func (p *ConversationProjection) addRow(row rowWire) bool {
-	if strings.TrimSpace(row.SourceCommandID) == "" {
-		return false
-	}
-	switch row.Kind {
-	case "userInput":
-		if containsString(p.State.UserInputSourceCommandIDs, row.SourceCommandID) {
-			return false
-		}
-		p.State.UserInputSourceCommandIDs = append(p.State.UserInputSourceCommandIDs, row.SourceCommandID)
-		return true
-	case "timelineMarker":
-		if row.Marker.Type != "compact" {
-			return false
-		}
-		if containsString(p.State.CompactMarkerSourceCommandIDs, row.SourceCommandID) {
-			return false
-		}
-		p.State.CompactMarkerSourceCommandIDs = append(p.State.CompactMarkerSourceCommandIDs, row.SourceCommandID)
-		return true
-	default:
-		return false
 	}
 }
 
@@ -284,21 +286,4 @@ func queueStateOf(wire queueWire) QueueState {
 		})
 	}
 	return state
-}
-
-func rowCommandIDs(rows []rowWire) (userInputs, compactMarkers []string) {
-	for _, row := range rows {
-		if strings.TrimSpace(row.SourceCommandID) == "" {
-			continue
-		}
-		switch row.Kind {
-		case "userInput":
-			userInputs = append(userInputs, row.SourceCommandID)
-		case "timelineMarker":
-			if row.Marker.Type == "compact" {
-				compactMarkers = append(compactMarkers, row.SourceCommandID)
-			}
-		}
-	}
-	return userInputs, compactMarkers
 }
