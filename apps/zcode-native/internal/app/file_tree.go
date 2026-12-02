@@ -19,9 +19,11 @@ type FileTreeController struct {
 	ctx     context.Context
 	cancel  context.CancelFunc
 
-	mu     sync.Mutex
-	trees  map[string]*fileTreeState
-	closed bool
+	mu                  sync.Mutex
+	trees               map[string]*fileTreeState
+	closed              bool
+	changeSource        ports.FileTreeChangeSource
+	changeSourceVersion uint64
 }
 
 type fileTreeState struct {
@@ -33,9 +35,10 @@ type fileTreeState struct {
 	loading    map[string]bool
 	errors     map[string]string
 	// request 是目录级请求序号：手动刷新与 watcher 并发时丢弃旧快照。
-	request  map[string]uint64
-	selected string
-	watchers map[string]*fileTreeWatch
+	request     map[string]uint64
+	selected    string
+	watchers    map[string]*fileTreeWatch
+	onlyChanged bool
 
 	searchQuery   string
 	searchVersion uint64

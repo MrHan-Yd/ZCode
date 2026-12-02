@@ -19,6 +19,9 @@ type FileTreeRow struct {
 	Loaded         bool
 	Loading        bool
 	Error          string
+	// GitStatus 与 Deleted 只来自 Git owner 的当前派生快照，不表示文件读取结果。
+	GitStatus string
+	Deleted   bool
 	// CompactedPaths 记录被自动合并的单级目录链；展开状态以链上任一目录为准。
 	CompactedPaths []string
 }

@@ -32,12 +32,16 @@ type workbenchRuntime struct {
 	shares      *app.ShareController
 	files       *app.FileTreeController
 	preview     *app.FilePreviewController
+	git         *app.GitController
 }
 
 // Close 取消工作台控制器持有的在途操作；退出前调用。
 func (r *workbenchRuntime) Close() {
 	if r == nil {
 		return
+	}
+	if r.git != nil {
+		r.git.Close()
 	}
 	if r.preview != nil {
 		r.preview.Close()
@@ -109,6 +113,25 @@ func newAttachmentController(hostManager *app.HostManager, userDataRoot string, 
 		files = store
 	}
 	return app.NewAttachmentController(uploader, files, notify)
+}
+
+// newGitController 装配 ND22 Git 客户端与 metadata/workspace watcher；不可用时只读不可用。
+func newGitController(hostManager *app.HostManager, notify func()) *app.GitController {
+	var service ports.GitService
+	var watcher ports.FileTreeWatcher
+	if hostManager != nil {
+		if client, err := transport.NewGitClientFrom(hostManager); err != nil {
+			log.Printf("Git 服务不可用（降级运行）: %v", err)
+		} else {
+			service = client
+		}
+		if client, err := transport.NewFileWatcherClientFrom(hostManager); err != nil {
+			log.Printf("Git watcher 不可用（仅手动刷新）: %v", err)
+		} else {
+			watcher = client
+		}
+	}
+	return app.NewGitController(service, watcher, notify)
 }
 
 // newDraftController 装配隔离根下的草稿存储；存储不可用时退化为内存态。
@@ -183,6 +206,8 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 	// ND21 文件树与只读预览：目录/搜索走 file 服务，watcher 事件只触发失效。
 	files := app.NewFileTreeController(fileSource, fileWatcher, notify)
 	preview := app.NewFilePreviewController(fileSource, platform.NewFileOpener(), notify)
+	git := newGitController(hostManager, notify)
+	files.SetChangeSource(git)
 	// workspace 事件只触发失效；任务事实仍以 Host 查询结果为准。
 	workspaces.SetEventHook(func(workspaceKey string) {
 		tasks.Invalidate(workspaceKey)
@@ -213,6 +238,7 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 		SideChat:    sideChat,
 		Files:       files,
 		Preview:     preview,
+		Git:         git,
 		OpenFolder: func() (string, bool) {
 			paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Title: "打开工作区", Directory: true})
 			if err != nil || len(paths) == 0 {
@@ -233,7 +259,7 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 	return &workbenchRuntime{
 		view: view, workspaces: workspaces, tasks: tasks, navigation: navigation,
 		center: center, shortcuts: shortcuts, mentions: mentions, attachments: attachments,
-		commands: commands, shares: shares, files: files, preview: preview,
+		commands: commands, shares: shares, files: files, preview: preview, git: git,
 	}
 }
 

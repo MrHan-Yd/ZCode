@@ -4,15 +4,20 @@ package contracts
 
 // FileTreeView 是一个 workspace 的文件视图快照。
 type FileTreeView struct {
-	RootPath    string
-	RootLoading bool
-	RootError   string
-	Rows        []FileTreeRow
-	Selected    string
-	SearchQuery string
-	SearchRows  []FileTreeRow
-	Searching   bool
-	SearchError string
+	RootPath     string
+	RootLoading  bool
+	RootError    string
+	Rows         []FileTreeRow
+	Selected     string
+	SearchQuery  string
+	SearchRows   []FileTreeRow
+	Searching    bool
+	SearchError  string
+	OnlyChanged  bool
+	GitAvailable bool
+	GitLoading   bool
+	GitError     string
+	GitRevision  uint64
 }
 
 // FilePreviewView 是一个文件的只读预览快照。

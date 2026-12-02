@@ -196,6 +196,10 @@ func (v *View) sidePaneContent(c *ui.Context, palette theme.Palette, tabs []cont
 		v.subagentDirectoryPanel(c, palette, *active)
 		return
 	}
+	if active.Type == contracts.SidePaneGit {
+		v.gitPanel(c, palette, *active)
+		return
+	}
 	if active.Type == contracts.SidePaneCodeViewer && active.SourcePath != "" {
 		v.filePreviewPanel(c, palette, *active)
 		return
@@ -215,8 +219,6 @@ func sidePanePlaceholder(tabType contracts.SidePaneTabType) string {
 		return "终端与 PTY 随 ND23。"
 	case contracts.SidePaneBrowser, contracts.SidePaneBrowserUse:
 		return "浏览器与 CDP 随 ND28。"
-	case contracts.SidePaneGit:
-		return "Git 面板随 ND22。"
 	case contracts.SidePaneCodeViewer:
 		return "从左侧文件视图打开文件；图片/媒体/PDF 等富内容随 ND24。"
 	case contracts.SidePanePlanDetail:

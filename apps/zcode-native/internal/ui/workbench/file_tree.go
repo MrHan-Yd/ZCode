@@ -77,6 +77,7 @@ func (v *View) fileTreePanel(c *ui.Context, palette theme.Palette) {
 		return
 	}
 	view := v.deps.Files.View(key)
+	v.fileTreeGitControls(c, palette, key, view)
 	if v.state.files.search != view.SearchQuery {
 		v.deps.Files.Search(key, v.state.files.search)
 	}
@@ -166,6 +167,7 @@ func (v *View) fileTreeRow(c *ui.Context, palette theme.Palette, row ui.ListRow,
 		ui.Text(row.Context, label).
 			FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize))).
 			TextColor(palette.MustColor(tokens.ColorForeground))
+		v.fileTreeGitBadge(row.Context, palette, item)
 		if item.Error != "" {
 			ui.Text(row.Context, "加载失败").
 				FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
@@ -175,6 +177,9 @@ func (v *View) fileTreeRow(c *ui.Context, palette theme.Palette, row ui.ListRow,
 	})
 	key := scope.Key()
 	element.OnClick(func() {
+		if item.Deleted {
+			return
+		}
 		_ = v.deps.Files.Select(key, item.Path)
 		if item.IsDirectory() {
 			v.toggleFileDirectory(key, item)
@@ -194,6 +199,9 @@ func (v *View) toggleFileDirectory(key string, item contracts.FileTreeRow) {
 }
 
 func (v *View) activateFileRow(scope contracts.WorkspaceScope, item contracts.FileTreeRow) {
+	if item.Deleted {
+		return
+	}
 	_ = v.deps.Files.Select(scope.Key(), item.Path)
 	if item.IsDirectory() {
 		v.toggleFileDirectory(scope.Key(), item)

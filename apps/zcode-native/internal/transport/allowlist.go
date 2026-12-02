@@ -4,13 +4,15 @@ import "zcode-native/internal/contracts"
 
 // 第一批公开端口；未列入的 channel 一律拒绝，不透出 Repo/凭据/任意求值。
 const (
-	ChannelSystem        = "system"
-	ChannelFileWatcher   = "file-watcher"
-	ChannelSession       = "zcode-session"
-	ChannelAgent         = "zcode-agent"
-	ChannelTask          = "zcode-task"
-	ChannelWorkspaceFile = "file"
-	ChannelSetting       = "setting"
+	ChannelSystem         = "system"
+	ChannelFileWatcher    = "file-watcher"
+	ChannelSession        = "zcode-session"
+	ChannelAgent          = "zcode-agent"
+	ChannelTask           = "zcode-task"
+	ChannelWorkspaceFile  = "file"
+	ChannelSetting        = "setting"
+	ChannelGit            = "git"
+	ChannelModelSelection = "model-selection"
 	// ChannelConversationShare 是会话分享发布/预览/导入服务。
 	ChannelConversationShare = "conversation-share"
 )
@@ -39,6 +41,8 @@ func DefaultAllowlist() *Allowlist {
 		ChannelTask,
 		ChannelWorkspaceFile,
 		ChannelSetting,
+		ChannelGit,
+		ChannelModelSelection,
 		ChannelConversationShare,
 	)
 }

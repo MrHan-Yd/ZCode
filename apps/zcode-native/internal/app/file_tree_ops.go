@@ -226,36 +226,7 @@ func (c *FileTreeController) RefreshSearch(key string) bool {
 
 // View 返回文件树的只读投影；搜索态与树态互斥。
 func (c *FileTreeController) View(key string) contracts.FileTreeView {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	state := c.trees[key]
-	if state == nil {
-		return contracts.FileTreeView{}
-	}
-	scope := state.scope
-	rootKey := contracts.NormalizePathKey(scope.WorkspacePath)
-	view := contracts.FileTreeView{
-		RootPath:    rootKey,
-		RootLoading: state.loading[rootKey],
-		RootError:   state.errors[rootKey],
-		Selected:    state.selected,
-		SearchQuery: state.searchQuery,
-		Searching:   state.searching,
-		SearchError: state.searchError,
-	}
-	if state.searchQuery == "" {
-		view.Rows = contracts.BuildFileTreeRows(contracts.FileTreeState{
-			RootPath: rootKey,
-			Children: state.children,
-			Expanded: state.expanded,
-			Loaded:   state.loaded,
-			Loading:  state.loading,
-			Errors:   state.errors,
-		})
-	} else {
-		view.SearchRows = contracts.BuildFileSearchRows(state.searchRows)
-	}
-	return view
+	return c.derivedFileTreeView(key)
 }
 
 func truncateSearchQuery(query string) string {

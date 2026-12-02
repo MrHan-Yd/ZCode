@@ -267,9 +267,10 @@ func (v *View) workspaceHeader(c *ui.Context, palette theme.Palette, active cont
 		})
 		ui.Column(c).Fill()
 		ui.Row(c).Gap(float32(tokens.Space1)).Children(func() {
+			v.gitHeader(c, palette, active)
 			for _, tabType := range []contracts.SidePaneTabType{
 				contracts.SidePaneTerminal, contracts.SidePaneBrowser,
-				contracts.SidePaneGit, contracts.SidePaneDeveloperTools,
+				contracts.SidePaneDeveloperTools,
 			} {
 				label := sidePaneTypeLabel(tabType)
 				if controls.Button(c, controls.ButtonOptions{
