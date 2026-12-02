@@ -241,9 +241,9 @@ func (v *View) paneLeaf(c *ui.Context, palette theme.Palette, projection panePro
 			}
 			if info.Bound {
 				v.conversationTimeline(c, palette, paneID, focused, info.Session)
-				v.draftInput(c, palette, paneID, info.Session)
+				v.draftInput(c, palette, paneID, info.Session, focused)
 			} else {
-				v.draftInput(c, palette, paneID, "")
+				v.draftInput(c, palette, paneID, "", focused)
 			}
 		})
 	if element.Clicked() {

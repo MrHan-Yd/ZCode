@@ -2,7 +2,6 @@ package workbench
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -63,22 +62,8 @@ func (v *View) targetFor(scope contracts.DraftScope) contracts.AttachmentTarget 
 	return target
 }
 
-func (v *View) submissionIntent(draft contracts.ComposerDraft) (contracts.SubmissionIntent, error) {
-	if draft.ModelSelection == nil {
-		return contracts.SubmissionIntent{}, fmt.Errorf("尚未绑定模型；模型选择随 ND16 接入")
-	}
-	selection := contracts.CommandModelSelection{
-		ProviderID: draft.ModelSelection.ProviderID,
-		ModelID:    draft.ModelSelection.ModelID,
-	}
-	if level := strings.TrimSpace(draft.ModelSelection.ReasoningLevel); level != "" {
-		selection.Options = &contracts.CommandSelectionOptions{ReasoningLevel: level}
-	}
-	mode := string(draft.Mode)
-	if mode == "" {
-		mode = string(contracts.ComposerModeBuild)
-	}
-	return contracts.NewSubmissionIntent(selection, mode, draft.PlanEnabled)
+func (v *View) submissionIntent(scope contracts.DraftScope, draft contracts.ComposerDraft) (contracts.SubmissionIntent, error) {
+	return v.intentFor(scope, draft)
 }
 
 // beginSubmit 冻结提交并异步发送；重复点击在首个结论前被忽略。
@@ -91,7 +76,10 @@ func (v *View) beginSubmit(paneID string, scope contracts.DraftScope, text strin
 		return true
 	}
 	draft := v.deps.Drafts.SendableDraft(scope, text)
-	intent, err := v.submissionIntent(draft)
+	if goal := parseGoalCommand(draft.Text); goal.Kind != goalCommandNone {
+		return v.beginGoalSubmit(paneID, scope, goal, decision)
+	}
+	intent, err := v.submissionIntent(scope, draft)
 	if err != nil {
 		v.state.command.hint = err.Error()
 		return true
@@ -206,6 +194,7 @@ func (v *View) applySubmitResult(result submitResult, scope contracts.DraftScope
 	switch outcome.Status {
 	case app.SubmitCreated, app.SubmitAccepted:
 		v.finishSent(result.attempt, scope, buffer)
+		v.markStatusAutoOpen(result.attempt.paneID, outcome.SessionID)
 	case app.SubmitUnknown:
 		v.triggerReconcile(result.attempt.target)
 	}
@@ -240,6 +229,7 @@ func (v *View) promoteCreated(attempt submitAttempt, outcome app.SubmitOutcome, 
 		v.state.command.hint = "会话已创建；附件上传完成后按 Enter 发送。"
 		return
 	}
+	v.markStatusAutoOpen(attempt.paneID, outcome.SessionID)
 	if buffer.String() == attempt.bufferText && v.deps.Drafts != nil {
 		if scope.Key() != session.Key() {
 			v.deps.Drafts.Update(session, func(draft contracts.ComposerDraft) contracts.ComposerDraft {

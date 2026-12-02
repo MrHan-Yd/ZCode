@@ -187,17 +187,17 @@ func (v *View) conversationWorkSection(c *ui.Context, palette theme.Palette, tur
 				FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
 				TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 			for step := 0; step < count; step++ {
-				v.conversationWorkRow(c, palette, turn.Work[index+step])
+				v.conversationWorkRow(c, palette, turn.SessionID, turn.Work[index+step])
 			}
 			index += count
 			continue
 		}
-		v.conversationWorkRow(c, palette, turn.Work[index])
+		v.conversationWorkRow(c, palette, turn.SessionID, turn.Work[index])
 		index++
 	}
 }
 
-func (v *View) conversationWorkRow(c *ui.Context, palette theme.Palette, row contracts.ConversationRow) {
+func (v *View) conversationWorkRow(c *ui.Context, palette theme.Palette, sessionID string, row contracts.ConversationRow) {
 	switch row.Kind {
 	case contracts.RowReasoning:
 		v.conversationReasoning(c, palette, row)
@@ -206,7 +206,7 @@ func (v *View) conversationWorkRow(c *ui.Context, palette theme.Palette, row con
 	case contracts.RowToolCall:
 		v.conversationTool(c, palette, row)
 	case contracts.RowSubagent:
-		v.conversationSubagent(c, palette, row)
+		v.conversationSubagent(c, palette, sessionID, row)
 	case contracts.RowTimelineMarker:
 		v.conversationMarker(c, palette, row)
 	case contracts.RowArtifact:
@@ -244,46 +244,6 @@ func toggleReasoningLabel(open bool) string {
 		return "收起思考内容"
 	}
 	return "展开思考内容"
-}
-
-func (v *View) conversationSubagent(c *ui.Context, palette theme.Palette, row contracts.ConversationRow) {
-	key := fmt.Sprintf("agent:%d", row.RowID)
-	open := v.expandedState(key, false)
-	ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
-		ui.Text(c, "子代理 · "+row.SubagentType).Bold().
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize))).
-			TextColor(palette.MustColor(tokens.ColorForeground))
-		ui.Text(c, conversationSubagentStatusLabel(row.SubagentStatus)).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
-			TextColor(palette.MustColor(subagentStatusColor(row.SubagentStatus)))
-		if row.Backgrounded {
-			v.hint(c, palette, "后台")
-		}
-		ui.Column(c).Fill()
-		if controls.Button(c, controls.ButtonOptions{
-			Label: toggleSubagentLabel(open), ParentRadius: tokens.RadiusLG, Palette: &palette,
-		}) {
-			v.setExpanded(key, !open)
-		}
-	})
-	if row.SummaryText != "" {
-		v.hint(c, palette, truncateRunes(firstMeaningfulLine(row.SummaryText), 200))
-	}
-	if open {
-		if row.SummaryText != "" {
-			v.messageText(c, palette, row.SummaryText)
-		}
-		if row.ChildSessionID != "" {
-			v.hint(c, palette, "子会话 "+row.ChildSessionID+"（下钻随 ND20）")
-		}
-	}
-}
-
-func toggleSubagentLabel(open bool) string {
-	if open {
-		return "收起子代理"
-	}
-	return "展开子代理"
 }
 
 func (v *View) messageText(c *ui.Context, palette theme.Palette, text string) {
@@ -361,19 +321,6 @@ func workSummaryColor(turn conversationTurn) tokens.ColorRole {
 		return tokens.ColorDestructive
 	}
 	return tokens.ColorForegroundSubtle
-}
-
-func subagentStatusColor(status string) tokens.ColorRole {
-	switch status {
-	case "success":
-		return tokens.ColorSuccess
-	case "failed":
-		return tokens.ColorDestructive
-	case "running":
-		return tokens.ColorWarning
-	default:
-		return tokens.ColorForegroundSubtle
-	}
 }
 
 // parallelToolRun 统计从 index 起连续、同 assistantResponseId 的工具行。

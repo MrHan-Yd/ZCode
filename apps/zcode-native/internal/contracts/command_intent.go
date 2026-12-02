@@ -29,6 +29,9 @@ type SubmissionIntent struct {
 }
 
 // NewSubmissionIntent 校验并冻结提交意图。
+//
+// 模式与 Plan 是两个维度：plan 只作为旧格式读取边界，提交时归一为
+// build + planEnabled=true；其余模式的 planEnabled 保留用户选择。
 func NewSubmissionIntent(selection CommandModelSelection, mode string, planEnabled bool) (SubmissionIntent, error) {
 	if err := selection.Validate(); err != nil {
 		return SubmissionIntent{}, err
@@ -38,6 +41,10 @@ func NewSubmissionIntent(selection CommandModelSelection, mode string, planEnabl
 	case "build", "edit", "plan", "yolo":
 	default:
 		return SubmissionIntent{}, fmt.Errorf("提交模式非法: %q", mode)
+	}
+	if trimmed == "plan" {
+		trimmed = "build"
+		planEnabled = true
 	}
 	return SubmissionIntent{ModelSelection: selection, Mode: trimmed, PlanEnabled: planEnabled}, nil
 }

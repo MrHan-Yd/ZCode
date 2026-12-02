@@ -188,6 +188,14 @@ func (v *View) sidePaneContent(c *ui.Context, palette theme.Palette, tabs []cont
 		v.sideChatPanel(c, palette, *active)
 		return
 	}
+	if active.Type == contracts.SidePaneSubagentSession && active.SessionID != "" {
+		v.subagentSessionPanel(c, palette, *active)
+		return
+	}
+	if active.Type == contracts.SidePaneSubagentDirectory && active.SessionID != "" {
+		v.subagentDirectoryPanel(c, palette, *active)
+		return
+	}
 	ui.Column(c).Fill().Padding(float32(tokens.Space2)).Gap(float32(tokens.Space2)).Children(func() {
 		ui.Text(c, sidePaneTabLabel(*active)).
 			Bold().
@@ -207,10 +215,8 @@ func sidePanePlaceholder(tabType contracts.SidePaneTabType) string {
 		return "Git 面板随 ND22。"
 	case contracts.SidePaneCodeViewer:
 		return "代码查看随 ND21/ND24。"
-	case contracts.SidePaneSubagentSession, contracts.SidePaneSubagentDirectory:
-		return "子代理详情随 ND20。"
 	case contracts.SidePanePlanDetail:
-		return "计划详情随 ND16/ND29。"
+		return "计划详情随 ND29。"
 	case contracts.SidePaneWorkflowRun, contracts.SidePaneWorkflowRunDir,
 		contracts.SidePaneWorkflowActor, contracts.SidePaneWorkflowWorkspace,
 		contracts.SidePaneWorkflowArtifact:

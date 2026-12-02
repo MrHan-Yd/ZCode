@@ -24,6 +24,19 @@ type ConversationProjection struct {
 	RowsFirstRowID *int64
 	// SharedContextImport 是导入分享的脱敏 provenance；nil 表示普通会话。
 	SharedContextImport *SharedContextImport
+	// Config 是会话运行配置；UI 只读，下一次提交意图在草稿。
+	Config SessionConfig
+	// Availability 是目标/配置动作的可用性。
+	Availability Availability
+	// Goal/Plan 是目标与 TodoWrite 投影；nil 表示当前无。
+	Goal *GoalState
+	Plan *PlanState
+	// Subagents 是运行中子代理与历史总数；nil 表示旧投影缺省。
+	Subagents *SubagentProjection
+	// Usage 是上下文与累计 token 统计。
+	Usage Usage
+	// ActiveWorks 是前台执行事实；stop 的 expectedForegroundExecutionId 来源。
+	ActiveWorks []ActiveWork
 }
 
 type conversationFrameWire struct {
@@ -45,17 +58,21 @@ type conversationSnapshotWire struct {
 	Seq             int64  `json:"seq"`
 	Revision        int64  `json:"revision"`
 	Control         struct {
-		CanStop bool `json:"canStop"`
+		CanStop     bool            `json:"canStop"`
+		ActiveWorks json.RawMessage `json:"activeWorks"`
 	} `json:"control"`
 	InputRouting struct {
 		Mode       string `json:"mode"`
 		ReasonCode string `json:"reasonCode"`
 	} `json:"inputRouting"`
-	Config struct {
-		FollowupMode string `json:"followupMode"`
-	} `json:"config"`
-	Queue queueWire `json:"queue"`
-	Rows  struct {
+	Config       json.RawMessage `json:"config"`
+	Availability json.RawMessage `json:"availability"`
+	Usage        json.RawMessage `json:"usage"`
+	Goal         json.RawMessage `json:"goal"`
+	Plan         json.RawMessage `json:"plan"`
+	Subagents    json.RawMessage `json:"subagents"`
+	Queue        queueWire       `json:"queue"`
+	Rows         struct {
 		Window     []json.RawMessage `json:"window"`
 		TotalCount int64             `json:"totalCount"`
 		FirstRowID *int64            `json:"firstRowId"`
@@ -63,25 +80,6 @@ type conversationSnapshotWire struct {
 	PendingInteractions    json.RawMessage `json:"pendingInteractions"`
 	WorkspaceHookAdmission json.RawMessage `json:"workspaceHookAdmission"`
 	SharedContextImport    json.RawMessage `json:"sharedContextImport"`
-}
-
-type queueWire struct {
-	Items []struct {
-		QueueItemID     string `json:"queueItemId"`
-		SourceCommandID string `json:"sourceCommandId"`
-		Text            string `json:"text"`
-		Kind            string `json:"kind"`
-		Delivery        struct {
-			Admitted string `json:"admitted"`
-		} `json:"delivery"`
-		Order struct {
-			AdmissionSeq int64 `json:"admissionSeq"`
-		} `json:"order"`
-		Dispatch struct {
-			State string `json:"state"`
-		} `json:"dispatch"`
-	} `json:"items"`
-	AutoDrain bool `json:"autoDrain"`
 }
 
 type conversationDeltaWire struct {
@@ -96,15 +94,19 @@ type conversationDeltaWire struct {
 	Patch  *struct {
 		Revision *int64 `json:"revision"`
 		Control  *struct {
-			CanStop bool `json:"canStop"`
+			CanStop     bool            `json:"canStop"`
+			ActiveWorks json.RawMessage `json:"activeWorks"`
 		} `json:"control"`
 		InputRouting *struct {
 			Mode       string `json:"mode"`
 			ReasonCode string `json:"reasonCode"`
 		} `json:"inputRouting"`
-		Config *struct {
-			FollowupMode string `json:"followupMode"`
-		} `json:"config"`
+		Config                 json.RawMessage `json:"config"`
+		Availability           json.RawMessage `json:"availability"`
+		Usage                  json.RawMessage `json:"usage"`
+		Goal                   json.RawMessage `json:"goal"`
+		Plan                   json.RawMessage `json:"plan"`
+		Subagents              json.RawMessage `json:"subagents"`
 		Queue                  *queueWire      `json:"queue"`
 		PendingInteractions    json.RawMessage `json:"pendingInteractions"`
 		WorkspaceHookAdmission json.RawMessage `json:"workspaceHookAdmission"`
@@ -156,13 +158,17 @@ func (p *ConversationProjection) applySnapshot(raw json.RawMessage, toSeq int64)
 	if snapshot.ProtocolVersion != 1 || strings.TrimSpace(snapshot.SessionID) == "" {
 		return false, fmt.Errorf("会话 snapshot 版本或 sessionId 非法")
 	}
+	config, err := parseSessionConfig(snapshot.Config)
+	if err != nil {
+		return false, err
+	}
 	state := SessionCommandState{
 		SessionID:         snapshot.SessionID,
 		Revision:          snapshot.Revision,
 		LogEpoch:          snapshot.LogEpoch,
 		Routing:           InputRoutingMode(snapshot.InputRouting.Mode),
 		RoutingReasonCode: snapshot.InputRouting.ReasonCode,
-		FollowupMode:      FollowupMode(snapshot.Config.FollowupMode),
+		FollowupMode:      config.FollowupMode,
 		CanStop:           snapshot.Control.CanStop,
 		Queue:             queueStateOf(snapshot.Queue),
 	}
@@ -188,10 +194,41 @@ func (p *ConversationProjection) applySnapshot(raw json.RawMessage, toSeq int64)
 	if err != nil {
 		return false, err
 	}
+	availability, err := parseAvailability(snapshot.Availability)
+	if err != nil {
+		return false, err
+	}
+	goal, err := parseGoalState(snapshot.Goal)
+	if err != nil {
+		return false, err
+	}
+	plan, err := parsePlanState(snapshot.Plan)
+	if err != nil {
+		return false, err
+	}
+	subagents, err := parseSubagents(snapshot.Subagents)
+	if err != nil {
+		return false, err
+	}
+	usage, err := parseUsage(snapshot.Usage)
+	if err != nil {
+		return false, err
+	}
+	activeWorks, err := parseActiveWorks(snapshot.Control.ActiveWorks)
+	if err != nil {
+		return false, err
+	}
 	p.State = merged
 	p.Interactions = interactions
 	p.HookAdmission = admission
 	p.SharedContextImport = sharedContext
+	p.Config = config
+	p.Availability = availability
+	p.Goal = goal
+	p.Plan = plan
+	p.Subagents = subagents
+	p.Usage = usage
+	p.ActiveWorks = activeWorks
 	p.Rows = rows
 	p.RowsTotalCount = totalCount
 	p.RowsFirstRowID = firstRowID
@@ -217,6 +254,13 @@ func (p *ConversationProjection) applyDelta(raw json.RawMessage) (bool, error) {
 		}
 		if delta.Patch.Control != nil {
 			next.CanStop = delta.Patch.Control.CanStop
+			if len(delta.Patch.Control.ActiveWorks) > 0 {
+				works, err := parseActiveWorks(delta.Patch.Control.ActiveWorks)
+				if err != nil {
+					return false, err
+				}
+				p.ActiveWorks = works
+			}
 			changed = true
 		}
 		if delta.Patch.InputRouting != nil {
@@ -224,8 +268,53 @@ func (p *ConversationProjection) applyDelta(raw json.RawMessage) (bool, error) {
 			next.RoutingReasonCode = delta.Patch.InputRouting.ReasonCode
 			changed = true
 		}
-		if delta.Patch.Config != nil {
-			next.FollowupMode = FollowupMode(delta.Patch.Config.FollowupMode)
+		if len(delta.Patch.Config) > 0 {
+			config, err := parseSessionConfig(delta.Patch.Config)
+			if err != nil {
+				return false, err
+			}
+			p.Config = config
+			next.FollowupMode = config.FollowupMode
+			changed = true
+		}
+		if len(delta.Patch.Availability) > 0 {
+			availability, err := parseAvailability(delta.Patch.Availability)
+			if err != nil {
+				return false, err
+			}
+			p.Availability = availability
+			changed = true
+		}
+		if len(delta.Patch.Usage) > 0 {
+			usage, err := parseUsage(delta.Patch.Usage)
+			if err != nil {
+				return false, err
+			}
+			p.Usage = usage
+			changed = true
+		}
+		if len(delta.Patch.Goal) > 0 {
+			goal, err := parseGoalState(delta.Patch.Goal)
+			if err != nil {
+				return false, err
+			}
+			p.Goal = goal
+			changed = true
+		}
+		if len(delta.Patch.Plan) > 0 {
+			plan, err := parsePlanState(delta.Patch.Plan)
+			if err != nil {
+				return false, err
+			}
+			p.Plan = plan
+			changed = true
+		}
+		if len(delta.Patch.Subagents) > 0 {
+			subagents, err := parseSubagents(delta.Patch.Subagents)
+			if err != nil {
+				return false, err
+			}
+			p.Subagents = subagents
 			changed = true
 		}
 		if delta.Patch.Queue != nil {
@@ -287,20 +376,4 @@ func (p *ConversationProjection) applyDelta(raw json.RawMessage) (bool, error) {
 	default:
 		return false, nil
 	}
-}
-
-func queueStateOf(wire queueWire) QueueState {
-	state := QueueState{AutoDrain: wire.AutoDrain, Items: make([]QueueItem, 0, len(wire.Items))}
-	for _, item := range wire.Items {
-		state.Items = append(state.Items, QueueItem{
-			QueueItemID:     item.QueueItemID,
-			SourceCommandID: item.SourceCommandID,
-			Text:            item.Text,
-			Kind:            item.Kind,
-			Delivery:        Delivery(item.Delivery.Admitted),
-			AdmissionSeq:    item.Order.AdmissionSeq,
-			DispatchState:   QueueDispatchState(item.Dispatch.State),
-		})
-	}
-	return state
 }

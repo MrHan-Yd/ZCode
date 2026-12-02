@@ -21,9 +21,13 @@ func testSelection() CommandModelSelection {
 }
 
 func TestNewSubmissionIntent(t *testing.T) {
-	intent, err := NewSubmissionIntent(testSelection(), "plan", true)
-	if err != nil || intent.Mode != "plan" || !intent.PlanEnabled {
-		t.Fatalf("合法意图被拒绝: %+v %v", intent, err)
+	intent, err := NewSubmissionIntent(testSelection(), "plan", false)
+	if err != nil || intent.Mode != "build" || !intent.PlanEnabled {
+		t.Fatalf("plan 应归一为 build + planEnabled: %+v %v", intent, err)
+	}
+	intent, err = NewSubmissionIntent(testSelection(), "edit", true)
+	if err != nil || intent.Mode != "edit" || !intent.PlanEnabled {
+		t.Fatalf("Plan 开关应独立于模式保留: %+v %v", intent, err)
 	}
 	if _, err := NewSubmissionIntent(testSelection(), "auto", false); err == nil {
 		t.Fatal("未知模式应拒绝")

@@ -70,6 +70,9 @@ func (c *SessionCommandController) SetFollowupMode(ctx context.Context, target c
 	if !contracts.IsValidFollowupMode(mode) {
 		return SubmitOutcome{}, fmt.Errorf("非法 followup 模式 %q", mode)
 	}
+	if outcome, blocked := c.blockedByAvailability(target, "setFollowupMode"); blocked {
+		return outcome, nil
+	}
 	return c.submitQueueCommand(ctx, target, contracts.CommandSetFollowupMode, contracts.SetFollowupModePayload{Mode: string(mode)})
 }
 

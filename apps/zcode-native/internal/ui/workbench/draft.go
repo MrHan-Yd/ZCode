@@ -89,7 +89,7 @@ func (v *View) syncDraftBuffer(scope contracts.DraftScope) *ui.TextBuffer {
 	return buffer
 }
 
-func (v *View) draftInput(c *ui.Context, palette theme.Palette, paneID, sessionID string) {
+func (v *View) draftInput(c *ui.Context, palette theme.Palette, paneID, sessionID string, focused bool) {
 	scope, ok := v.draftScopeFor(paneID, sessionID)
 	if !ok {
 		v.hint(c, palette, "打开工作区后可编辑草稿。")
@@ -104,6 +104,7 @@ func (v *View) draftInput(c *ui.Context, palette theme.Palette, paneID, sessionI
 	if !scope.IsRoot() {
 		v.watchSession(v.targetFor(scope))
 	}
+	v.statusPanel(c, palette, paneID, scope, sessionID, focused)
 	var input ui.Element
 	column := ui.Column(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 		v.mentionToolbar(c, palette, v.state.mention.caret)
@@ -145,6 +146,7 @@ func (v *View) draftInput(c *ui.Context, palette theme.Palette, paneID, sessionI
 		}
 		v.draftReferenceChips(c, palette, scope)
 		v.attachmentChips(c, palette, scope)
+		v.composerControls(c, palette, paneID, scope, sessionID)
 		v.commandPanel(c, palette, paneID, scope, buffer)
 		switch {
 		case !v.sendAvailable():

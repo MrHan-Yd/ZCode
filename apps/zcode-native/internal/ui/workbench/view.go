@@ -74,6 +74,7 @@ type viewState struct {
 	conversation    conversationViewState
 	share           shareViewState
 	sideChat        sideChatViewState
+	status          statusPanelViewState
 }
 
 // New 构造工作台视图。
@@ -91,6 +92,7 @@ func New(deps Deps) *View {
 			conversation: newConversationViewState(),
 			share:        newShareViewState(),
 			sideChat:     newSideChatViewState(),
+			status:       newStatusPanelViewState(),
 		},
 	}
 }

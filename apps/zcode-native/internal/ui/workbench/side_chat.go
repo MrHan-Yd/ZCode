@@ -15,7 +15,7 @@ import (
 )
 
 // ND19 右侧选区侧聊：child 时间线 + 引用 chip + 最小 composer。
-// 发送仍走 ND15 命令控制器；模型绑定随 ND20，未绑定时如实提示。
+// 发送复用 ND15 命令控制器；模型优先取 child 草稿，其次 child 投影配置（ND20）。
 
 type sideChatViewState struct {
 	buffers map[string]*ui.TextBuffer
@@ -57,7 +57,7 @@ func (v *View) sideChatPanel(c *ui.Context, palette theme.Palette, tab contracts
 			ui.Column(c).Fill().Children(func() {
 				controls.TextArea(c, buffer, controls.InputOptions{
 					Label:        "侧聊输入",
-					Placeholder:  "针对选中内容提问（模型绑定随 ND20）",
+					Placeholder:  "针对选中内容提问（沿用 child 会话模型）",
 					MinLines:     2,
 					MaxLines:     6,
 					ParentRadius: tokens.RadiusLG,
@@ -122,7 +122,7 @@ func (v *View) sendSideChat(tab contracts.SidePaneTab, scope contracts.DraftScop
 	var sendText string
 	if v.deps.Drafts != nil {
 		draft := v.deps.Drafts.SendableDraft(scope, text)
-		intent, err := v.submissionIntent(draft)
+		intent, err := v.submissionIntent(scope, draft)
 		if err != nil {
 			v.state.sideChat.status[tab.ID] = err.Error()
 			return
