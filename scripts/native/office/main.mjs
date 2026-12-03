@@ -48,7 +48,7 @@ export function createOfficeHost() {
         const source = request.source;
         if (
           !source ||
-          !["docx", "doc", "excel"].includes(source.kind) ||
+          !["docx", "doc", "excel", "pptx"].includes(source.kind) ||
           typeof source.path !== "string" ||
           typeof source.data !== "string"
         ) {
@@ -58,7 +58,9 @@ export function createOfficeHost() {
         const document =
           source.kind === "excel"
             ? await openExcel(bytes, source.path)
-            : await browser.openWord(bytes, source.kind, source.path, controller.signal);
+            : source.kind === "pptx"
+              ? await browser.openPptx(bytes, source.path, controller.signal)
+              : await browser.openWord(bytes, source.kind, source.path, controller.signal);
         if (controller.signal.aborted || closing) {
           await document.close();
           throw new Error("Office 请求已取消");
@@ -75,8 +77,16 @@ export function createOfficeHost() {
       if (!Number.isInteger(request.index) || request.index < 0)
         throw new Error("Office 页/工作表索引无效");
       let result;
-      if (request.method === "renderPage" && document.model.kind !== "excel") {
+      if (request.method === "renderPage" && document.model.kind === "pptx") {
+        const scale = request.scale === undefined ? 1 : request.scale;
+        const measure = request.measure !== false;
+        if (!Number.isFinite(scale) || scale <= 0) throw new Error("PPTX 渲染倍率无效");
+        result = await document.renderPage(request.index, scale, measure, controller.signal);
+      } else if (request.method === "renderPage" && document.model.kind !== "excel") {
         result = await document.renderPage(request.index, controller.signal);
+      } else if (request.method === "exportPdf" && document.model.kind === "pptx") {
+        const pdf = await document.exportPdf(controller.signal);
+        result = { data: pdf.toString("base64") };
       } else if (request.method === "readSheet" && document.model.kind === "excel") {
         result = await document.readSheet(request.index, controller.signal);
       } else {

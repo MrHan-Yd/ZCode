@@ -116,7 +116,7 @@ func (v *View) conversationTurnView(c *ui.Context, palette theme.Palette, turn c
 			v.conversationMarker(c, palette, row)
 		}
 		for _, row := range turn.Inputs {
-			v.conversationUserInput(c, palette, row)
+			v.conversationUserInput(c, palette, turn.PaneID, row)
 		}
 		v.conversationWorkSection(c, palette, turn, isLast)
 		if turn.Final != nil {

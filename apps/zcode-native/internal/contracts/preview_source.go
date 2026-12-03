@@ -50,11 +50,6 @@ func IsTextualPreviewSource(sourceType PreviewSourceType) bool {
 	}
 }
 
-// IsPendingPreviewSource 判断是否属于后续任务（ND27 PPTX）的专用预览。
-func IsPendingPreviewSource(sourceType PreviewSourceType) bool {
-	return sourceType == PreviewSourcePptx
-}
-
 // InferPreviewSourceType 按路径推断来源类型；未知路径按普通文件处理。
 //
 // .svg 属于图片来源（与原版 inferImageMediaType 一致）；Markdown 仍是 file 来源，

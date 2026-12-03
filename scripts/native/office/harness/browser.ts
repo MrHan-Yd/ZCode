@@ -4,6 +4,7 @@ import { mountDocx } from "./docx.js";
 import { measurePage } from "./geometry.js";
 import { layoutReady, pageElements, raceAbort } from "./layout.js";
 import { installSafety, sanitizeDom } from "./safety.js";
+import { pptxContent } from "./presentation.js";
 import "./content.css";
 
 interface Lease {
@@ -28,6 +29,7 @@ function release(): void {
 
 async function close(): Promise<void> {
   release();
+  await pptxContent.close();
 }
 
 async function openWord(dataBase64: string, kind: WordKind, path: string): Promise<WordModel> {
@@ -92,6 +94,11 @@ const api: OfficeContentApi = {
       throw new Error("Word 页面索引无效或文档未就绪");
     return active.pages[index]!;
   },
+  openPptx: pptxContent.openPptx,
+  renderPptxPage: pptxContent.renderPage,
+  clearPptxRenderSurface: pptxContent.clearRenderSurface,
+  exportPptxPdf: pptxContent.exportPdf,
+  clearPptxPdfExport: pptxContent.clearPdfExport,
   close,
 };
 window.__office = Object.freeze(api);

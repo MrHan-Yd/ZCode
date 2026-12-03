@@ -1,4 +1,5 @@
 import type { OfficeCharacter, OfficeLink, OfficeModel, OfficePage } from "../contract.js";
+import type { PptxModelContent, PptxPageRenderContent } from "./presentation.js";
 
 export type WordKind = "docx" | "doc";
 export type CharBox = OfficeCharacter;
@@ -17,6 +18,11 @@ export type WordModel = Extract<OfficeModel, { kind: WordKind }>;
 export interface OfficeContentApi {
   openWord(dataBase64: string, kind: WordKind, path: string): Promise<WordModel>;
   getPageElement(index: number): HTMLElement;
+  openPptx(dataBase64: string, path: string): Promise<PptxModelContent>;
+  renderPptxPage(index: number, scale: number, measure: boolean): Promise<PptxPageRenderContent>;
+  clearPptxRenderSurface(): void;
+  exportPptxPdf(): Promise<void>;
+  clearPptxPdfExport(): void;
   close(): Promise<void>;
 }
 export const LIMITS = Object.freeze({

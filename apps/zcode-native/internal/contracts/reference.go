@@ -49,22 +49,37 @@ type ReferenceMetadata struct {
 
 // ReferenceContext 是四类上下文引用的结构化载荷；字段按 Kind 生效。
 type ReferenceContext struct {
-	SourcePath     string `json:"sourcePath,omitempty"`
-	StartLine      int    `json:"startLine,omitempty"`
-	EndLine        int    `json:"endLine,omitempty"`
-	SelectedText   string `json:"selectedText,omitempty"`
-	Comment        string `json:"comment,omitempty"`
-	PageURL        string `json:"pageUrl,omitempty"`
-	PageTitle      string `json:"pageTitle,omitempty"`
-	TagName        string `json:"tagName,omitempty"`
-	Role           string `json:"role,omitempty"`
-	AccessibleName string `json:"accessibleName,omitempty"`
-	Selector       string `json:"selector,omitempty"`
-	Text           string `json:"text,omitempty"`
-	SlideIndex     int    `json:"slideIndex,omitempty"`
-	ElementID      string `json:"elementId,omitempty"`
-	SessionID      string `json:"sessionId,omitempty"`
-	Path           string `json:"path,omitempty"`
+	SourcePath     string  `json:"sourcePath,omitempty"`
+	StartLine      int     `json:"startLine,omitempty"`
+	EndLine        int     `json:"endLine,omitempty"`
+	SelectedText   string  `json:"selectedText,omitempty"`
+	Comment        string  `json:"comment,omitempty"`
+	PageURL        string  `json:"pageUrl,omitempty"`
+	PageTitle      string  `json:"pageTitle,omitempty"`
+	TagName        string  `json:"tagName,omitempty"`
+	Role           string  `json:"role,omitempty"`
+	AccessibleName string  `json:"accessibleName,omitempty"`
+	Selector       string  `json:"selector,omitempty"`
+	Text           string  `json:"text,omitempty"`
+	SlideIndex     int     `json:"slideIndex,omitempty"`
+	SlidePart      string  `json:"slidePart,omitempty"`
+	ElementID      string  `json:"elementId,omitempty"`
+	NodeName       string  `json:"nodeName,omitempty"`
+	NodeType       string  `json:"nodeType,omitempty"`
+	NodePath       string  `json:"nodePath,omitempty"`
+	BoundsX        float64 `json:"boundsX,omitempty"`
+	BoundsY        float64 `json:"boundsY,omitempty"`
+	BoundsWidth    float64 `json:"boundsWidth,omitempty"`
+	BoundsHeight   float64 `json:"boundsHeight,omitempty"`
+	ZIndex         int     `json:"zIndex,omitempty"`
+	RowIndex       int     `json:"rowIndex,omitempty"`
+	CellIndex      int     `json:"cellIndex,omitempty"`
+	// SourceFingerprint/TextFingerprint 用于反向打开时判断幻灯片是否已改变；
+	// 二者都采用与上游一致的 sha256:<hex> 形式。
+	SourceFingerprint string `json:"sourceFingerprint,omitempty"`
+	TextFingerprint   string `json:"textFingerprint,omitempty"`
+	SessionID         string `json:"sessionId,omitempty"`
+	Path              string `json:"path,omitempty"`
 	// SourceRowID 与 ContentType 只用于会话选区引用的定位与去重；
 	// 发送尾块仍只序列化 text/path，与上游 userselect 合同一致。
 	SourceRowID int64  `json:"sourceRowId,omitempty"`
@@ -176,7 +191,9 @@ func (r DraftReference) validateContext() error {
 	}
 	for _, field := range []string{context.SelectedText, context.Comment, context.PageURL,
 		context.PageTitle, context.TagName, context.Role, context.AccessibleName,
-		context.Selector, context.Text, context.ElementID, context.SessionID, context.Path} {
+		context.Selector, context.Text, context.SlidePart, context.ElementID, context.NodeName,
+		context.NodeType, context.NodePath, context.SessionID, context.Path,
+		context.SourceFingerprint, context.TextFingerprint} {
 		if len(field) > MaxContextReferenceTextSize {
 			return fmt.Errorf("上下文引用文本超过上限")
 		}
@@ -194,6 +211,25 @@ func (r DraftReference) validateContext() error {
 	case ReferenceKindPptxElement:
 		if strings.TrimSpace(context.SourcePath) == "" || strings.TrimSpace(context.ElementID) == "" {
 			return fmt.Errorf("PPTX 元素引用缺少来源/元素")
+		}
+		if context.SlideIndex < 0 {
+			return fmt.Errorf("PPTX 元素引用页索引非法")
+		}
+		if context.NodeType != "" && !IsValidPptxElementType(PptxElementType(context.NodeType)) {
+			return fmt.Errorf("PPTX 元素引用类型非法")
+		}
+		if !pptxFinite(context.BoundsX, context.BoundsY, context.BoundsWidth, context.BoundsHeight) ||
+			context.BoundsWidth < 0 || context.BoundsHeight < 0 {
+			return fmt.Errorf("PPTX 元素引用矩形非法")
+		}
+		if context.ZIndex < 0 || context.RowIndex < 0 || context.CellIndex < 0 {
+			return fmt.Errorf("PPTX 元素引用层级/单元格坐标非法")
+		}
+		if context.SourceFingerprint != "" && !isSHA256Fingerprint(context.SourceFingerprint) {
+			return fmt.Errorf("PPTX 来源指纹非法")
+		}
+		if context.TextFingerprint != "" && !isSHA256Fingerprint(context.TextFingerprint) {
+			return fmt.Errorf("PPTX 文本指纹非法")
 		}
 	case ReferenceKindSessionSelection:
 		if strings.TrimSpace(context.Text) == "" {
@@ -302,6 +338,20 @@ func fillReferenceDefaults(reference DraftReference) DraftReference {
 		}
 	}
 	return reference
+}
+
+// isSHA256Fingerprint 判断 sha256:<64 位小写 hex> 形式的指纹。
+func isSHA256Fingerprint(value string) bool {
+	const prefix = "sha256:"
+	if !strings.HasPrefix(value, prefix) || len(value) != len(prefix)+64 {
+		return false
+	}
+	for _, r := range value[len(prefix):] {
+		if !((r >= '0' && r <= '9') || (r >= 'a' && r <= 'f')) {
+			return false
+		}
+	}
+	return true
 }
 
 func referenceDedupeKey(reference DraftReference) string {

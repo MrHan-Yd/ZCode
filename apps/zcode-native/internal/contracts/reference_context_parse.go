@@ -197,8 +197,14 @@ func parsePptxBlock(content string) (string, []DraftReference) {
 				RemoteSessionID: item.RemoteSessionID, Source: "pptx-element",
 			},
 			Context: &ReferenceContext{
-				SourcePath: item.SourcePath, SlideIndex: item.SlideIndex,
-				ElementID: item.ElementID, SelectedText: item.SelectedText, Comment: item.Comment,
+				SourcePath: item.SourcePath, SlideIndex: item.SlideIndex, SlidePart: item.SlidePart,
+				ElementID: item.NodeID, NodeName: item.NodeName, NodeType: item.NodeType,
+				NodePath: item.NodePath, Text: item.Text,
+				BoundsX: item.Bounds.X, BoundsY: item.Bounds.Y,
+				BoundsWidth: item.Bounds.Width, BoundsHeight: item.Bounds.Height,
+				ZIndex: item.ZIndex, RowIndex: item.RowIndex, CellIndex: item.CellIndex,
+				SourceFingerprint: item.SourceFingerprint, TextFingerprint: item.TextFingerprint,
+				SelectedText: item.SelectedText, Comment: item.Comment,
 			},
 			CapturedAt: item.CapturedAt,
 		}

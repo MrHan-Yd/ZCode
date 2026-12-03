@@ -229,6 +229,10 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 	preview := app.NewFilePreviewController(fileSource, mediaPreview, pdfium.NewEngine(), platform.NewFileOpener(), notify)
 	officeEngine := office.NewEngine()
 	preview.SetOfficeEngine(officeEngine)
+	// ND27：PPTX 与 Word/Excel 共用内容进程；watch 复用 Host file-watcher，导出走原生保存对话框。
+	preview.SetPresentationEngine(officeEngine)
+	preview.SetFileWatcher(fileWatcher)
+	preview.SetPresentationPDFSaver(presentationPDFSaver{})
 	git := newGitController(hostManager, notify)
 	files.SetChangeSource(git)
 	// ND23 终端：PTY 归 Node terminal 服务；底部/侧栏与后台输出各有独立 owner。

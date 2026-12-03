@@ -259,6 +259,7 @@ func (v *View) releaseCodeViewerTab(tab contracts.SidePaneTab) {
 // releasePreviewRuntimes 释放指定 tab 的图片缓存与播放器；隐藏标签不调用。
 func (v *View) releasePreviewRuntimes(tabID string) {
 	v.releaseOfficeRuntime(tabID)
+	v.releasePptxRuntime(tabID)
 	if entry := v.state.preview.media[tabID]; entry != nil {
 		entry.Close()
 		delete(v.state.preview.media, tabID)

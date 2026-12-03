@@ -38,6 +38,7 @@ await writeFile(
         "@extend-ai/react-docx": "0.8.1",
         "@extend-ai/react-xlsx": "0.16.0",
         "@dukelib/sheets-wasm": "0.1.21",
+        "@aiden0z/pptx-renderer": "1.2.4",
       },
       licenses: ["Apache-2.0", "MIT", "Chromium BSD-3 and third-party notices"],
     },

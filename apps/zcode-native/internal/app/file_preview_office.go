@@ -151,7 +151,8 @@ func (c *FilePreviewController) openOfficeDocument(ctx context.Context, scope co
 }
 
 func classifyOfficeError(err error) contracts.PreviewErrorKind {
-	if errors.Is(err, ports.ErrOfficeEngineUnavailable) {
+	if errors.Is(err, ports.ErrOfficeEngineUnavailable) ||
+		errors.Is(err, ports.ErrPresentationEngineUnavailable) {
 		return contracts.PreviewErrorEngine
 	}
 	message := strings.ToLower(err.Error())

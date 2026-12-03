@@ -75,6 +75,7 @@ type FilePreviewView struct {
 	PDFLinks         []PDFLink
 	PDFLinkError     string
 	Office           OfficePreviewView
+	Presentation     PptxPreviewView
 }
 
 // IsImage 判断快照是否走图片渲染。

@@ -34,7 +34,41 @@ func (v *View) conversationTurnHeader(c *ui.Context, palette theme.Palette, turn
 		TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 }
 
-func (v *View) conversationUserInput(c *ui.Context, palette theme.Palette, row contracts.ConversationRow) {
+func (v *View) conversationUserInput(c *ui.Context, palette theme.Palette, paneID string,
+	row contracts.ConversationRow) {
+	var scope contracts.WorkspaceScope
+	scopeOK := false
+	if v.deps.Layout != nil && paneID != "" {
+		if binding, ok := v.deps.Layout.PaneLayout().Panes[paneID]; ok &&
+			strings.TrimSpace(binding.WorkspaceScope.WorkspacePath) != "" {
+			scope = contracts.WorkspaceScope{
+				WorkspacePath:     binding.WorkspaceScope.WorkspacePath,
+				WorkspaceIdentity: binding.WorkspaceScope.WorkspaceIdentity,
+			}
+			scopeOK = true
+		}
+	}
+	body, epilogue := row.BodyText(), ""
+	if row.EpilogueStart != nil {
+		body, epilogue = splitEpilogue(row.BodyText(), *row.EpilogueStart)
+	}
+	var references []contracts.DraftReference
+	if scopeOK {
+		// 用户消息里可能保留四类上下文尾块；正文只显示可见部分，PPTX 元素引用渲染为可打开 chip。
+		visible, parsed := contracts.ParseContextReferenceBlocks(body, contracts.ReferenceScope{
+			WorkspacePath:     scope.WorkspacePath,
+			WorkspaceIdentity: scope.WorkspaceIdentity,
+		})
+		hasPptx := false
+		for _, reference := range parsed {
+			if reference.Kind == contracts.ReferenceKindPptxElement {
+				hasPptx = true
+			}
+		}
+		if hasPptx {
+			body, references = visible, parsed
+		}
+	}
 	ui.Column(c).FillWidth().
 		Padding(float32(tokens.Space3)).
 		Gap(float32(tokens.Space2)).
@@ -46,13 +80,12 @@ func (v *View) conversationUserInput(c *ui.Context, palette theme.Palette, row c
 					FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
 					Bold().TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 			}
-			body, epilogue := row.BodyText(), ""
-			if row.EpilogueStart != nil {
-				body, epilogue = splitEpilogue(row.BodyText(), *row.EpilogueStart)
-			}
 			v.markdownMessage(c, palette, body)
 			if epilogue != "" {
 				v.epilogue(c, palette, row.RowID, epilogue)
+			}
+			if scopeOK && len(references) > 0 {
+				v.conversationPptxReferenceChips(c, palette, scope, references)
 			}
 			for _, attachment := range row.Attachments {
 				label := "附件 " + attachment.FileName
@@ -62,6 +95,51 @@ func (v *View) conversationUserInput(c *ui.Context, palette theme.Palette, row c
 				v.hint(c, palette, label)
 			}
 		})
+}
+
+// conversationPptxReferenceChips 把消息中的 PPTX 元素引用渲染为可反向打开的 chip。
+func (v *View) conversationPptxReferenceChips(c *ui.Context, palette theme.Palette,
+	scope contracts.WorkspaceScope, references []contracts.DraftReference) {
+	ui.Row(c).FillWidth().Gap(float32(tokens.Space1)).Wrap().Children(func() {
+		for _, reference := range references {
+			if reference.Kind != contracts.ReferenceKindPptxElement || reference.Context == nil {
+				continue
+			}
+			label := fmt.Sprintf("演示元素 · %s · 第 %d 页",
+				contracts.PathLeaf(reference.Context.SourcePath), reference.Context.SlideIndex+1)
+			if controls.Button(c, controls.ButtonOptions{
+				Label: label, ParentRadius: tokens.RadiusMD, Palette: &palette,
+				Tooltip: reference.Context.SelectedText,
+			}) {
+				v.openPptxElementReference(scope, *reference.Context)
+			}
+		}
+	})
+}
+
+func (v *View) openPptxElementReference(scope contracts.WorkspaceScope,
+	context contracts.ReferenceContext) {
+	if v.deps.Preview == nil || v.deps.Layout == nil {
+		return
+	}
+	if !v.deps.Preview.OpenPresentationReference(scope, context.SourcePath,
+		context.SlideIndex, context.SourceFingerprint) {
+		return
+	}
+	sourcePath := contracts.NormalizePathKey(context.SourcePath)
+	workspaceKey := scope.Key()
+	tab := contracts.SidePaneTab{
+		ID:           "code-viewer:" + workspaceKey + ":" + sourcePath,
+		Type:         contracts.SidePaneCodeViewer,
+		WorkspaceKey: workspaceKey,
+		Title:        contracts.PathLeaf(sourcePath),
+		SourcePath:   sourcePath,
+		SourceType:   contracts.PreviewSourcePptx,
+	}
+	if task, ok := v.deps.Workspaces.ActiveTask(workspaceKey); ok {
+		tab.OwnerTaskID = task.TaskID
+	}
+	v.deps.Layout.OpenSidePaneTab(workspaceKey, tab)
 }
 
 func (v *View) epilogue(c *ui.Context, palette theme.Palette, rowID int64, epilogue string) {

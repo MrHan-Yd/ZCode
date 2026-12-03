@@ -252,7 +252,7 @@ func sidePanePlaceholder(tabType contracts.SidePaneTabType) string {
 	case contracts.SidePaneBrowser, contracts.SidePaneBrowserUse:
 		return "浏览器与 CDP 随 ND28。"
 	case contracts.SidePaneCodeViewer:
-		return "从左侧文件视图打开文件；PDF/Office/PPTX 富内容随 ND25–ND27。"
+		return "从左侧文件视图打开文件。"
 	case contracts.SidePanePlanDetail:
 		return "计划详情随 ND29。"
 	case contracts.SidePaneWorkflowRun, contracts.SidePaneWorkflowRunDir,

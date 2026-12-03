@@ -43,6 +43,8 @@ type previewViewState struct {
 	pdfLinkPending map[string]string
 	// ND26 Office：只读阅读 runtime 按 tab 隔离，不保存工作表选择事实。
 	office map[string]*officeViewRuntime
+	// ND27 PPTX：滚动、页码输入、缩略图缓存、元素/文字选区与评论草稿按 tab 隔离。
+	pptx map[string]*pptxViewRuntime
 }
 
 func newPreviewViewState() previewViewState {
@@ -66,6 +68,7 @@ func newPreviewViewState() previewViewState {
 		pdfCopyPending: map[string]string{},
 		pdfLinkPending: map[string]string{},
 		office:         map[string]*officeViewRuntime{},
+		pptx:           map[string]*pptxViewRuntime{},
 	}
 }
 
@@ -272,7 +275,7 @@ func (v *View) previewBody(c *ui.Context, palette theme.Palette, tab contracts.S
 	case contracts.PreviewSourceOffice:
 		v.previewOfficePanel(c, palette, tab, view)
 	case contracts.PreviewSourcePptx:
-		v.hint(c, palette, "PPTX 预览、元素引用与导出随 ND27。")
+		v.previewPptxPanel(c, palette, tab, view)
 	case contracts.PreviewSourcePatch, contracts.PreviewSourceMultiFileDiff:
 		v.hint(c, palette, "补丁与多文件 diff 来自会话工具结果，随后续内容视图接线。")
 	default:

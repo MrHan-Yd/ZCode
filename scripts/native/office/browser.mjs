@@ -229,6 +229,132 @@ export class OfficeBrowser {
     }
   }
 
+  async openPptx(data, sourcePath, signal) {
+    if (signal?.aborted) throw new Error("Office 请求已取消");
+    await this.#ready();
+    if (signal?.aborted) throw new Error("Office 请求已取消");
+    const context = await this.#browser.newContext({
+      viewport: { width: 1600, height: 1200 },
+      deviceScaleFactor: 1,
+      acceptDownloads: false,
+      serviceWorkers: "block",
+    });
+    if (signal?.aborted) { await context.close(); throw new Error("Office 请求已取消"); }
+    const onAbort = () => {
+      void context.close();
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+    try {
+      const page = await context.newPage();
+      const blocked = [];
+      await context.route("**/*", async (route) => {
+        const request = route.request();
+        const url = new URL(request.url());
+        const local =
+          url.origin === this.#origin &&
+          (url.pathname === "/" ||
+            url.pathname === "/index.html" ||
+            url.pathname.startsWith("/assets/"));
+        if (
+          !local ||
+          (request.isNavigationRequest() && url.pathname !== "/" && url.pathname !== "/index.html")
+        ) {
+          blocked.push(url.protocol);
+          await route.abort();
+          return;
+        }
+        await route.continue();
+      });
+      await context.routeWebSocket("**/*", (socket) => socket.close());
+      page.on("popup", (popup) => void popup.close());
+      page.on("download", (download) => void download.cancel());
+      await page.goto(this.#origin, { waitUntil: "load", timeout: 60_000 });
+      await page.waitForFunction(() => Boolean(window.__office), null, { timeout: 60_000 });
+      const model = await page.evaluate(
+        ({ base64, name }) => window.__office.openPptx(base64, name),
+        { base64: Buffer.from(data).toString("base64"), name: sourcePath },
+      );
+      const renderPageOnce = async (index, scale, measure, renderSignal) => {
+        if (renderSignal?.aborted) throw new Error("Office 请求已取消");
+        const abortRender = () => {
+          void context.close();
+        };
+        renderSignal?.addEventListener("abort", abortRender, { once: true });
+        try {
+          const result = await page.evaluate(
+            ({ pageIndex, pageScale, shouldMeasure }) =>
+              window.__office.renderPptxPage(pageIndex, pageScale, shouldMeasure),
+            { pageIndex: index, pageScale: scale, shouldMeasure: measure },
+          );
+          if (
+            !result ||
+            !Number.isInteger(result.width) ||
+            !Number.isInteger(result.height) ||
+            result.width <= 0 ||
+            result.height <= 0 ||
+            result.width > 8192 ||
+            result.height > 8192 ||
+            result.width * result.height > 24_000_000
+          ) {
+            throw new Error("PPTX 页面位图超过上限");
+          }
+          const png = await page
+            .locator('[data-office-pptx-capture="1"]')
+            .screenshot({ type: "png", timeout: 60_000 });
+          if (renderSignal?.aborted) throw new Error("Office 请求已取消");
+          return { ...result, png: png.toString("base64") };
+        } finally {
+          renderSignal?.removeEventListener("abort", abortRender);
+          await page.evaluate(() => window.__office.clearPptxRenderSurface()).catch(() => {});
+        }
+      };
+      const exportPdfOnce = async (exportSignal) => {
+        if (exportSignal?.aborted) throw new Error("Office 请求已取消");
+        const abortExport = () => {
+          void context.close();
+        };
+        exportSignal?.addEventListener("abort", abortExport, { once: true });
+        try {
+          await page.evaluate(() => window.__office.exportPptxPdf());
+          if (exportSignal?.aborted) throw new Error("Office 请求已取消");
+          const pdf = await page.pdf({
+            printBackground: true,
+            preferCSSPageSize: true,
+            margin: { top: "0", bottom: "0", left: "0", right: "0" },
+          });
+          if (exportSignal?.aborted) throw new Error("Office 请求已取消");
+          return pdf;
+        } finally {
+          exportSignal?.removeEventListener("abort", abortExport);
+          await page.evaluate(() => window.__office.clearPptxPdfExport()).catch(() => {});
+        }
+      };
+      let renderTail = Promise.resolve();
+      const serialize = (run) => {
+        // 同一文档的截图与 PDF 导出共享 page，必须串行。
+        const result = renderTail.then(run);
+        renderTail = result.catch(() => {});
+        return result;
+      };
+      return {
+        model,
+        blocked,
+        renderPage(index, scale, measure, renderSignal) {
+          return serialize(() => renderPageOnce(index, scale, measure, renderSignal));
+        },
+        exportPdf(exportSignal) {
+          return serialize(() => exportPdfOnce(exportSignal));
+        },
+        async close() { await context.close(); },
+      };
+    } catch (error) {
+      await context.close();
+      throw error;
+    } finally {
+      signal?.removeEventListener("abort", onAbort);
+    }
+  }
+
   async close() {
     if (this.#closing) return this.#closing;
     this.#generation += 1;

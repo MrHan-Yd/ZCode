@@ -13,14 +13,17 @@ import (
 // 文本、图片或媒体；文本切片、行选区与评论按 workspace identity + 路径隔离。
 // 不写文件，也不把预览变成编辑器。
 type FilePreviewController struct {
-	source       ports.FileBrowserSource
-	mediaSource  ports.MediaPreviewSource
-	pdfEngine    ports.PDFEngine
-	officeEngine ports.OfficeEngine
-	opener       ports.FileOpener
-	notify       func()
-	ctx          context.Context
-	cancel       context.CancelFunc
+	source             ports.FileBrowserSource
+	mediaSource        ports.MediaPreviewSource
+	pdfEngine          ports.PDFEngine
+	officeEngine       ports.OfficeEngine
+	presentationEngine ports.PresentationEngine
+	presentationSaver  ports.PresentationPDFSaver
+	fileWatcher        ports.FileTreeWatcher
+	opener             ports.FileOpener
+	notify             func()
+	ctx                context.Context
+	cancel             context.CancelFunc
 
 	mu       sync.Mutex
 	previews map[string]*filePreviewState
@@ -84,6 +87,14 @@ type filePreviewState struct {
 	pdfRestorePage int
 	pdfRestoreZoom float64
 	office         *officePreviewState
+	presentation   *presentationPreviewState
+	// pptx 引用跳转与 watch 重试跨 load 代际保留，直到文档成功接纳。
+	pptxRefPage        int
+	pptxRefFingerprint string
+	pptxRestorePage    int
+	pptxRestoreZoom    int
+	pptxWatchReload    bool
+	pptxRetryLeft      int
 }
 
 // NewFilePreviewController 构造预览控制器；source 为 nil 时视图显示不可用。
@@ -172,9 +183,10 @@ func (s *filePreviewState) needsLoadLocked() bool {
 		return !s.pdfReady && !s.pdfLoading
 	case contracts.PreviewSourceOffice:
 		return s.office == nil
-	case contracts.PreviewSourcePptx,
-		contracts.PreviewSourcePatch, contracts.PreviewSourceMultiFileDiff:
-		// PPTX 随 ND27；patch/diff 内容来自会话工具结果，本轮不读磁盘。
+	case contracts.PreviewSourcePptx:
+		return s.presentation == nil
+	case contracts.PreviewSourcePatch, contracts.PreviewSourceMultiFileDiff:
+		// patch/diff 内容来自会话工具结果，本轮不读磁盘。
 		return false
 	default:
 		return !s.loaded && !s.loading
@@ -198,6 +210,10 @@ func (s *filePreviewState) resetLoadedLocked() {
 	s.releaseMediaLocked()
 	s.releasePDFLocked()
 	s.releaseOfficeLocked()
+	s.releasePresentationLocked()
+	s.pptxRefPage, s.pptxRefFingerprint = 0, ""
+	s.pptxRestorePage, s.pptxRestoreZoom = 0, 0
+	s.pptxWatchReload, s.pptxRetryLeft = false, 0
 	s.pdfRestorePage = 0
 	s.pdfRestoreZoom = 0
 }
@@ -223,6 +239,7 @@ func (c *FilePreviewController) CloseSource(scopeKey string, sourceType contract
 		previewID = state.media.PreviewID
 		state.releasePDFLocked()
 		state.releaseOfficeLocked()
+		state.releasePresentationLocked()
 	}
 	c.mu.Unlock()
 	c.releaseMediaLease(previewID)
@@ -249,6 +266,7 @@ func (c *FilePreviewController) CloseWorkspace(scopeKey string) {
 		}
 		state.releasePDFLocked()
 		state.releaseOfficeLocked()
+		state.releasePresentationLocked()
 		delete(c.previews, key)
 		removed = true
 	}
@@ -280,6 +298,7 @@ func (c *FilePreviewController) Close() {
 		}
 		state.releasePDFLocked()
 		state.releaseOfficeLocked()
+		state.releasePresentationLocked()
 	}
 	c.mu.Unlock()
 	c.cancel()
@@ -310,9 +329,14 @@ func (c *FilePreviewController) ReloadSource(scopeKey string, sourceType contrac
 	if state.sourceType == contracts.PreviewSourcePDF && state.pdfReady {
 		restorePage, restoreZoom = state.pdfPage, state.pdfZoom
 	}
+	if state.sourceType == contracts.PreviewSourcePptx && state.presentation != nil && state.presentation.ready {
+		state.pptxRestorePage = state.presentation.page
+		state.pptxRestoreZoom = state.presentation.zoomPercent
+	}
 	state.releaseMediaLocked()
 	state.releasePDFLocked()
 	state.releaseOfficeLocked()
+	state.releasePresentationLocked()
 	state.pdfRestorePage = restorePage
 	state.pdfRestoreZoom = restoreZoom
 	c.mu.Unlock()
@@ -334,8 +358,9 @@ func (c *FilePreviewController) load(state *filePreviewState, force bool) {
 		c.loadPDF(state, force)
 	case contracts.PreviewSourceOffice:
 		c.loadOffice(state, force)
-	case contracts.PreviewSourcePptx,
-		contracts.PreviewSourcePatch, contracts.PreviewSourceMultiFileDiff:
+	case contracts.PreviewSourcePptx:
+		c.loadPresentation(state, force)
+	case contracts.PreviewSourcePatch, contracts.PreviewSourceMultiFileDiff:
 		c.fireNotify()
 	default:
 		c.loadText(state, force)
@@ -361,27 +386,5 @@ func (c *FilePreviewController) fireNotify() {
 	c.mu.Unlock()
 	if notify != nil {
 		notify()
-	}
-}
-
-func previewKey(scopeKey string, sourceType contracts.PreviewSourceType, path string) string {
-	return scopeKey + "\x00" + string(sourceType) + "\x00" + contracts.NormalizePathKey(path)
-}
-
-// clampSelectionLocked 把选区限制在已加载行数内，并保证 start<=end。
-func (s *filePreviewState) clampSelectionLocked() {
-	lineCount := s.text.LineCount()
-	if lineCount == 0 {
-		s.selectionStart, s.selectionEnd = 0, 0
-		return
-	}
-	if s.selectionStart > lineCount {
-		s.selectionStart = lineCount
-	}
-	if s.selectionEnd > lineCount {
-		s.selectionEnd = lineCount
-	}
-	if s.selectionStart > s.selectionEnd {
-		s.selectionStart, s.selectionEnd = s.selectionEnd, s.selectionStart
 	}
 }

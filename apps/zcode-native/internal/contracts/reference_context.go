@@ -129,18 +129,36 @@ func appendOptionalLine(lines *[]string, label, value string) {
 	}
 }
 
+type persistedPptxBounds struct {
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	Width  float64 `json:"width"`
+	Height float64 `json:"height"`
+}
+
 type persistedPptxReference struct {
-	ID                string `json:"id"`
-	WorkspacePath     string `json:"workspacePath,omitempty"`
-	WorkspaceIdentity string `json:"workspaceIdentity,omitempty"`
-	RemoteSessionID   string `json:"remoteSessionId,omitempty"`
-	SourcePath        string `json:"sourcePath"`
-	SourceTitle       string `json:"sourceTitle,omitempty"`
-	SlideIndex        int    `json:"slideIndex"`
-	ElementID         string `json:"elementId"`
-	SelectedText      string `json:"selectedText,omitempty"`
-	Comment           string `json:"comment,omitempty"`
-	CapturedAt        int64  `json:"capturedAt,omitempty"`
+	ID                string              `json:"id"`
+	WorkspacePath     string              `json:"workspacePath,omitempty"`
+	WorkspaceIdentity string              `json:"workspaceIdentity,omitempty"`
+	RemoteSessionID   string              `json:"remoteSessionId,omitempty"`
+	SourcePath        string              `json:"sourcePath"`
+	SourceTitle       string              `json:"sourceTitle,omitempty"`
+	SlideIndex        int                 `json:"slideIndex"`
+	SlidePart         string              `json:"slidePart,omitempty"`
+	NodeID            string              `json:"nodeId,omitempty"`
+	NodePath          string              `json:"nodePath,omitempty"`
+	NodeName          string              `json:"nodeName,omitempty"`
+	NodeType          string              `json:"nodeType,omitempty"`
+	Text              string              `json:"text,omitempty"`
+	Bounds            persistedPptxBounds `json:"bounds"`
+	ZIndex            int                 `json:"zIndex,omitempty"`
+	RowIndex          int                 `json:"rowIndex,omitempty"`
+	CellIndex         int                 `json:"cellIndex,omitempty"`
+	SourceFingerprint string              `json:"sourceFingerprint,omitempty"`
+	SelectedText      string              `json:"selectedText,omitempty"`
+	Comment           string              `json:"comment,omitempty"`
+	TextFingerprint   string              `json:"textFingerprint,omitempty"`
+	CapturedAt        int64               `json:"capturedAt,omitempty"`
 }
 
 func buildPptxBlock(references []DraftReference) string {
@@ -155,9 +173,15 @@ func buildPptxBlock(references []DraftReference) string {
 			WorkspaceIdentity: reference.Metadata.WorkspaceIdentity,
 			RemoteSessionID:   reference.Metadata.RemoteSessionID,
 			SourcePath:        context.SourcePath, SourceTitle: reference.Label,
-			SlideIndex: context.SlideIndex, ElementID: context.ElementID,
-			SelectedText: context.SelectedText, Comment: context.Comment,
-			CapturedAt: reference.CapturedAt,
+			SlideIndex: context.SlideIndex, SlidePart: context.SlidePart,
+			NodeID: context.ElementID, NodePath: context.NodePath, NodeName: context.NodeName,
+			NodeType: context.NodeType, Text: context.Text,
+			Bounds: persistedPptxBounds{X: context.BoundsX, Y: context.BoundsY,
+				Width: context.BoundsWidth, Height: context.BoundsHeight},
+			ZIndex: context.ZIndex, RowIndex: context.RowIndex, CellIndex: context.CellIndex,
+			SourceFingerprint: context.SourceFingerprint,
+			SelectedText:      context.SelectedText, Comment: context.Comment,
+			TextFingerprint: context.TextFingerprint, CapturedAt: reference.CapturedAt,
 		})
 	}
 	body, err := json.MarshalIndent(payload, "", "  ")

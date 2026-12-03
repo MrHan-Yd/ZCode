@@ -74,6 +74,7 @@ func (c *FilePreviewController) ViewSource(scopeKey string, sourceType contracts
 		PDFLinks:         append([]contracts.PDFLink(nil), state.pdfLinks...),
 		PDFLinkError:     state.pdfLinkErr,
 		Office:           state.officeViewLocked(),
+		Presentation:     state.presentationViewLocked(),
 	}
 }
 

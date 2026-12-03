@@ -237,7 +237,7 @@ func TestPreviewRoutesPendingSources(t *testing.T) {
 	view.openFilePreview(scope, scope.WorkspacePath+"/doc.pdf", 0)
 	waitWorkbenchText(t, tester, "该文件不支持此预览。")
 	view.openFilePreview(scope, scope.WorkspacePath+"/deck.pptx", 0)
-	waitWorkbenchText(t, tester, "PPTX 预览、元素引用与导出随 ND27。")
+	waitWorkbenchText(t, tester, "PPTX 内容引擎未安装。")
 }
 
 func TestPreviewSVGImageRenders(t *testing.T) {
