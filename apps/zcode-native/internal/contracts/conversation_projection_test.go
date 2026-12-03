@@ -95,3 +95,71 @@ func TestConversationProjectionRejectsInvalidSnapshot(t *testing.T) {
 		t.Fatal("缺基线增量应拒绝")
 	}
 }
+
+func TestConversationProjectionWorkflowRuns(t *testing.T) {
+	projection := &ConversationProjection{}
+	changed, err := projection.ApplyFrame(snapshotFrame(`{
+		"protocolVersion":1,"sessionId":"s1","logEpoch":"e1","seq":10,"revision":1,
+		"control":{"canStop":false},"inputRouting":{"mode":"startNow"},"config":{"followupMode":"queue"},
+		"queue":{"items":[],"autoDrain":true},"rows":{"window":[]},
+		"workflowRuns":{"revision":1,"runs":[{
+			"runId":"r1","status":"running","usage":{"spentTokens":1,"nodesUsed":1},
+			"actors":[{"siteId":"a","ordinal":1,"status":"running"}],
+			"nodes":[{"siteId":"n","ordinal":1,"phase":"executing"}],
+			"reports":[{"siteId":"rep","ordinal":1,"preview":"x"}],
+			"lastEventSequence":4}]}}`))
+	if err != nil || !changed {
+		t.Fatalf("snapshot 应生效: %v", err)
+	}
+	if projection.WorkflowRuns == nil || projection.WorkflowRuns.Revision != 1 ||
+		len(projection.WorkflowRuns.Runs) != 1 {
+		t.Fatalf("workflowRuns 未解析: %+v", projection.WorkflowRuns)
+	}
+
+	changed, err = projection.ApplyFrame(deltaFrame(`{"op":"workflowRun.updated","runId":"r1","revision":2,
+		"run":{"status":"completed","lastEventSequence":6},
+		"cleared":["pendingQuestions"],
+		"removedActors":[{"siteId":"a","ordinal":1}],
+		"actors":[{"siteId":"b","ordinal":1,"status":"completed"}],
+		"nodes":[{"siteId":"n","ordinal":1,"phase":"settled","outcome":"ok"}]}`, 11))
+	if err != nil || !changed {
+		t.Fatalf("run 增量应生效: %v %v", changed, err)
+	}
+	run := projection.WorkflowRuns.Runs[0]
+	if projection.WorkflowRuns.Revision != 2 || run.Status != "completed" ||
+		len(run.Actors) != 1 || run.Actors[0].SiteID != "b" ||
+		len(run.Nodes) != 1 || run.Nodes[0].Phase != "settled" {
+		t.Fatalf("run 增量归并错误: %+v", run)
+	}
+
+	changed, err = projection.ApplyFrame(deltaFrame(`{"op":"workflowRun.updated","runId":"r2","revision":3,
+		"run":{"runId":"r2","status":"pending","usage":{"spentTokens":0,"nodesUsed":0},"lastEventSequence":0}}`, 12))
+	if err != nil || !changed {
+		t.Fatalf("birth 增量应生效: %v %v", changed, err)
+	}
+	if len(projection.WorkflowRuns.Runs) != 2 {
+		t.Fatalf("birth 后应有两条 run: %+v", projection.WorkflowRuns.Runs)
+	}
+
+	changed, err = projection.ApplyFrame(deltaFrame(`{"op":"workflowRun.removed","runId":"r2","revision":4}`, 13))
+	if err != nil || !changed {
+		t.Fatalf("removal 增量应生效: %v %v", changed, err)
+	}
+	if len(projection.WorkflowRuns.Runs) != 1 || projection.WorkflowRuns.Revision != 4 {
+		t.Fatalf("removal 归并错误: %+v", projection.WorkflowRuns)
+	}
+
+	if _, err := projection.ApplyFrame(deltaFrame(`{"op":"workflowRun.updated","runId":"r1","run":{"status":"running"}}`, 14)); err == nil {
+		t.Fatal("缺 revision 的 run 增量应拒绝")
+	}
+
+	changed, err = projection.ApplyFrame(deltaFrame(`{"op":"state.updated","patch":{"revision":9,
+		"workflowRuns":{"revision":9,"runs":[]}}}`, 15))
+	if err != nil || !changed {
+		t.Fatalf("state.updated 整键替换应生效: %v %v", changed, err)
+	}
+	if projection.WorkflowRuns == nil || len(projection.WorkflowRuns.Runs) != 0 ||
+		projection.WorkflowRuns.Revision != 9 {
+		t.Fatalf("workflowRuns 整键替换错误: %+v", projection.WorkflowRuns)
+	}
+}

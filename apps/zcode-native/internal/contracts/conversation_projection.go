@@ -37,81 +37,8 @@ type ConversationProjection struct {
 	Usage Usage
 	// ActiveWorks 是前台执行事实；stop 的 expectedForegroundExecutionId 来源。
 	ActiveWorks []ActiveWork
-}
-
-type conversationFrameWire struct {
-	Topic          string `json:"topic"`
-	SubscriptionID string `json:"subscriptionId"`
-	FromSeq        int64  `json:"fromSeq"`
-	ToSeq          int64  `json:"toSeq"`
-	Payload        struct {
-		Kind     string            `json:"kind"`
-		Snapshot json.RawMessage   `json:"snapshot"`
-		Deltas   []json.RawMessage `json:"deltas"`
-	} `json:"payload"`
-}
-
-type conversationSnapshotWire struct {
-	ProtocolVersion int    `json:"protocolVersion"`
-	SessionID       string `json:"sessionId"`
-	LogEpoch        string `json:"logEpoch"`
-	Seq             int64  `json:"seq"`
-	Revision        int64  `json:"revision"`
-	Control         struct {
-		CanStop     bool            `json:"canStop"`
-		ActiveWorks json.RawMessage `json:"activeWorks"`
-	} `json:"control"`
-	InputRouting struct {
-		Mode       string `json:"mode"`
-		ReasonCode string `json:"reasonCode"`
-	} `json:"inputRouting"`
-	Config       json.RawMessage `json:"config"`
-	Availability json.RawMessage `json:"availability"`
-	Usage        json.RawMessage `json:"usage"`
-	Goal         json.RawMessage `json:"goal"`
-	Plan         json.RawMessage `json:"plan"`
-	Subagents    json.RawMessage `json:"subagents"`
-	Queue        queueWire       `json:"queue"`
-	Rows         struct {
-		Window     []json.RawMessage `json:"window"`
-		TotalCount int64             `json:"totalCount"`
-		FirstRowID *int64            `json:"firstRowId"`
-	} `json:"rows"`
-	PendingInteractions    json.RawMessage `json:"pendingInteractions"`
-	WorkspaceHookAdmission json.RawMessage `json:"workspaceHookAdmission"`
-	SharedContextImport    json.RawMessage `json:"sharedContextImport"`
-}
-
-type conversationDeltaWire struct {
-	Op  string          `json:"op"`
-	Row json.RawMessage `json:"row"`
-	// row.removed：删除 rowId >= FromRowID 的已加载行。
-	FromRowID *int64 `json:"fromRowId"`
-	// row.delta：仅允许四条流式路径。
-	RowID  *int64 `json:"rowId"`
-	Path   string `json:"path"`
-	Append string `json:"append"`
-	Patch  *struct {
-		Revision *int64 `json:"revision"`
-		Control  *struct {
-			CanStop     bool            `json:"canStop"`
-			ActiveWorks json.RawMessage `json:"activeWorks"`
-		} `json:"control"`
-		InputRouting *struct {
-			Mode       string `json:"mode"`
-			ReasonCode string `json:"reasonCode"`
-		} `json:"inputRouting"`
-		Config                 json.RawMessage `json:"config"`
-		Availability           json.RawMessage `json:"availability"`
-		Usage                  json.RawMessage `json:"usage"`
-		Goal                   json.RawMessage `json:"goal"`
-		Plan                   json.RawMessage `json:"plan"`
-		Subagents              json.RawMessage `json:"subagents"`
-		Queue                  *queueWire      `json:"queue"`
-		PendingInteractions    json.RawMessage `json:"pendingInteractions"`
-		WorkspaceHookAdmission json.RawMessage `json:"workspaceHookAdmission"`
-		SharedContextImport    json.RawMessage `json:"sharedContextImport"`
-	} `json:"patch"`
+	// WorkflowRuns 是 dwf run 的实时运行态；nil 表示旧 CLI 未携带该键。
+	WorkflowRuns *WorkflowRunsState
 }
 
 // ApplyFrame 应用一个逻辑帧；返回是否改变了命令层状态。
@@ -218,6 +145,10 @@ func (p *ConversationProjection) applySnapshot(raw json.RawMessage, toSeq int64)
 	if err != nil {
 		return false, err
 	}
+	workflowRuns, err := ParseWorkflowRunsState(snapshot.WorkflowRuns)
+	if err != nil {
+		return false, err
+	}
 	p.State = merged
 	p.Interactions = interactions
 	p.HookAdmission = admission
@@ -229,6 +160,7 @@ func (p *ConversationProjection) applySnapshot(raw json.RawMessage, toSeq int64)
 	p.Subagents = subagents
 	p.Usage = usage
 	p.ActiveWorks = activeWorks
+	p.WorkflowRuns = workflowRuns
 	p.Rows = rows
 	p.RowsTotalCount = totalCount
 	p.RowsFirstRowID = firstRowID
@@ -345,10 +277,33 @@ func (p *ConversationProjection) applyDelta(raw json.RawMessage) (bool, error) {
 			p.SharedContextImport = sharedContext
 			changed = true
 		}
+		if delta.Patch.WorkflowRuns != nil {
+			workflowRuns, err := ParseWorkflowRunsState(delta.Patch.WorkflowRuns)
+			if err != nil {
+				return false, err
+			}
+			p.WorkflowRuns = workflowRuns
+			changed = true
+		}
 		if !changed {
 			return false, nil
 		}
 		p.State = MergeSessionCommandState(&p.State, next)
+		return true, nil
+	case "workflowRun.updated", "workflowRun.removed":
+		if delta.Revision == nil {
+			return false, fmt.Errorf("workflow run 增量缺少 revision")
+		}
+		parsed, err := ParseWorkflowRunDelta(delta.Op, delta.RunID, *delta.Revision,
+			delta.Run, delta.Cleared, delta.RemovedActors, delta.RemovedNodes, delta.Actors, delta.Nodes)
+		if err != nil {
+			return false, err
+		}
+		next, err := ApplyWorkflowRunDelta(p.WorkflowRuns, parsed)
+		if err != nil {
+			return false, err
+		}
+		p.WorkflowRuns = next
 		return true, nil
 	case "row.appended":
 		if len(delta.Row) == 0 {

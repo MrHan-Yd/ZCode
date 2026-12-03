@@ -47,38 +47,6 @@ var (
 	ErrPendingCommandNotReplayable = errors.New("命令不可重放")
 )
 
-// SubmitRequest 是一次 composer 提交的冻结输入。
-type SubmitRequest struct {
-	Target            contracts.AttachmentTarget
-	Text              string
-	Attachments       []contracts.AttachmentRef
-	Intent            contracts.SubmissionIntent
-	RequestedDelivery contracts.Delivery
-	HeldQueue         *contracts.HeldQueueDecision
-	// ContextRefs 是导入分享 handover；最多 1 条，正文由 runtime provenance 解析。
-	ContextRefs []contracts.SharedContextRef
-}
-
-// SubmitOutcome 是提交结论；UI 只读该快照。
-type SubmitOutcome struct {
-	Status       SubmitStatus
-	SessionID    string
-	CommandID    string
-	Delivery     contracts.Delivery
-	ReasonCode   string
-	Message      string
-	QueueItemIDs []string
-	Recovery     bool
-	// Disposition 是 editUserQuery 的服务端裁决（rewind/fork/blocked）。
-	Disposition string
-	// Applied 是 applyFileRewind 是否已执行。
-	Applied bool
-	// Response 是 applyFileRewind 的人类可读结论。
-	Response string
-	// Preview 是回滚预检（applyFileRewind ACK 携带）。
-	Preview *contracts.FileRewindPreview
-}
-
 // SessionCommandController 是窗口内命令提交与待对账账本的唯一 owner。
 //
 // 提交前先落账本，传输错误按结果未知处理；create 与 send 的 ACK 分开处理；
@@ -102,7 +70,9 @@ type SessionCommandController struct {
 	projections map[string]*contracts.ConversationProjection
 	watchers    map[string]context.CancelFunc
 	last        map[string]SubmitOutcome
-	closed      bool
+	// orchestrationStates 是 ND29 的只读查询缓存，按 sessionId 隔离。
+	orchestrationStates map[string]contracts.OrchestrationStateResult
+	closed              bool
 }
 
 // NewSessionCommandController 构造控制器；gateway/store 可为 nil（降级运行）。
@@ -113,18 +83,19 @@ func NewSessionCommandController(gateway ports.CommandGateway, store ports.Pendi
 		queries = candidate
 	}
 	return &SessionCommandController{
-		gateway:     gateway,
-		queries:     queries,
-		store:       store,
-		notify:      notify,
-		now:         now,
-		newID:       func() string { return newUUIDv7(now()) },
-		clientID:    "client-" + newUUIDv7(now()),
-		states:      make(map[string]contracts.SessionCommandState),
-		pending:     make(map[string]contracts.PendingCommand),
-		projections: make(map[string]*contracts.ConversationProjection),
-		watchers:    make(map[string]context.CancelFunc),
-		last:        make(map[string]SubmitOutcome),
+		gateway:             gateway,
+		queries:             queries,
+		store:               store,
+		notify:              notify,
+		now:                 now,
+		newID:               func() string { return newUUIDv7(now()) },
+		clientID:            "client-" + newUUIDv7(now()),
+		states:              make(map[string]contracts.SessionCommandState),
+		pending:             make(map[string]contracts.PendingCommand),
+		projections:         make(map[string]*contracts.ConversationProjection),
+		watchers:            make(map[string]context.CancelFunc),
+		last:                make(map[string]SubmitOutcome),
+		orchestrationStates: make(map[string]contracts.OrchestrationStateResult),
 	}
 }
 
@@ -252,6 +223,12 @@ func (c *SessionCommandController) Submit(ctx context.Context, req SubmitRequest
 		if err := reference.Validate(); err != nil {
 			return SubmitOutcome{}, err
 		}
+	}
+	if req.OrchestrationInput != "" && !contracts.IsValidOrchestrationInputMode(req.OrchestrationInput) {
+		return SubmitOutcome{}, fmt.Errorf("非法编排输入语义 %q", req.OrchestrationInput)
+	}
+	if err := req.Intent.Validate(); err != nil {
+		return SubmitOutcome{}, err
 	}
 	c.mu.Lock()
 	if c.closed {

@@ -25,7 +25,7 @@ func (c *SessionCommandController) CreateSession(ctx context.Context, target con
 	}
 	var config *contracts.CreateSessionConfig
 	if intent != nil {
-		if err := intent.ModelSelection.Validate(); err != nil {
+		if err := intent.Validate(); err != nil {
 			return SubmitOutcome{}, err
 		}
 		planEnabled := intent.PlanEnabled
@@ -33,10 +33,13 @@ func (c *SessionCommandController) CreateSession(ctx context.Context, target con
 			ModelSelection: &intent.ModelSelection,
 			Mode:           intent.Mode,
 			PlanEnabled:    &planEnabled,
+			Orchestration:  intent.Orchestration,
 		}
 	}
 	envelope, err := c.buildEnvelope(target, contracts.CommandCreateSession, contracts.CreateSessionPayload{
-		WorkspaceID: scope, Config: config,
+		WorkspaceID:            scope,
+		Config:                 config,
+		DynamicWorkflowEnabled: intent != nil && intent.DynamicWorkflowEnabled,
 	}, nil, nil)
 	if err != nil {
 		return SubmitOutcome{}, err
@@ -71,9 +74,14 @@ func (c *SessionCommandController) submitNewSession(ctx context.Context, scope s
 		ModelSelection: &selection,
 		Mode:           req.Intent.Mode,
 		PlanEnabled:    &planEnabled,
+		Orchestration:  req.Intent.Orchestration,
 	}
 	withFirstInput := len(req.Attachments) == 0
-	createPayload := contracts.CreateSessionPayload{WorkspaceID: scope, Config: config}
+	createPayload := contracts.CreateSessionPayload{
+		WorkspaceID:            scope,
+		Config:                 config,
+		DynamicWorkflowEnabled: req.Intent.DynamicWorkflowEnabled,
+	}
 	if withFirstInput {
 		createPayload.FirstInput = &contracts.CreateSessionFirstInput{
 			Text:           req.Text,
@@ -121,11 +129,12 @@ func (c *SessionCommandController) submitCreatedSessionSend(ctx context.Context,
 	selection := req.Intent.ModelSelection
 	planEnabled := req.Intent.PlanEnabled
 	payload := contracts.SendTextPayload{
-		Text:           req.Text,
-		Attachments:    req.Attachments,
-		ModelSelection: &selection,
-		Mode:           req.Intent.Mode,
-		PlanEnabled:    &planEnabled,
+		Text:               req.Text,
+		Attachments:        req.Attachments,
+		ModelSelection:     &selection,
+		Mode:               req.Intent.Mode,
+		PlanEnabled:        &planEnabled,
+		OrchestrationInput: req.OrchestrationInput,
 	}
 	target := req.Target
 	target.SessionID = created.SessionID
@@ -143,11 +152,12 @@ func (c *SessionCommandController) submitCreatedSessionSend(ctx context.Context,
 
 func (c *SessionCommandController) submitSendText(ctx context.Context, scope string, req SubmitRequest, delivery contracts.Delivery) SubmitOutcome {
 	payload := contracts.SendTextPayload{
-		Text:           req.Text,
-		Attachments:    req.Attachments,
-		ModelSelection: &req.Intent.ModelSelection,
-		Mode:           req.Intent.Mode,
-		PlanEnabled:    planBool(req.Intent.PlanEnabled),
+		Text:               req.Text,
+		Attachments:        req.Attachments,
+		ModelSelection:     &req.Intent.ModelSelection,
+		Mode:               req.Intent.Mode,
+		PlanEnabled:        planBool(req.Intent.PlanEnabled),
+		OrchestrationInput: req.OrchestrationInput,
 	}
 	if len(req.ContextRefs) > 0 {
 		payload.ContextRefs = append([]contracts.SharedContextRef(nil), req.ContextRefs...)
@@ -278,6 +288,12 @@ func outcomeForAck(envelope contracts.CommandEnvelope, ack contracts.CommandAck)
 		if delivery := ack.Result.InputDelivery(); delivery != "" {
 			outcome.Delivery = delivery
 		}
+		if ack.Result.Disposition != "" {
+			outcome.Disposition = ack.Result.Disposition
+		}
+		outcome.RunID = ack.Result.RunID
+		outcome.ToolCallID = ack.Result.ToolCallID
+		outcome.SupersededRunID = ack.Result.SupersededRunID
 	}
 	if ack.NeedsHeldQueueConfirmation() {
 		outcome.Status = SubmitConfirmationRequired

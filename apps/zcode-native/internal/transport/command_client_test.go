@@ -114,3 +114,27 @@ func TestCommandClientQueryRejectsInvalidParams(t *testing.T) {
 		t.Fatal("非法参数不应发起调用")
 	}
 }
+
+func TestCommandClientOrchestrationState(t *testing.T) {
+	conn := &fakeCommandConn{response: json.RawMessage(`{"config":{"enabled":true,"team":["general-purpose"],"maxConcurrency":2},"runs":[]}`)}
+	client, err := NewCommandClient(conn)
+	if err != nil {
+		t.Fatalf("构造失败: %v", err)
+	}
+	limit := 4
+	result, err := client.OrchestrationState(context.Background(), contracts.AttachmentTarget{
+		WorkspacePath: "/w", WorkspaceIdentity: "id", RemoteSessionID: "r1",
+	}, contracts.OrchestrationStateParams{SessionID: "s1", Limit: &limit})
+	if err != nil || !result.Config.Enabled || result.Config.MaxConcurrency != 2 {
+		t.Fatalf("查询结果错误: %+v %v", result, err)
+	}
+	if len(conn.calls) != 1 || conn.calls[0].channel != ChannelAgent || conn.calls[0].method != "conversationOrchestrationStateV4" {
+		t.Fatalf("调用通道/方法错误: %+v", conn.calls)
+	}
+	args := marshalArgs(t, conn.calls[0].args)
+	for _, want := range []string{`"sessionId":"s1"`, `"limit":4`, `"workspacePath":"/w"`, `"workspaceIdentity":"id"`, `"remoteSessionId":"r1"`} {
+		if !strings.Contains(args, want) {
+			t.Fatalf("参数缺少 %s: %s", want, args)
+		}
+	}
+}

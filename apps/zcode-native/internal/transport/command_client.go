@@ -137,6 +137,27 @@ func (c *CommandClient) PreviewFileRewind(ctx context.Context, target contracts.
 	return contracts.ParseFileRewindPreview(raw)
 }
 
+// OrchestrationState 调用 v4/conversation/orchestrationState。
+func (c *CommandClient) OrchestrationState(ctx context.Context, target contracts.AttachmentTarget, params contracts.OrchestrationStateParams) (contracts.OrchestrationStateResult, error) {
+	if err := params.Validate(); err != nil {
+		return contracts.OrchestrationStateResult{}, err
+	}
+	conn, err := c.channel()
+	if err != nil {
+		return contracts.OrchestrationStateResult{}, err
+	}
+	args := commandTargetArgs(target)
+	args["sessionId"] = params.SessionID
+	if params.Limit != nil {
+		args["limit"] = *params.Limit
+	}
+	raw, err := conn.Call(ctx, ChannelAgent, "conversationOrchestrationStateV4", []any{args})
+	if err != nil {
+		return contracts.OrchestrationStateResult{}, fmt.Errorf("查询编排状态失败: %w", err)
+	}
+	return contracts.ParseOrchestrationStateResult(raw)
+}
+
 func commandTargetArgs(target contracts.AttachmentTarget) map[string]any {
 	args := map[string]any{}
 	if path := strings.TrimSpace(target.WorkspacePath); path != "" {

@@ -16,7 +16,7 @@ type CommandGateway interface {
 	QueryCommands(ctx context.Context, target contracts.AttachmentTarget, params contracts.CommandsQueryParams) (contracts.CommandsQueryResult, error)
 }
 
-// ConversationQueryGateway 是会话语义只读查询端口（历史分页、回滚预检）。
+// ConversationQueryGateway 是会话语义只读查询端口（历史分页、回滚预检、编排状态）。
 //
 // 查询不推进 revision、不写入投影；与命令网关可共用同一 Host 连接。
 type ConversationQueryGateway interface {
@@ -24,6 +24,8 @@ type ConversationQueryGateway interface {
 	RowsRange(ctx context.Context, target contracts.AttachmentTarget, params contracts.RowsRangeParams) (contracts.RowsRangeResult, error)
 	// PreviewFileRewind 调用 v4/conversation/fileRewindPreview。
 	PreviewFileRewind(ctx context.Context, target contracts.AttachmentTarget, sessionID string, rowTarget contracts.ConversationRowTarget, baseRevision int64, baseLogEpoch string) (contracts.FileRewindPreview, error)
+	// OrchestrationState 调用 v4/conversation/orchestrationState；旧 runtime 可能没有该方法。
+	OrchestrationState(ctx context.Context, target contracts.AttachmentTarget, params contracts.OrchestrationStateParams) (contracts.OrchestrationStateResult, error)
 }
 
 // PendingCommandStore 是待对账账本的持久化端口。

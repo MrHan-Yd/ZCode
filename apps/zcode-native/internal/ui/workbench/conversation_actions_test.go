@@ -73,6 +73,12 @@ func (g *conversationActionGateway) PreviewFileRewind(_ context.Context, _ contr
 	return g.preview, nil
 }
 
+func (g *conversationActionGateway) OrchestrationState(context.Context, contracts.AttachmentTarget, contracts.OrchestrationStateParams) (contracts.OrchestrationStateResult, error) {
+	return contracts.OrchestrationStateResult{
+		Config: contracts.OrchestrationConfigState{MaxConcurrency: contracts.OrchestrationDefaultMaxConcurrency},
+	}, nil
+}
+
 func (g *conversationActionGateway) notify(call string) {
 	select {
 	case g.calls <- call:

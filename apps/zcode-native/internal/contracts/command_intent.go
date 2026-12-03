@@ -26,6 +26,23 @@ type SubmissionIntent struct {
 	ModelSelection CommandModelSelection
 	Mode           string
 	PlanEnabled    bool
+	// Orchestration 是新建会话时请求的编排配置；nil 表示经典模式。
+	Orchestration *OrchestrationConfig
+	// DynamicWorkflowEnabled 决定新建会话是否注册 dwf 工具。
+	DynamicWorkflowEnabled bool
+}
+
+// Validate 校验随提交冻结的全部意图字段。
+func (i SubmissionIntent) Validate() error {
+	if err := i.ModelSelection.Validate(); err != nil {
+		return err
+	}
+	if i.Orchestration != nil {
+		if err := i.Orchestration.Validate(); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // NewSubmissionIntent 校验并冻结提交意图。

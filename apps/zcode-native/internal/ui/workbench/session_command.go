@@ -85,6 +85,13 @@ func (v *View) beginSubmit(paneID string, scope contracts.DraftScope, text strin
 		return true
 	}
 	target := v.targetFor(scope)
+	orchestrationInput := contracts.OrchestrationInputMode("")
+	if !scope.IsRoot() {
+		// 与 Core 的 resolveOrchestrationInputForSend 同一裁决：活动 run 期间默认排队，
+		// 显式 startNow 才映射为 interrupt。未查询过编排状态时保持省略。
+		orchestrationInput = contracts.ResolveOrchestrationInputForSend(
+			commands.ActiveOrchestrationRunCount(scope.ScopeID()), override)
+	}
 	refs, ready := v.prepareAttachments(scope)
 	if !ready {
 		if scope.IsRoot() {
@@ -101,7 +108,8 @@ func (v *View) beginSubmit(paneID string, scope contracts.DraftScope, text strin
 		return commands.Submit(ctx, app.SubmitRequest{
 			Target: target, Text: draft.Text, Attachments: refs,
 			Intent: intent, HeldQueue: decision, RequestedDelivery: override,
-			ContextRefs: v.attachableShareContextRefs(scope),
+			ContextRefs:        v.attachableShareContextRefs(scope),
+			OrchestrationInput: orchestrationInput,
 		})
 	})
 	return true

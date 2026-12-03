@@ -66,16 +66,20 @@ type AcceptedInput struct {
 
 // CommandResult 是 ACK 中的结果联合；只保留原生端需要读取的字段。
 type CommandResult struct {
-	Type        string             `json:"type"`
-	SessionID   string             `json:"sessionId,omitempty"`
-	Input       *AcceptedInput     `json:"input,omitempty"`
-	Delivery    Delivery           `json:"delivery,omitempty"`
-	InputID     string             `json:"inputId,omitempty"`
-	MessageID   string             `json:"messageId,omitempty"`
-	Disposition string             `json:"disposition,omitempty"`
-	Applied     bool               `json:"applied,omitempty"`
-	Response    string             `json:"response,omitempty"`
-	Preview     *FileRewindPreview `json:"-"`
+	Type        string         `json:"type"`
+	SessionID   string         `json:"sessionId,omitempty"`
+	Input       *AcceptedInput `json:"input,omitempty"`
+	Delivery    Delivery       `json:"delivery,omitempty"`
+	InputID     string         `json:"inputId,omitempty"`
+	MessageID   string         `json:"messageId,omitempty"`
+	Disposition string         `json:"disposition,omitempty"`
+	Applied     bool           `json:"applied,omitempty"`
+	Response    string         `json:"response,omitempty"`
+	// ND29：工作流 run 的联接键与修订 lineage。
+	RunID           string             `json:"runId,omitempty"`
+	ToolCallID      string             `json:"toolCallId,omitempty"`
+	SupersededRunID string             `json:"supersededRunId,omitempty"`
+	Preview         *FileRewindPreview `json:"-"`
 }
 
 // InputDelivery 返回本次输入的实际投递方式。
@@ -186,6 +190,10 @@ func (r CommandResult) validate() error {
 	case "applyFileRewind":
 		if r.Preview == nil {
 			return fmt.Errorf("applyFileRewind 缺少 preview")
+		}
+	case "startSavedWorkflow", "amendWorkflowRunSettings":
+		if strings.TrimSpace(r.RunID) == "" || strings.TrimSpace(r.ToolCallID) == "" {
+			return fmt.Errorf("ACK result %s 缺少 runId/toolCallId", r.Type)
 		}
 	}
 	return nil

@@ -56,6 +56,8 @@ type SendTextPayload struct {
 	ModelSelection           *CommandModelSelection `json:"modelSelection,omitempty"`
 	Mode                     string                 `json:"mode,omitempty"`
 	PlanEnabled              *bool                  `json:"planEnabled,omitempty"`
+	// OrchestrationInput 是活动编排 run 期间的输入语义；无活动 run 时省略。
+	OrchestrationInput OrchestrationInputMode `json:"orchestrationInput,omitempty"`
 	// ContextRefs 只允许当前会话的已导入分享上下文，最多 1 条。
 	ContextRefs []SharedContextRef `json:"context_refs,omitempty"`
 }

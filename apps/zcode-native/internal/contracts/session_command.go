@@ -60,6 +60,16 @@ const (
 	CommandCreateSelectionSideSession CommandType = "createSelectionSideSession"
 	// CommandDiscardSharedContext 丢弃导入的分享上下文，不再随发送附加。
 	CommandDiscardSharedContext CommandType = "discardSharedContext"
+	// CommandSetOrchestration 更新会话编排配置，下一轮 turn 生效。
+	CommandSetOrchestration CommandType = "setOrchestration"
+	// CommandCancelOrchestrationRun 按 runId 取消指定编排 run。
+	CommandCancelOrchestrationRun CommandType = "cancelOrchestrationRun"
+	// CommandResumeWorkflowRun 恢复可恢复的动态工作流 run。
+	CommandResumeWorkflowRun CommandType = "resumeWorkflowRun"
+	// CommandStartSavedWorkflow 直接启动已保存工作流。
+	CommandStartSavedWorkflow CommandType = "startSavedWorkflow"
+	// CommandAmendWorkflowRunSettings 修订一个工作流 run 的设置。
+	CommandAmendWorkflowRunSettings CommandType = "amendWorkflowRunSettings"
 )
 
 // commandTypes 是 ND15 允许构造的命令集合。
@@ -89,6 +99,12 @@ var commandTypes = map[CommandType]struct{}{
 	CommandSetAssistantFeedback:       {},
 	CommandCreateSelectionSideSession: {},
 	CommandDiscardSharedContext:       {},
+
+	CommandSetOrchestration:         {},
+	CommandCancelOrchestrationRun:   {},
+	CommandResumeWorkflowRun:        {},
+	CommandStartSavedWorkflow:       {},
+	CommandAmendWorkflowRunSettings: {},
 }
 
 // casCommandTypes 是必须携带 baseRevision 的命令。
@@ -198,6 +214,8 @@ type CreateSessionPayload struct {
 	WorkspaceID string                   `json:"workspaceId"`
 	FirstInput  *CreateSessionFirstInput `json:"firstInput,omitempty"`
 	Config      *CreateSessionConfig     `json:"config,omitempty"`
+	// DynamicWorkflowEnabled 决定 dwf 工具是否注册；仅 true 时透传。
+	DynamicWorkflowEnabled bool `json:"dynamicWorkflowEnabled,omitempty"`
 }
 
 // CreateSessionFirstInput 是创建时携带的首条输入。
@@ -215,6 +233,8 @@ type CreateSessionConfig struct {
 	FollowupMode   string                 `json:"followupMode,omitempty"`
 	Mode           string                 `json:"mode,omitempty"`
 	PlanEnabled    *bool                  `json:"planEnabled,omitempty"`
+	// Orchestration 在 firstInput 之前应用，否则首轮工具表仍是经典模式。
+	Orchestration *OrchestrationConfig `json:"orchestration,omitempty"`
 }
 
 // StopPayload 精确停止投影中看到的执行。
