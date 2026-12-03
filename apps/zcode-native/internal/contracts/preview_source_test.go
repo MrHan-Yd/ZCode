@@ -90,7 +90,7 @@ func TestPreviewSourceClassification(t *testing.T) {
 			t.Fatalf("%q 不应从磁盘读取文本", sourceType)
 		}
 	}
-	if !IsPendingPreviewSource(PreviewSourcePDF) || !IsPendingPreviewSource(PreviewSourcePptx) ||
+	if IsPendingPreviewSource(PreviewSourcePDF) || !IsPendingPreviewSource(PreviewSourcePptx) ||
 		IsPendingPreviewSource(PreviewSourceFile) {
 		t.Fatal("后续任务判别错误")
 	}

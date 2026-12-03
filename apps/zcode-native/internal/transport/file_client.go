@@ -91,6 +91,36 @@ func (c *FileClient) ReadTextFile(ctx context.Context, path string, offset, leng
 	return slice, nil
 }
 
+// ReadFileRange 调用 file.readFileRange，返回原始字节。
+//
+// Host 对顶层 Uint8Array 走二进制帧；Channel 转成 JSON 后是 base64 字符串，
+// 这里统一解码。length<=0 时使用 PDF 分片默认值。
+func (c *FileClient) ReadFileRange(ctx context.Context, path string, offset int64, length int) ([]byte, error) {
+	if strings.TrimSpace(path) == "" {
+		return nil, fmt.Errorf("读取文件范围需要路径")
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	if length <= 0 {
+		length = contracts.PDFRangeChunkBytes
+	}
+	params := map[string]any{"path": path, "offset": offset, "length": length}
+	raw, err := c.conn.Call(ctx, ChannelWorkspaceFile, "readFileRange", []any{params})
+	if err != nil {
+		return nil, fmt.Errorf("读取文件范围失败: %w", err)
+	}
+	trimmed := strings.TrimSpace(string(raw))
+	if trimmed == "" || trimmed == "null" {
+		return nil, nil
+	}
+	var data []byte
+	if err := json.Unmarshal(raw, &data); err != nil {
+		return nil, fmt.Errorf("解析文件范围失败: %w", err)
+	}
+	return data, nil
+}
+
 // ReadMediaPreview 调用 file.readMediaPreview；maxBytes<=0 时使用 Host 默认上限。
 func (c *FileClient) ReadMediaPreview(ctx context.Context, path string, maxBytes int) (contracts.FileMediaPreview, error) {
 	if strings.TrimSpace(path) == "" {

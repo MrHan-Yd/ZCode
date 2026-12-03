@@ -44,10 +44,12 @@ func (n FileNode) Validate() error {
 
 // FileStat 是单个路径的类型与大小；目录不返回大小。
 type FileStat struct {
-	Path    string `json:"path"`
-	Type    string `json:"type"`
-	Size    int64  `json:"size,omitempty"`
-	MtimeMs int64  `json:"mtimeMs,omitempty"`
+	Path string `json:"path"`
+	Type string `json:"type"`
+	Size int64  `json:"size,omitempty"`
+	// Host 的 file.stat 返回 Node 的毫秒时间戳，可能带小数；
+	// 用 float64 接收，避免真实 Host 上因小数部分拒绝整个 stat。
+	MtimeMs float64 `json:"mtimeMs,omitempty"`
 }
 
 // IsDirectory 判断路径是否为目录。

@@ -30,19 +30,39 @@ type previewViewState struct {
 	images    map[string]*previewImageRuntime
 	media     map[string]*previewMediaRuntime
 	immersive map[string]bool
+	// ND25 PDF：滚动位置、页码输入、选区与位图缓存按 tab 隔离。
+	pdfScroll     map[string]*ui.ScrollState
+	pdfPageInput  map[string]string
+	pdfInputPage  map[string]int
+	pdfInputFocus map[string]bool
+	pdfSelection  map[string]*pdfSelectionState
+	pdfBitmaps    map[string]*pdfBitmapRuntime
+	pdfViewport   map[string]ui.Rect
+	// 输入回调不在构建帧内，复制/外链意图先入队，下一帧再执行。
+	pdfCopyPending map[string]string
+	pdfLinkPending map[string]string
 }
 
 func newPreviewViewState() previewViewState {
 	return previewViewState{
-		lists:         map[string]*ui.ListState{},
-		anchorApplied: map[string]int{},
-		modes:         map[string]int{},
-		wrap:          map[string]bool{},
-		fontSize:      map[string]int{},
-		zoom:          map[string]float32{},
-		images:        map[string]*previewImageRuntime{},
-		media:         map[string]*previewMediaRuntime{},
-		immersive:     map[string]bool{},
+		lists:          map[string]*ui.ListState{},
+		anchorApplied:  map[string]int{},
+		modes:          map[string]int{},
+		wrap:           map[string]bool{},
+		fontSize:       map[string]int{},
+		zoom:           map[string]float32{},
+		images:         map[string]*previewImageRuntime{},
+		media:          map[string]*previewMediaRuntime{},
+		immersive:      map[string]bool{},
+		pdfScroll:      map[string]*ui.ScrollState{},
+		pdfPageInput:   map[string]string{},
+		pdfInputPage:   map[string]int{},
+		pdfInputFocus:  map[string]bool{},
+		pdfSelection:   map[string]*pdfSelectionState{},
+		pdfBitmaps:     map[string]*pdfBitmapRuntime{},
+		pdfViewport:    map[string]ui.Rect{},
+		pdfCopyPending: map[string]string{},
+		pdfLinkPending: map[string]string{},
 	}
 }
 
@@ -245,7 +265,7 @@ func (v *View) previewBody(c *ui.Context, palette theme.Palette, tab contracts.S
 	case contracts.PreviewSourceMedia:
 		v.previewMediaPanel(c, palette, tab, view)
 	case contracts.PreviewSourcePDF:
-		v.hint(c, palette, "PDF 原生排版与导航随 ND25。")
+		v.previewPDFPanel(c, palette, tab, view)
 	case contracts.PreviewSourcePptx:
 		v.hint(c, palette, "PPTX 预览、元素引用与导出随 ND27。")
 	case contracts.PreviewSourcePatch, contracts.PreviewSourceMultiFileDiff:

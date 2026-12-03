@@ -49,9 +49,9 @@ func IsTextualPreviewSource(sourceType PreviewSourceType) bool {
 	}
 }
 
-// IsPendingPreviewSource 判断是否属于后续任务（ND25 PDF、ND27 PPTX）的专用预览。
+// IsPendingPreviewSource 判断是否属于后续任务（ND27 PPTX）的专用预览。
 func IsPendingPreviewSource(sourceType PreviewSourceType) bool {
-	return sourceType == PreviewSourcePDF || sourceType == PreviewSourcePptx
+	return sourceType == PreviewSourcePptx
 }
 
 // InferPreviewSourceType 按路径推断来源类型；未知路径按普通文件处理。
@@ -252,7 +252,9 @@ const (
 	PreviewErrorMissing     PreviewErrorKind = "missing"
 	PreviewErrorTooLarge    PreviewErrorKind = "too-large"
 	PreviewErrorUnsupported PreviewErrorKind = "unsupported"
-	PreviewErrorFailed      PreviewErrorKind = "failed"
+	// PreviewErrorEngine 表示本机缺少 PDF 引擎或引擎加载失败。
+	PreviewErrorEngine PreviewErrorKind = "engine-unavailable"
+	PreviewErrorFailed PreviewErrorKind = "failed"
 )
 
 // ClassifyPreviewError 按 Host/平台错误文本归类；无法识别时按普通失败处理。

@@ -270,4 +270,13 @@ func (v *View) releasePreviewRuntimes(tabID string) {
 	delete(v.state.preview.immersive, tabID)
 	delete(v.state.preview.lists, tabID)
 	delete(v.state.preview.anchorApplied, tabID)
+	delete(v.state.preview.pdfScroll, tabID)
+	delete(v.state.preview.pdfPageInput, tabID)
+	delete(v.state.preview.pdfInputPage, tabID)
+	delete(v.state.preview.pdfInputFocus, tabID)
+	delete(v.state.preview.pdfSelection, tabID)
+	delete(v.state.preview.pdfBitmaps, tabID)
+	delete(v.state.preview.pdfViewport, tabID)
+	delete(v.state.preview.pdfCopyPending, tabID)
+	delete(v.state.preview.pdfLinkPending, tabID)
 }

@@ -56,6 +56,23 @@ func (c *FilePreviewController) ViewSource(scopeKey string, sourceType contracts
 		SelectionStart:   state.selectionStart,
 		SelectionEnd:     state.selectionEnd,
 		Comments:         append([]contracts.CodeComment(nil), state.comments...),
+		PDFLoading:       state.pdfLoading,
+		PDFReady:         state.pdfReady,
+		PDFError:         state.pdfErr,
+		PDFErrKind:       state.pdfErrKind,
+		PDFVersion:       state.version,
+		PDFPageCount:     state.pdfPageCount,
+		PDFPage:          state.pdfPage,
+		PDFZoom:          state.pdfZoom,
+		PDFPageInfo:      state.pdfInfo,
+		PDFRendering:     state.pdfRendering,
+		PDFRenderError:   state.pdfRenderErr,
+		PDFBitmap:        state.pdfBitmap,
+		PDFBitmapVersion: state.pdfBitmapVersion,
+		PDFText:          state.pdfText,
+		PDFTextError:     state.pdfTextErr,
+		PDFLinks:         append([]contracts.PDFLink(nil), state.pdfLinks...),
+		PDFLinkError:     state.pdfLinkErr,
 	}
 }
 

@@ -104,6 +104,43 @@ func TestFileClientStatAndTextParams(t *testing.T) {
 	}
 }
 
+func TestFileClientReadFileRange(t *testing.T) {
+	conn := &fakeFileConn{responses: map[string]json.RawMessage{
+		"readFileRange": json.RawMessage(`"aGVsbG8="`),
+	}}
+	client, err := NewFileClient(conn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := client.ReadFileRange(context.Background(), "/w/a.pdf", 0, 0)
+	if err != nil {
+		t.Fatalf("ReadFileRange: %v", err)
+	}
+	if string(data) != "hello" {
+		t.Fatalf("字节 = %q", data)
+	}
+	if got := marshalArgs(t, conn.calls[0].args); got !=
+		`[{"length":262144,"offset":0,"path":"/w/a.pdf"}]` {
+		t.Fatalf("范围参数 = %s", got)
+	}
+	if _, err := client.ReadFileRange(context.Background(), "/w/a.pdf", 5_000_000_000, 1024); err != nil {
+		t.Fatalf("大偏移: %v", err)
+	}
+	if got := marshalArgs(t, conn.calls[1].args); got !=
+		`[{"length":1024,"offset":5000000000,"path":"/w/a.pdf"}]` {
+		t.Fatalf("大偏移参数 = %s", got)
+	}
+	conn.responses["readFileRange"] = json.RawMessage(`null`)
+	data, err = client.ReadFileRange(context.Background(), "/w/a.pdf", 0, 10)
+	if err != nil || len(data) != 0 {
+		t.Fatalf("空范围 = %v, %v", data, err)
+	}
+	conn.responses["readFileRange"] = json.RawMessage(`{"bad":true}`)
+	if _, err := client.ReadFileRange(context.Background(), "/w/a.pdf", 0, 10); err == nil {
+		t.Fatal("非字节响应应被拒绝")
+	}
+}
+
 func TestFileClientSearchClampsLimitAndIdentity(t *testing.T) {
 	conn := &fakeFileConn{responses: map[string]json.RawMessage{
 		"searchWorkspaceFiles": json.RawMessage(`[{"name":"a.ts","path":"/w/a.ts","relativePath":"a.ts","type":"file"}]`),

@@ -11,6 +11,7 @@ import (
 	"zcode-native/internal/app"
 	"zcode-native/internal/contracts"
 	"zcode-native/internal/platform"
+	"zcode-native/internal/platform/pdfium"
 	"zcode-native/internal/ports"
 	"zcode-native/internal/transport"
 	internalui "zcode-native/internal/ui"
@@ -218,9 +219,9 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 	}
 	shares := app.NewShareController(shareGateway, notify)
 	sideChat := app.NewSideChatController(commands, layoutController, draftController, notify)
-	// ND21 文件树与只读预览：目录/搜索走 file 服务，watcher 事件只触发失效。
+	// ND21/ND24/ND25 文件树与只读预览：目录/搜索走 file 服务，PDF 渲染走本地 PDFium。
 	files := app.NewFileTreeController(fileSource, fileWatcher, notify)
-	preview := app.NewFilePreviewController(fileSource, mediaPreview, platform.NewFileOpener(), notify)
+	preview := app.NewFilePreviewController(fileSource, mediaPreview, pdfium.NewEngine(), platform.NewFileOpener(), notify)
 	git := newGitController(hostManager, notify)
 	files.SetChangeSource(git)
 	// ND23 终端：PTY 归 Node terminal 服务；底部/侧栏与后台输出各有独立 owner。

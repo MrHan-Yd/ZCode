@@ -93,6 +93,8 @@ func (v *View) previewErrorState(c *ui.Context, palette theme.Palette, kind cont
 		text = "文件超过预览大小上限。"
 	case contracts.PreviewErrorUnsupported:
 		text = "该文件不支持此预览。"
+	case contracts.PreviewErrorEngine:
+		text = "PDF 引擎未安装，请先运行 scripts/native/fetch-pdfium.sh。"
 	}
 	ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Wrap().Children(func() {
 		v.hint(c, palette, text)

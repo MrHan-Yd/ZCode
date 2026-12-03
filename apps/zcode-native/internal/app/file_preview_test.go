@@ -21,7 +21,7 @@ func TestFilePreviewLoadsTextAndBuildsView(t *testing.T) {
 			BytesRead: 32, TotalBytes: 32, Truncated: false,
 		}, nil
 	}}
-	controller := NewFilePreviewController(source, nil, nil, nil)
+	controller := NewFilePreviewController(source, nil, nil, nil, nil)
 	defer controller.Close()
 	scope := fileTreeTestScope()
 	if !controller.Open(scope, "/w/main.go", 0) {
@@ -49,7 +49,7 @@ func TestFilePreviewBinaryAndTruncatedState(t *testing.T) {
 		}
 		return contracts.FileTextSlice{Path: path, Content: "head", TotalBytes: 900000, Truncated: true}, nil
 	}}
-	controller := NewFilePreviewController(source, nil, nil, nil)
+	controller := NewFilePreviewController(source, nil, nil, nil, nil)
 	defer controller.Close()
 	scope := fileTreeTestScope()
 	controller.Open(scope, "/w/image.bin", 0)
@@ -68,7 +68,7 @@ func TestFilePreviewSelectLinesAndClamp(t *testing.T) {
 	source := &fakeFileBrowser{readTextFn: func(path string, _, _ int) (contracts.FileTextSlice, error) {
 		return contracts.FileTextSlice{Path: path, Content: "one\ntwo\nthree\n"}, nil
 	}}
-	controller := NewFilePreviewController(source, nil, nil, nil)
+	controller := NewFilePreviewController(source, nil, nil, nil, nil)
 	defer controller.Close()
 	scope := fileTreeTestScope()
 	controller.Open(scope, "/w/a.txt", 0)
@@ -96,7 +96,7 @@ func TestFilePreviewAddAndRemoveComment(t *testing.T) {
 	source := &fakeFileBrowser{readTextFn: func(path string, _, _ int) (contracts.FileTextSlice, error) {
 		return contracts.FileTextSlice{Path: path, Content: "alpha\nbeta\ngamma\n"}, nil
 	}}
-	controller := NewFilePreviewController(source, nil, nil, nil)
+	controller := NewFilePreviewController(source, nil, nil, nil, nil)
 	defer controller.Close()
 	scope := fileTreeTestScope()
 	controller.Open(scope, "/w/a.go", 0)
@@ -132,7 +132,7 @@ func TestFilePreviewRejectsOversizedSelection(t *testing.T) {
 	source := &fakeFileBrowser{readTextFn: func(path string, _, _ int) (contracts.FileTextSlice, error) {
 		return contracts.FileTextSlice{Path: path, Content: bigLine + "\n"}, nil
 	}}
-	controller := NewFilePreviewController(source, nil, nil, nil)
+	controller := NewFilePreviewController(source, nil, nil, nil, nil)
 	defer controller.Close()
 	scope := fileTreeTestScope()
 	controller.Open(scope, "/w/big.go", 0)
@@ -160,7 +160,7 @@ func TestFilePreviewDropsStaleReload(t *testing.T) {
 		}
 		return contracts.FileTextSlice{Path: path, Content: "fresh"}, nil
 	}}
-	controller := NewFilePreviewController(source, nil, nil, nil)
+	controller := NewFilePreviewController(source, nil, nil, nil, nil)
 	defer controller.Close()
 	scope := fileTreeTestScope()
 	controller.Open(scope, "/w/a.txt", 0)
@@ -200,7 +200,7 @@ func (f *fakeOpener) RevealInFileSystem(_ context.Context, path string) error {
 
 func TestFilePreviewDelegatesOpeners(t *testing.T) {
 	opener := &fakeOpener{editors: []contracts.EditorInfo{{ID: "vscode", Name: "VS Code"}}}
-	controller := NewFilePreviewController(&fakeFileBrowser{}, nil, opener, nil)
+	controller := NewFilePreviewController(&fakeFileBrowser{}, nil, nil, opener, nil)
 	defer controller.Close()
 	editors, err := controller.Editors(context.Background())
 	if err != nil || len(editors) != 1 || editors[0].ID != "vscode" {
@@ -259,7 +259,7 @@ func TestFilePreviewRoutesImageByPath(t *testing.T) {
 			Path: path, MediaType: "image/png", Data: []byte("png-bytes"), TotalBytes: 9,
 		}, nil
 	}}
-	controller := NewFilePreviewController(source, nil, nil, nil)
+	controller := NewFilePreviewController(source, nil, nil, nil, nil)
 	defer controller.Close()
 	scope := fileTreeTestScope()
 	controller.Open(scope, "/w/logo.png", 0)
@@ -288,7 +288,7 @@ func TestFilePreviewClassifiesImageErrors(t *testing.T) {
 		source := &fakeFileBrowser{readMediaFn: func(string, int) (contracts.FileMediaPreview, error) {
 			return contracts.FileMediaPreview{}, errors.New(testCase.message)
 		}}
-		controller := NewFilePreviewController(source, nil, nil, nil)
+		controller := NewFilePreviewController(source, nil, nil, nil, nil)
 		scope := fileTreeTestScope()
 		controller.Open(scope, "/w/logo.png", 0)
 		waitFileTree(t, func() bool { return controller.View(scope.Key(), "/w/logo.png").ImageError != "" }, "图片错误")
@@ -311,7 +311,7 @@ func TestFilePreviewRoutesMediaAndRejectsRemote(t *testing.T) {
 		}, nil
 	}}
 	source := &fakeFileBrowser{}
-	controller := NewFilePreviewController(source, media, nil, nil)
+	controller := NewFilePreviewController(source, media, nil, nil, nil)
 	defer controller.Close()
 	scope := fileTreeTestScope()
 	controller.Open(scope, "/w/clip.mp4", 0)
@@ -332,7 +332,7 @@ func TestFilePreviewRoutesMediaAndRejectsRemote(t *testing.T) {
 			URL: "https://example.invalid/x", PreviewID: "lease-2", URLExpiresAt: 1,
 		}, nil
 	}}
-	remoteController := NewFilePreviewController(&fakeFileBrowser{}, remote, nil, nil)
+	remoteController := NewFilePreviewController(&fakeFileBrowser{}, remote, nil, nil, nil)
 	defer remoteController.Close()
 	remoteController.Open(scope, "/w/remote.mp4", 0)
 	waitFileTree(t, func() bool { return remoteController.View(scope.Key(), "/w/remote.mp4").MediaError != "" }, "远端拒绝")
@@ -349,7 +349,7 @@ func TestFilePreviewDropsLateImageAfterClose(t *testing.T) {
 		return contracts.FileMediaPreview{Path: "/w/logo.png", MediaType: "image/png",
 			Data: []byte("png"), TotalBytes: 3}, nil
 	}}
-	controller := NewFilePreviewController(source, nil, nil, nil)
+	controller := NewFilePreviewController(source, nil, nil, nil, nil)
 	defer controller.Close()
 	scope := fileTreeTestScope()
 	controller.Open(scope, "/w/logo.png", 0)

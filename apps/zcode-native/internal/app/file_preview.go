@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"sync"
+	"time"
 
 	"zcode-native/internal/contracts"
 	"zcode-native/internal/ports"
@@ -14,6 +15,7 @@ import (
 type FilePreviewController struct {
 	source      ports.FileBrowserSource
 	mediaSource ports.MediaPreviewSource
+	pdfEngine   ports.PDFEngine
 	opener      ports.FileOpener
 	notify      func()
 	ctx         context.Context
@@ -56,17 +58,42 @@ type filePreviewState struct {
 	selectionStart int
 	selectionEnd   int
 	comments       []contracts.CodeComment
+
+	// ND25 PDF：文档句柄与当前页/倍率由控制器唯一拥有；UI 只读快照。
+	pdfLoading       bool
+	pdfReady         bool
+	pdfErr           string
+	pdfErrKind       contracts.PreviewErrorKind
+	pdfDoc           ports.PDFDocument
+	pdfPageCount     int
+	pdfPage          int
+	pdfZoom          float64
+	pdfInfo          contracts.PDFPageInfo
+	pdfRendering     bool
+	pdfRenderSeq     uint64
+	pdfRenderErr     string
+	pdfBitmap        contracts.PDFPageBitmap
+	pdfBitmapVersion uint64
+	pdfText          contracts.PDFTextPage
+	pdfTextErr       string
+	pdfLinks         []contracts.PDFLink
+	pdfLinkErr       string
+	pdfTimer         *time.Timer
+	// pdfRestorePage/Zoom 只用于 ReloadSource 保留当前阅读位置。
+	pdfRestorePage int
+	pdfRestoreZoom float64
 }
 
 // NewFilePreviewController 构造预览控制器；source 为 nil 时视图显示不可用。
 //
-// mediaSource 为 nil 时媒体预览显示“未接线”，文本与图片仍可用。
+// mediaSource 为 nil 时媒体预览显示“未接线”；pdfEngine 为 nil 时 PDF 显示未接线。
 func NewFilePreviewController(source ports.FileBrowserSource, mediaSource ports.MediaPreviewSource,
-	opener ports.FileOpener, notify func()) *FilePreviewController {
+	pdfEngine ports.PDFEngine, opener ports.FileOpener, notify func()) *FilePreviewController {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &FilePreviewController{
 		source:      source,
 		mediaSource: mediaSource,
+		pdfEngine:   pdfEngine,
 		opener:      opener,
 		notify:      notify,
 		ctx:         ctx,
@@ -132,16 +159,18 @@ func (c *FilePreviewController) OpenSource(scope contracts.WorkspaceScope, sourc
 	return true
 }
 
-// needsLoadLocked 判断当前来源是否还需要首次加载；PDF/PPTX 保留给后续任务。
+// needsLoadLocked 判断当前来源是否还需要首次加载。
 func (s *filePreviewState) needsLoadLocked() bool {
 	switch s.sourceType {
 	case contracts.PreviewSourceImage:
 		return !s.imageLoaded && !s.imageLoading
 	case contracts.PreviewSourceMedia:
 		return !s.mediaReady && !s.mediaLoad
-	case contracts.PreviewSourcePDF, contracts.PreviewSourcePptx,
+	case contracts.PreviewSourcePDF:
+		return !s.pdfReady && !s.pdfLoading
+	case contracts.PreviewSourcePptx,
 		contracts.PreviewSourcePatch, contracts.PreviewSourceMultiFileDiff:
-		// PDF/PPTX 随 ND25/ND27；patch/diff 内容来自会话工具结果，本轮不读磁盘。
+		// PPTX 随 ND27；patch/diff 内容来自会话工具结果，本轮不读磁盘。
 		return false
 	default:
 		return !s.loaded && !s.loading
@@ -163,15 +192,9 @@ func (s *filePreviewState) resetLoadedLocked() {
 	s.imageErrKind = contracts.PreviewErrorNone
 	s.imageVersion++
 	s.releaseMediaLocked()
-}
-
-// releaseMediaLocked 清空媒体准备结果；租约释放由调用方异步执行。
-func (s *filePreviewState) releaseMediaLocked() {
-	s.media = contracts.MediaPreviewPreparation{}
-	s.mediaReady = false
-	s.mediaLoad = false
-	s.mediaErr = ""
-	s.mediaErrKind = contracts.PreviewErrorNone
+	s.releasePDFLocked()
+	s.pdfRestorePage = 0
+	s.pdfRestoreZoom = 0
 }
 
 // ClosePreview 释放一个文件的预览状态；评论与选区一并清空。
@@ -193,6 +216,7 @@ func (c *FilePreviewController) CloseSource(scopeKey string, sourceType contract
 	if state != nil {
 		state.generation++
 		previewID = state.media.PreviewID
+		state.releasePDFLocked()
 	}
 	c.mu.Unlock()
 	c.releaseMediaLease(previewID)
@@ -217,6 +241,7 @@ func (c *FilePreviewController) CloseWorkspace(scopeKey string) {
 		if state.media.PreviewID != "" {
 			ids = append(ids, state.media.PreviewID)
 		}
+		state.releasePDFLocked()
 		delete(c.previews, key)
 		removed = true
 	}
@@ -246,6 +271,7 @@ func (c *FilePreviewController) Close() {
 		if state.media.PreviewID != "" {
 			ids = append(ids, state.media.PreviewID)
 		}
+		state.releasePDFLocked()
 	}
 	c.mu.Unlock()
 	c.cancel()
@@ -259,7 +285,7 @@ func (c *FilePreviewController) Reload(scopeKey, path string) bool {
 	return c.ReloadSource(scopeKey, "", path)
 }
 
-// ReloadSource 强制重读指定来源；PDF/PPTX 不产生读取。
+// ReloadSource 强制重读指定来源；PDF 重新打开后保留当前页与倍率。
 func (c *FilePreviewController) ReloadSource(scopeKey string, sourceType contracts.PreviewSourceType, path string) bool {
 	if c == nil {
 		return false
@@ -272,7 +298,14 @@ func (c *FilePreviewController) ReloadSource(scopeKey string, sourceType contrac
 		return false
 	}
 	oldPreviewID := state.media.PreviewID
+	restorePage, restoreZoom := 0, 0.0
+	if state.sourceType == contracts.PreviewSourcePDF && state.pdfReady {
+		restorePage, restoreZoom = state.pdfPage, state.pdfZoom
+	}
 	state.releaseMediaLocked()
+	state.releasePDFLocked()
+	state.pdfRestorePage = restorePage
+	state.pdfRestoreZoom = restoreZoom
 	c.mu.Unlock()
 	c.releaseMediaLease(oldPreviewID)
 	c.load(state, true)
@@ -288,7 +321,9 @@ func (c *FilePreviewController) load(state *filePreviewState, force bool) {
 		c.loadImage(state, force)
 	case contracts.PreviewSourceMedia:
 		c.loadMedia(state, force)
-	case contracts.PreviewSourcePDF, contracts.PreviewSourcePptx,
+	case contracts.PreviewSourcePDF:
+		c.loadPDF(state, force)
+	case contracts.PreviewSourcePptx,
 		contracts.PreviewSourcePatch, contracts.PreviewSourceMultiFileDiff:
 		c.fireNotify()
 	default:

@@ -17,6 +17,7 @@ type fileBrowserTestSource struct {
 	dirs     map[string][]contracts.FileNode
 	texts    map[string]string
 	images   map[string]contracts.FileMediaPreview
+	pdfs     map[string][]byte
 	searched []contracts.FileEntry
 }
 
@@ -25,7 +26,22 @@ func (s *fileBrowserTestSource) ReadDir(_ context.Context, path string, _ bool) 
 }
 
 func (s *fileBrowserTestSource) StatFile(_ context.Context, path string) (contracts.FileStat, error) {
+	if data, ok := s.pdfs[path]; ok {
+		return contracts.FileStat{Path: path, Type: "file", Size: int64(len(data))}, nil
+	}
 	return contracts.FileStat{Path: path, Type: "file"}, nil
+}
+
+func (s *fileBrowserTestSource) ReadFileRange(_ context.Context, path string, offset int64, length int) ([]byte, error) {
+	data := s.pdfs[path]
+	if offset < 0 || offset >= int64(len(data)) {
+		return nil, nil
+	}
+	end := offset + int64(length)
+	if end > int64(len(data)) {
+		end = int64(len(data))
+	}
+	return append([]byte(nil), data[offset:end]...), nil
 }
 
 func (s *fileBrowserTestSource) ReadTextFile(_ context.Context, path string, _, _ int) (contracts.FileTextSlice, error) {
@@ -78,7 +94,7 @@ func setupFileView(t *testing.T) (*View, *ui.Tester, contracts.WorkspaceScope, *
 		t.Fatalf("登记 workspace 失败: %v", err)
 	}
 	files := app.NewFileTreeController(source, nil, nil)
-	preview := app.NewFilePreviewController(source, nil, nil, nil)
+	preview := app.NewFilePreviewController(source, nil, nil, nil, nil)
 	deps.Files = files
 	deps.Preview = preview
 	view := New(deps)

@@ -187,3 +187,12 @@ func (c *FilePreviewController) loadMedia(state *filePreviewState, force bool) {
 		c.fireNotify()
 	}()
 }
+
+// releaseMediaLocked 清空媒体准备结果；租约释放由调用方异步执行。
+func (s *filePreviewState) releaseMediaLocked() {
+	s.media = contracts.MediaPreviewPreparation{}
+	s.mediaReady = false
+	s.mediaLoad = false
+	s.mediaErr = ""
+	s.mediaErrKind = contracts.PreviewErrorNone
+}

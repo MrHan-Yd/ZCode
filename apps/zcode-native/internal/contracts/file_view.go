@@ -56,6 +56,24 @@ type FilePreviewView struct {
 	SelectionStart int
 	SelectionEnd   int
 	Comments       []CodeComment
+	// ND25 PDF：页信息、位图、字符框与链接；位图版本随每次渲染推进。
+	PDFLoading       bool
+	PDFReady         bool
+	PDFError         string
+	PDFErrKind       PreviewErrorKind
+	PDFVersion       uint64
+	PDFPageCount     int
+	PDFPage          int
+	PDFZoom          float64
+	PDFPageInfo      PDFPageInfo
+	PDFRendering     bool
+	PDFRenderError   string
+	PDFBitmap        PDFPageBitmap
+	PDFBitmapVersion uint64
+	PDFText          PDFTextPage
+	PDFTextError     string
+	PDFLinks         []PDFLink
+	PDFLinkError     string
 }
 
 // IsImage 判断快照是否走图片渲染。

@@ -95,7 +95,7 @@ func setupND24Preview(t *testing.T, media ports.MediaPreviewSource,
 	if err := deps.Workspaces.AddScope(scope); err != nil {
 		t.Fatalf("登记 workspace 失败: %v", err)
 	}
-	preview := app.NewFilePreviewController(source, media, nil, nil)
+	preview := app.NewFilePreviewController(source, media, nil, nil, nil)
 	deps.Preview = preview
 	if configure != nil {
 		configure(&deps)
@@ -233,8 +233,9 @@ func TestPreviewMediaControlsAndFullscreen(t *testing.T) {
 func TestPreviewRoutesPendingSources(t *testing.T) {
 	view, tester, scope, _, preview := setupND24Preview(t, nil, nil)
 	defer preview.Close()
+	// ND25 已实现 PDF；未注入引擎时给出明确的不可用状态，而不是占位文案。
 	view.openFilePreview(scope, scope.WorkspacePath+"/doc.pdf", 0)
-	waitWorkbenchText(t, tester, "PDF 原生排版与导航随 ND25。")
+	waitWorkbenchText(t, tester, "该文件不支持此预览。")
 	view.openFilePreview(scope, scope.WorkspacePath+"/deck.pptx", 0)
 	waitWorkbenchText(t, tester, "PPTX 预览、元素引用与导出随 ND27。")
 }
@@ -267,6 +268,8 @@ func TestPreviewCodeWrapAndFontSize(t *testing.T) {
 	source.texts[path] = "package main\n\nfunc main() {}\n"
 	view.openFilePreview(scope, path, 0)
 	waitWorkbenchText(t, tester, "换行")
+	// 异步加载完成后先稳定一帧，避免用标签刚出现时的旧坐标点击。
+	tester.Frame()
 	tab := view.deps.Layout.SidePane(scope.Key()).Tabs[0]
 	if err := tester.Click("换行"); err != nil {
 		t.Fatalf("点击换行失败: %v", err)

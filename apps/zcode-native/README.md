@@ -190,6 +190,20 @@ cd apps/zcode-native/qualification
 
 本轮不运行 `mygo init`，不下载 MyGo/Go 工具链，不创建原生运行命令。官方能力目前只作为资格验证候选，不能当作本项目已实现的功能。
 
+## ND25 PDF 引擎依赖（PDFium）
+
+PDF 预览不再依赖浏览器/pdf.js，而是运行时加载 PDFium（BSD-3）。动态库不入库：
+
+```sh
+# 固定版本 chromium/8193（PDFium 160.0），下载到 apps/zcode-native/.deps/pdfium/
+bash scripts/native/fetch-pdfium.sh
+```
+
+查找顺序：`ZCODE_PDFIUM_PATH`（文件或目录）→ 可执行文件同目录 → 当前目录向上查找
+`.deps/pdfium/<版本>/bin/pdfium.dll`（Linux/macOS 为 `.so`/`.dylib`）。找不到时预览显示
+“PDF 引擎未安装”，不回退为文本或截图。系统字体会传给 PDFium，用于未嵌入的中文等字体；
+发行打包需把动态库与许可文本放进安装产物，由 ND49 处理。
+
 ## 原版与原生分支的操作边界
 
 在任一目录执行写入前先检查：

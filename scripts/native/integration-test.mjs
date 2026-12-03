@@ -30,6 +30,7 @@ const result = spawnSync(
     "-count=1",
     "-v",
     "./internal/transport/...",
+    "./internal/platform/pdfium/...",
   ],
   {
     cwd: repoRoot,
