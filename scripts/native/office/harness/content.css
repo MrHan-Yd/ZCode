@@ -1,0 +1,21 @@
+/* 仅文档内容进程，无工作台、缩放、导航或编辑状态。纸张与字体交给原 renderer。 */
+body {
+  margin: 0;
+  padding: 0;
+}
+.office-content {
+  width: max-content;
+  margin: 0;
+  padding: 0;
+}
+.office-content [data-docx-page-wrapper="true"] {
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+.office-content [data-docx-page-surface="true"] {
+  box-shadow: none !important;
+}
+.office-content img {
+  animation: none !important;
+  transition: none !important;
+}

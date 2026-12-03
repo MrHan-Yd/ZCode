@@ -74,6 +74,7 @@ type FilePreviewView struct {
 	PDFTextError     string
 	PDFLinks         []PDFLink
 	PDFLinkError     string
+	Office           OfficePreviewView
 }
 
 // IsImage 判断快照是否走图片渲染。

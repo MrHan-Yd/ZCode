@@ -63,6 +63,14 @@ modules:
     layers: { domain: domain, app: app, adapters: adapters }
     layerOrder: [domain, app, adapters]
     owner: native-verification
+  - id: native-office
+    roots: [scripts/native/office]
+    managed: true
+    requires: []
+    publicEntrypoints: [scripts/native/office/contract.ts]
+    layers: { adapters: ., ui: harness }
+    layerOrder: [adapters, ui]
+    owner: native-content-engine
   # ND02 正式原生模块：Go 源码纳入架构检查，qualification 为独立嵌套模块不参与扫描。
   - id: native
     kind: go

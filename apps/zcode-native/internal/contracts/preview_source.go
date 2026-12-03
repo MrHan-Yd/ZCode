@@ -22,6 +22,7 @@ const (
 	PreviewSourceImage         PreviewSourceType = "image"
 	PreviewSourceMedia         PreviewSourceType = "media"
 	PreviewSourcePDF           PreviewSourceType = "pdf"
+	PreviewSourceOffice        PreviewSourceType = "office"
 	PreviewSourcePptx          PreviewSourceType = "pptx"
 )
 
@@ -30,7 +31,7 @@ func IsValidPreviewSourceType(sourceType PreviewSourceType) bool {
 	switch sourceType {
 	case PreviewSourceFile, PreviewSourceCodeReview, PreviewSourceText, PreviewSourcePatch,
 		PreviewSourceMultiFileDiff, PreviewSourceImage, PreviewSourceMedia, PreviewSourcePDF,
-		PreviewSourcePptx:
+		PreviewSourceOffice, PreviewSourcePptx:
 		return true
 	default:
 		return false
@@ -61,6 +62,9 @@ func IsPendingPreviewSource(sourceType PreviewSourceType) bool {
 func InferPreviewSourceType(path string) PreviewSourceType {
 	if strings.TrimSpace(path) == "" {
 		return PreviewSourceFile
+	}
+	if GetOfficePreviewKind(path) != "" {
+		return PreviewSourceOffice
 	}
 	if IsPDFPreviewPath(path) {
 		return PreviewSourcePDF

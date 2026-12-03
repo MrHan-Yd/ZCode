@@ -13,13 +13,14 @@ import (
 // 文本、图片或媒体；文本切片、行选区与评论按 workspace identity + 路径隔离。
 // 不写文件，也不把预览变成编辑器。
 type FilePreviewController struct {
-	source      ports.FileBrowserSource
-	mediaSource ports.MediaPreviewSource
-	pdfEngine   ports.PDFEngine
-	opener      ports.FileOpener
-	notify      func()
-	ctx         context.Context
-	cancel      context.CancelFunc
+	source       ports.FileBrowserSource
+	mediaSource  ports.MediaPreviewSource
+	pdfEngine    ports.PDFEngine
+	officeEngine ports.OfficeEngine
+	opener       ports.FileOpener
+	notify       func()
+	ctx          context.Context
+	cancel       context.CancelFunc
 
 	mu       sync.Mutex
 	previews map[string]*filePreviewState
@@ -82,6 +83,7 @@ type filePreviewState struct {
 	// pdfRestorePage/Zoom 只用于 ReloadSource 保留当前阅读位置。
 	pdfRestorePage int
 	pdfRestoreZoom float64
+	office         *officePreviewState
 }
 
 // NewFilePreviewController 构造预览控制器；source 为 nil 时视图显示不可用。
@@ -168,6 +170,8 @@ func (s *filePreviewState) needsLoadLocked() bool {
 		return !s.mediaReady && !s.mediaLoad
 	case contracts.PreviewSourcePDF:
 		return !s.pdfReady && !s.pdfLoading
+	case contracts.PreviewSourceOffice:
+		return s.office == nil
 	case contracts.PreviewSourcePptx,
 		contracts.PreviewSourcePatch, contracts.PreviewSourceMultiFileDiff:
 		// PPTX 随 ND27；patch/diff 内容来自会话工具结果，本轮不读磁盘。
@@ -193,6 +197,7 @@ func (s *filePreviewState) resetLoadedLocked() {
 	s.imageVersion++
 	s.releaseMediaLocked()
 	s.releasePDFLocked()
+	s.releaseOfficeLocked()
 	s.pdfRestorePage = 0
 	s.pdfRestoreZoom = 0
 }
@@ -217,6 +222,7 @@ func (c *FilePreviewController) CloseSource(scopeKey string, sourceType contract
 		state.generation++
 		previewID = state.media.PreviewID
 		state.releasePDFLocked()
+		state.releaseOfficeLocked()
 	}
 	c.mu.Unlock()
 	c.releaseMediaLease(previewID)
@@ -242,6 +248,7 @@ func (c *FilePreviewController) CloseWorkspace(scopeKey string) {
 			ids = append(ids, state.media.PreviewID)
 		}
 		state.releasePDFLocked()
+		state.releaseOfficeLocked()
 		delete(c.previews, key)
 		removed = true
 	}
@@ -272,6 +279,7 @@ func (c *FilePreviewController) Close() {
 			ids = append(ids, state.media.PreviewID)
 		}
 		state.releasePDFLocked()
+		state.releaseOfficeLocked()
 	}
 	c.mu.Unlock()
 	c.cancel()
@@ -304,6 +312,7 @@ func (c *FilePreviewController) ReloadSource(scopeKey string, sourceType contrac
 	}
 	state.releaseMediaLocked()
 	state.releasePDFLocked()
+	state.releaseOfficeLocked()
 	state.pdfRestorePage = restorePage
 	state.pdfRestoreZoom = restoreZoom
 	c.mu.Unlock()
@@ -323,6 +332,8 @@ func (c *FilePreviewController) load(state *filePreviewState, force bool) {
 		c.loadMedia(state, force)
 	case contracts.PreviewSourcePDF:
 		c.loadPDF(state, force)
+	case contracts.PreviewSourceOffice:
+		c.loadOffice(state, force)
 	case contracts.PreviewSourcePptx,
 		contracts.PreviewSourcePatch, contracts.PreviewSourceMultiFileDiff:
 		c.fireNotify()

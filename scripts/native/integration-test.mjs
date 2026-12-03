@@ -5,7 +5,11 @@ import path from "node:path";
 const repoRoot = path.resolve(import.meta.dirname, "../..");
 const nativeRoot = path.join(repoRoot, "apps/zcode-native");
 const hostRoot = path.join(nativeRoot, "bin/host");
-const runtimeFile = path.join(hostRoot, "runtime", process.platform === "win32" ? "node.exe" : "node");
+const runtimeFile = path.join(
+  hostRoot,
+  "runtime",
+  process.platform === "win32" ? "node.exe" : "node",
+);
 const bundleFile = path.join(hostRoot, "bundle/index.cjs");
 const overheadFile = path.join(hostRoot, "overhead.json");
 
@@ -31,6 +35,7 @@ const result = spawnSync(
     "-v",
     "./internal/transport/...",
     "./internal/platform/pdfium/...",
+    "./internal/platform/office/...",
   ],
   {
     cwd: repoRoot,

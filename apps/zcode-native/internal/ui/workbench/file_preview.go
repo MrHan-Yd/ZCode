@@ -41,6 +41,8 @@ type previewViewState struct {
 	// 输入回调不在构建帧内，复制/外链意图先入队，下一帧再执行。
 	pdfCopyPending map[string]string
 	pdfLinkPending map[string]string
+	// ND26 Office：只读阅读 runtime 按 tab 隔离，不保存工作表选择事实。
+	office map[string]*officeViewRuntime
 }
 
 func newPreviewViewState() previewViewState {
@@ -63,6 +65,7 @@ func newPreviewViewState() previewViewState {
 		pdfViewport:    map[string]ui.Rect{},
 		pdfCopyPending: map[string]string{},
 		pdfLinkPending: map[string]string{},
+		office:         map[string]*officeViewRuntime{},
 	}
 }
 
@@ -266,6 +269,8 @@ func (v *View) previewBody(c *ui.Context, palette theme.Palette, tab contracts.S
 		v.previewMediaPanel(c, palette, tab, view)
 	case contracts.PreviewSourcePDF:
 		v.previewPDFPanel(c, palette, tab, view)
+	case contracts.PreviewSourceOffice:
+		v.previewOfficePanel(c, palette, tab, view)
 	case contracts.PreviewSourcePptx:
 		v.hint(c, palette, "PPTX 预览、元素引用与导出随 ND27。")
 	case contracts.PreviewSourcePatch, contracts.PreviewSourceMultiFileDiff:

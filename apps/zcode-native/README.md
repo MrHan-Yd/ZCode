@@ -204,6 +204,23 @@ bash scripts/native/fetch-pdfium.sh
 “PDF 引擎未安装”，不回退为文本或截图。系统字体会传给 PDFium，用于未嵌入的中文等字体；
 发行打包需把动态库与许可文本放进安装产物，由 ND49 处理。
 
+## ND26 Word/Excel 内容引擎
+
+Word/Excel 只读预览不使用工作台 WebView：DOCX/DOC 排版运行在一个按需启动、与其它 Office 标签共享的受控 Chromium 内容进程中，Excel 由本地 WASM 解析。第三方资源与固定版本不入库：
+
+```sh
+# 固定渲染器构建到 apps/zcode-native/.deps/office（被 .gitignore 排除）
+pnpm native:office:build
+
+# Node/WASM 协议、Excel、Word 真实 Chromium 与安全回归
+pnpm native:office:test
+```
+
+- 查找顺序：`ZCODE_OFFICE_HELPER`（helper 入口）→ 仓库内 `scripts/native/office/main.mjs`；`ZCODE_OFFICE_NODE_PATH` → `PATH` 中的 `node`。
+- Chromium 使用 `ZCODE_OFFICE_CHROMIUM_PATH`，或本机 `ms-playwright` 已安装的 headless shell/Chromium；资源目录可用 `ZCODE_OFFICE_ASSETS` 覆盖。
+- 缺少引擎时预览显示“Office 内容引擎未安装”，不回退为文本或截图。内容进程拒绝外部网络/导航/下载，stdin/stdout 只传带租约和请求 ID 的严格协议。
+- 发行打包需把 Chromium、`.deps/office` 资源与许可文本放进安装产物，由 ND49 处理；`pnpm native:test:integration` 已包含真实隔离 Host 的 Office 端到端。
+
 ## 原版与原生分支的操作边界
 
 在任一目录执行写入前先检查：

@@ -11,6 +11,7 @@ import (
 	"zcode-native/internal/app"
 	"zcode-native/internal/contracts"
 	"zcode-native/internal/platform"
+	"zcode-native/internal/platform/office"
 	"zcode-native/internal/platform/pdfium"
 	"zcode-native/internal/ports"
 	"zcode-native/internal/transport"
@@ -33,6 +34,7 @@ type workbenchRuntime struct {
 	shares      *app.ShareController
 	files       *app.FileTreeController
 	preview     *app.FilePreviewController
+	office      *office.Engine
 	git         *app.GitController
 	terminal    *app.TerminalController
 	background  *app.BackgroundBashController
@@ -54,6 +56,9 @@ func (r *workbenchRuntime) Close() {
 	}
 	if r.preview != nil {
 		r.preview.Close()
+	}
+	if r.office != nil {
+		r.office.Close()
 	}
 	if r.files != nil {
 		r.files.Close()
@@ -222,6 +227,8 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 	// ND21/ND24/ND25 文件树与只读预览：目录/搜索走 file 服务，PDF 渲染走本地 PDFium。
 	files := app.NewFileTreeController(fileSource, fileWatcher, notify)
 	preview := app.NewFilePreviewController(fileSource, mediaPreview, pdfium.NewEngine(), platform.NewFileOpener(), notify)
+	officeEngine := office.NewEngine()
+	preview.SetOfficeEngine(officeEngine)
 	git := newGitController(hostManager, notify)
 	files.SetChangeSource(git)
 	// ND23 终端：PTY 归 Node terminal 服务；底部/侧栏与后台输出各有独立 owner。
@@ -280,7 +287,7 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 		view: view, workspaces: workspaces, tasks: tasks, navigation: navigation,
 		center: center, shortcuts: shortcuts, mentions: mentions, attachments: attachments,
 		commands: commands, shares: shares, files: files, preview: preview, git: git,
-		terminal: terminal, background: background,
+		terminal: terminal, background: background, office: officeEngine,
 	}
 }
 
