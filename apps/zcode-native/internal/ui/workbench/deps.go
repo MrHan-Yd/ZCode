@@ -33,6 +33,8 @@ type Deps struct {
 	Terminal *app.TerminalController
 	// BackgroundBash 是 ND23 后台输出轮询 owner；nil 时后台标签显示不可用。
 	BackgroundBash *app.BackgroundBashController
+	// Browser 是 ND28 浏览器标签、人类偏好与 Agent 命令 owner；nil 时浏览器不可用。
+	Browser *app.BrowserController
 	// NewMediaPlayer 创建 ND24 预览播放器；nil 时使用 MyGo/audio 默认实现。
 	NewMediaPlayer MediaPlayerFactory
 	// ToggleFullscreen 切换窗口全屏；nil 时媒体全屏只使用沉浸布局。

@@ -11,6 +11,7 @@ import (
 	"zcode-native/internal/app"
 	"zcode-native/internal/contracts"
 	"zcode-native/internal/platform"
+	browserplatform "zcode-native/internal/platform/browser"
 	"zcode-native/internal/platform/office"
 	"zcode-native/internal/platform/pdfium"
 	"zcode-native/internal/ports"
@@ -22,22 +23,24 @@ import (
 
 // workbenchRuntime 持有 ND09/ND13/ND14/ND15 控制器，供内容闭包与启动请求投递共享。
 type workbenchRuntime struct {
-	view        *workbench.View
-	workspaces  *app.WorkspaceController
-	tasks       *app.TaskListController
-	navigation  *app.NavigationController
-	center      *app.CommandCenterController
-	shortcuts   *app.ShortcutController
-	mentions    *app.MentionController
-	attachments *app.AttachmentController
-	commands    *app.SessionCommandController
-	shares      *app.ShareController
-	files       *app.FileTreeController
-	preview     *app.FilePreviewController
-	office      *office.Engine
-	git         *app.GitController
-	terminal    *app.TerminalController
-	background  *app.BackgroundBashController
+	view          *workbench.View
+	workspaces    *app.WorkspaceController
+	tasks         *app.TaskListController
+	navigation    *app.NavigationController
+	center        *app.CommandCenterController
+	shortcuts     *app.ShortcutController
+	mentions      *app.MentionController
+	attachments   *app.AttachmentController
+	commands      *app.SessionCommandController
+	shares        *app.ShareController
+	files         *app.FileTreeController
+	preview       *app.FilePreviewController
+	office        *office.Engine
+	git           *app.GitController
+	terminal      *app.TerminalController
+	background    *app.BackgroundBashController
+	browser       *app.BrowserController
+	browserBridge *browserplatform.Bridge
 }
 
 // Close 取消工作台控制器持有的在途操作；退出前调用。
@@ -59,6 +62,12 @@ func (r *workbenchRuntime) Close() {
 	}
 	if r.office != nil {
 		r.office.Close()
+	}
+	if r.browser != nil {
+		r.browser.Close()
+	}
+	if r.browserBridge != nil {
+		r.browserBridge.Close()
 	}
 	if r.files != nil {
 		r.files.Close()
@@ -160,7 +169,7 @@ func newDraftController(userDataRoot string) *app.DraftController {
 }
 
 // buildWorkbenchRuntime 在 Host ready 后装配工作台；数据面不可用时降级为空视图。
-func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPaths, layoutController *app.LayoutController, draftController *app.DraftController, notify func()) *workbenchRuntime {
+func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPaths, layoutController *app.LayoutController, draftController *app.DraftController, browserController *app.BrowserController, browserBridge *browserplatform.Bridge, notify func()) *workbenchRuntime {
 	var source ports.WorkbenchSource
 	var fileSource ports.FileBrowserSource
 	var fileWatcher ports.FileTreeWatcher
@@ -251,6 +260,9 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 	}
 	files.SetNotify(notify)
 	preview.SetNotify(notify)
+	if browserController != nil {
+		browserController.SetNotify(notify)
+	}
 
 	view := workbench.New(workbench.Deps{
 		Workspaces:     workspaces,
@@ -270,6 +282,7 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 		Git:            git,
 		Terminal:       terminal,
 		BackgroundBash: background,
+		Browser:        browserController,
 		OpenFolder: func() (string, bool) {
 			paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Title: "打开工作区", Directory: true})
 			if err != nil || len(paths) == 0 {
@@ -292,6 +305,7 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 		center: center, shortcuts: shortcuts, mentions: mentions, attachments: attachments,
 		commands: commands, shares: shares, files: files, preview: preview, git: git,
 		terminal: terminal, background: background, office: officeEngine,
+		browser: browserController, browserBridge: browserBridge,
 	}
 }
 

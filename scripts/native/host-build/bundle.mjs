@@ -22,13 +22,16 @@ export async function bundleHost() {
   await mkdir(bundleDir, { recursive: true });
   const result = await build({
     absWorkingDir: path.join(repoRoot, "packages/server"),
-    entryPoints: ["src/entry-stdio.ts"],
+    // ND28：原生入口复用 stdio Host 的握手/生命周期，并注入浏览器回环 executor。
+    entryPoints: [path.join(repoRoot, "scripts/native/host-build/entry-native.ts")],
     bundle: true,
     outfile: bundleFile,
     platform: "node",
     format: "cjs",
     target: "node24",
     external: ["node-pty"],
+    // 原生入口位于 scripts/，pnpm 的 @zcode/* 只挂在 packages/server/node_modules。
+    nodePaths: [path.join(repoRoot, "packages/server/node_modules")],
     plugins: [nativeAddonPlugin],
     banner: {
       js: 'var __import_meta_url = require("url").pathToFileURL(__filename).href; var __import_meta_dirname = __dirname;',

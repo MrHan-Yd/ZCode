@@ -47,6 +47,7 @@ type viewState struct {
 	preview         previewViewState
 	git             gitViewState
 	terminal        terminalViewState
+	browser         browserViewState
 }
 
 // New 构造工作台视图。
@@ -67,6 +68,7 @@ func New(deps Deps) *View {
 			status:       newStatusPanelViewState(),
 			preview:      newPreviewViewState(),
 			terminal:     newTerminalViewState(),
+			browser:      newBrowserViewState(),
 		},
 	}
 }
@@ -75,6 +77,7 @@ func New(deps Deps) *View {
 func (v *View) Content(c *ui.Context) {
 	palette := v.palette()
 	v.applyPendingCopy(c)
+	v.reconcileBrowser(c)
 	if v.matchesCommandShortcut(c, contracts.ShortcutCommandToggleTerminal) {
 		v.toggleBottomTerminal()
 	}

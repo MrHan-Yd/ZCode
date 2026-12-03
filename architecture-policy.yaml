@@ -71,6 +71,15 @@ modules:
     layers: { adapters: ., ui: harness }
     layerOrder: [adapters, ui]
     owner: native-content-engine
+  # ND28 浏览器内容引擎：Node 侧独立协议与 Chromium 适配，不含工作台。
+  - id: native-browser
+    roots: [scripts/native/browser]
+    managed: true
+    requires: []
+    publicEntrypoints: [scripts/native/browser/protocol.mjs]
+    layers: { adapters: . }
+    layerOrder: [adapters]
+    owner: native-content-engine
   # ND02 正式原生模块：Go 源码纳入架构检查，qualification 为独立嵌套模块不参与扫描。
   - id: native
     kind: go

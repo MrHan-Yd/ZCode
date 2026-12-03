@@ -1,11 +1,14 @@
 package workbench
 
 import (
+	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
+	"zcode-native/internal/app"
 	"zcode-native/internal/contracts"
 	"zcode-native/internal/ui/controls"
 	"zcode-native/internal/ui/theme"
@@ -54,18 +57,18 @@ func (v *View) conversationUserInput(c *ui.Context, palette theme.Palette, paneI
 	}
 	var references []contracts.DraftReference
 	if scopeOK {
-		// 用户消息里可能保留四类上下文尾块；正文只显示可见部分，PPTX 元素引用渲染为可打开 chip。
+		// 用户消息里可能保留四类上下文尾块；正文只显示可见部分，PPTX/Web 元素引用渲染为可打开 chip。
 		visible, parsed := contracts.ParseContextReferenceBlocks(body, contracts.ReferenceScope{
 			WorkspacePath:     scope.WorkspacePath,
 			WorkspaceIdentity: scope.WorkspaceIdentity,
 		})
-		hasPptx := false
+		hasContext := false
 		for _, reference := range parsed {
-			if reference.Kind == contracts.ReferenceKindPptxElement {
-				hasPptx = true
+			if reference.Kind == contracts.ReferenceKindPptxElement || reference.Kind == contracts.ReferenceKindWebElement {
+				hasContext = true
 			}
 		}
-		if hasPptx {
+		if hasContext {
 			body, references = visible, parsed
 		}
 	}
@@ -102,19 +105,74 @@ func (v *View) conversationPptxReferenceChips(c *ui.Context, palette theme.Palet
 	scope contracts.WorkspaceScope, references []contracts.DraftReference) {
 	ui.Row(c).FillWidth().Gap(float32(tokens.Space1)).Wrap().Children(func() {
 		for _, reference := range references {
-			if reference.Kind != contracts.ReferenceKindPptxElement || reference.Context == nil {
+			if reference.Context == nil {
 				continue
 			}
-			label := fmt.Sprintf("演示元素 · %s · 第 %d 页",
-				contracts.PathLeaf(reference.Context.SourcePath), reference.Context.SlideIndex+1)
-			if controls.Button(c, controls.ButtonOptions{
-				Label: label, ParentRadius: tokens.RadiusMD, Palette: &palette,
-				Tooltip: reference.Context.SelectedText,
-			}) {
-				v.openPptxElementReference(scope, *reference.Context)
+			if reference.Kind == contracts.ReferenceKindPptxElement {
+				label := fmt.Sprintf("演示元素 · %s · 第 %d 页",
+					contracts.PathLeaf(reference.Context.SourcePath), reference.Context.SlideIndex+1)
+				if controls.Button(c, controls.ButtonOptions{
+					Label: label, ParentRadius: tokens.RadiusMD, Palette: &palette,
+					Tooltip: reference.Context.SelectedText,
+				}) {
+					v.openPptxElementReference(scope, *reference.Context)
+				}
+				continue
+			}
+			if reference.Kind == contracts.ReferenceKindWebElement {
+				title := reference.Context.PageTitle
+				if strings.TrimSpace(title) == "" {
+					title = reference.Context.PageURL
+				}
+				label := "网页元素 · " + strings.ToLower(reference.Context.TagName) + " · " + title
+				if controls.Button(c, controls.ButtonOptions{
+					Label: label, ParentRadius: tokens.RadiusMD, Palette: &palette,
+					Tooltip: reference.Context.Text,
+				}) {
+					v.openWebElementReference(scope, *reference.Context)
+				}
 			}
 		}
 	})
+}
+
+// openWebElementReference 复用同 URL 的浏览器标签；不存在时在 workspace 内新开标签。
+func (v *View) openWebElementReference(scope contracts.WorkspaceScope, element contracts.ReferenceContext) {
+	if v.deps.Browser == nil || element.PageURL == "" {
+		return
+	}
+	workspaceKey := scope.Key()
+	if tabID, ok := v.deps.Browser.FindTabByURL(workspaceKey, element.PageURL); ok {
+		if v.deps.Browser.RequestFocus(tabID) {
+			go func() {
+				ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+				defer cancel()
+				_ = v.deps.Browser.Highlight(ctx, tabID, element.Selector)
+			}()
+		}
+		return
+	}
+	sessionID := ""
+	if v.deps.Workspaces != nil {
+		if task, ok := v.deps.Workspaces.ActiveTask(workspaceKey); ok {
+			sessionID = task.TaskID
+		}
+	}
+	tabScope := app.BrowserTabScope{
+		WorkspaceKey: workspaceKey, WorkspacePath: scope.WorkspacePath,
+		WorkspaceIdentity: scope.WorkspaceIdentity, SessionID: sessionID,
+		ClientMode: "desktop-continuous",
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		tabID, err := v.deps.Browser.OpenHumanTab(ctx, tabScope, element.PageURL, app.DefaultBrowserViewportPreference())
+		if err != nil {
+			return
+		}
+		time.Sleep(1500 * time.Millisecond)
+		_ = v.deps.Browser.Highlight(ctx, tabID, element.Selector)
+	}()
 }
 
 func (v *View) openPptxElementReference(scope contracts.WorkspaceScope,

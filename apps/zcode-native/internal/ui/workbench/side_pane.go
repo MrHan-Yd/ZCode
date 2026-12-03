@@ -236,6 +236,10 @@ func (v *View) sidePaneContent(c *ui.Context, palette theme.Palette, tabs []cont
 		}
 		return
 	}
+	if active.Type == contracts.SidePaneBrowser || active.Type == contracts.SidePaneBrowserUse {
+		v.browserPanel(c, palette, *active)
+		return
+	}
 	ui.Column(c).Fill().Padding(float32(tokens.Space2)).Gap(float32(tokens.Space2)).Children(func() {
 		ui.Text(c, sidePaneTabLabel(*active)).
 			Bold().
@@ -332,23 +336,6 @@ func (v *View) sidePaneTab(workspaceKey, tabID string) (contracts.SidePaneTab, b
 		}
 	}
 	return contracts.SidePaneTab{}, false
-}
-
-func (v *View) releaseSidePaneTab(tab contracts.SidePaneTab) {
-	switch tab.Type {
-	case contracts.SidePaneTerminal:
-		if v.deps.Terminal != nil {
-			v.deps.Terminal.CloseSide(tab.ID)
-		}
-	case contracts.SidePaneBashOutput:
-		if v.deps.BackgroundBash != nil {
-			v.deps.BackgroundBash.Close(tab.ID)
-		}
-		delete(v.state.terminal.background, tab.ID)
-		delete(v.state.terminal.backgroundErrors, tab.ID)
-	case contracts.SidePaneCodeViewer:
-		v.releaseCodeViewerTab(tab)
-	}
 }
 
 func (v *View) sidePaneOverview(c *ui.Context, palette theme.Palette) {

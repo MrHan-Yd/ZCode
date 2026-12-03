@@ -56,6 +56,7 @@
     "native:test:integration": "node scripts/native/integration-test.mjs",
     "native:office:build": "node scripts/native/office/build.mjs",
     "native:office:test": "node --import tsx --test scripts/native/office/*.test.mjs scripts/native/office/harness/tests/*.test.ts",
+    "native:browser:test": "node --test scripts/native/browser/*.test.mjs",
     "test:architecture": "node --test scripts/architecture/*.test.mjs",
     "test:release": "node --test scripts/release-desktop-ci.test.mjs scripts/native-search-tools.test.mjs scripts/test-desktop-regressions.test.mjs",
     "test:upstream-fixes": "node scripts/test-upstream-fixes.mjs",

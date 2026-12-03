@@ -1,11 +1,13 @@
 package workbench
 
 import (
+	"context"
 	"fmt"
 	"path/filepath"
 
 	"github.com/egoist/mygo/ui"
 
+	"zcode-native/internal/app"
 	"zcode-native/internal/contracts"
 	"zcode-native/internal/ui/controls"
 	"zcode-native/internal/ui/theme"
@@ -343,6 +345,30 @@ func (v *View) openSidePaneTab(tabType contracts.SidePaneTabType) {
 	if !ok {
 		return
 	}
+	// Agent 浏览器标签由控制器创建，UI 只在 reconcile 中登记布局标签。
+	if tabType == contracts.SidePaneBrowserUse {
+		return
+	}
+	if tabType == contracts.SidePaneBrowser {
+		if v.deps.Browser == nil || !v.deps.Browser.Available() {
+			return
+		}
+		workspace, hasWorkspace := v.deps.Workspaces.ActiveScope()
+		if !hasWorkspace {
+			return
+		}
+		tabScope := app.BrowserTabScope{
+			WorkspaceKey: workspace.Key(), WorkspacePath: workspace.WorkspacePath,
+			WorkspaceIdentity: workspace.WorkspaceIdentity, SessionID: scope.OwnerTaskID,
+			ClientMode: "desktop-continuous",
+		}
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), contracts.BrowserCommandTimeout)
+			defer cancel()
+			_, _ = v.deps.Browser.OpenHumanTab(ctx, tabScope, "", app.DefaultBrowserViewportPreference())
+		}()
+		return
+	}
 	tab := contracts.SidePaneTab{
 		ID:           string(tabType),
 		Type:         tabType,
@@ -350,7 +376,7 @@ func (v *View) openSidePaneTab(tabType contracts.SidePaneTabType) {
 		WorkspaceKey: workspaceKey,
 		Title:        sidePaneTypeLabel(tabType),
 	}
-	if tabType == contracts.SidePaneTerminal || tabType == contracts.SidePaneBrowser {
+	if tabType == contracts.SidePaneTerminal {
 		tab.ID = fmt.Sprintf("%s:%s", tabType, workspaceKey)
 	}
 	v.deps.Layout.OpenSidePaneTab(workspaceKey, tab)

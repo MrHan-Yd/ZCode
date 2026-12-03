@@ -97,7 +97,8 @@ func main() {
 	draftController := newDraftController(layout.UserDataRoot)
 	defer draftController.Close()
 	registry := app.NewAttachmentRegistry()
-	hostManager := buildHostManager(layout, version)
+	browserController, browserBridge, hostEnv := buildBrowserRuntime(layout)
+	hostManager := buildHostManager(layout, version, hostEnv)
 
 	startup := app.NewStartup()
 	exitCoordinator := app.NewExitCoordinator(exitSteps(startup, relay, hostManager, registry, layoutController, draftController))
@@ -160,7 +161,7 @@ func main() {
 			} else {
 				log.Printf("窗口 Host 未就绪：缺少 runtime/bundle，先运行 pnpm native:host:prepare 与 pnpm native:host:bundle")
 			}
-			wbRuntime = buildWorkbenchRuntime(hostManager, layout, layoutController, draftController, func() { win.Invalidate() })
+			wbRuntime = buildWorkbenchRuntime(hostManager, layout, layoutController, draftController, browserController, browserBridge, func() { win.Invalidate() })
 			wirePreviewFullscreen(wbRuntime, win)
 			win.Invalidate()
 			return nil
@@ -254,9 +255,8 @@ func createTray(manager *app.WindowManager, title, iconPath string) {
 // buildHostManager 解析 Host runtime/bundle 并构造窗口级 Host 管理器。
 //
 // 缺少 runtime/bundle 时返回 nil，由入口降级运行；打包内路径随 ND49。
-// DataBaseDir 传隔离数据根，保证 Node Host 的 `.zcode` 后缀存储落在原生根内，
-// 不与原版 `~/.zcode` 冲突。
-func buildHostManager(layout contracts.RootPaths, version string) *app.HostManager {
+// DataBaseDir 传隔离数据根，保证 `.zcode` 存储落在原生根内，不与原版 `~/.zcode` 冲突。
+func buildHostManager(layout contracts.RootPaths, version string, extraEnv map[string]string) *app.HostManager {
 	executablePath, _ := os.Executable()
 	workingDir := currentDir()
 	runtimePath, bundlePath := transport.ResolveHostPaths(executablePath, workingDir)
@@ -269,12 +269,12 @@ func buildHostManager(layout contracts.RootPaths, version string) *app.HostManag
 		BundlePath:    bundlePath,
 		WorkingDir:    workingDir,
 		DataBaseDir:   layout.DataRoot,
+		Env:           extraEnv,
 		NativeVersion: version,
 		ClientID:      "zcode-native",
 	})
 	return app.NewHostManager(launcher, version, "zcode-native")
 }
-
 func exitSteps(startup *app.Startup, relay *platform.InstanceRelay, hostManager *app.HostManager, registry *app.AttachmentRegistry, layoutController *app.LayoutController, draftController *app.DraftController) map[contracts.ExitStep]app.ExitStepFunc {
 	return map[contracts.ExitStep]app.ExitStepFunc{
 		contracts.ExitBlockNewWork: func(context.Context) error {
