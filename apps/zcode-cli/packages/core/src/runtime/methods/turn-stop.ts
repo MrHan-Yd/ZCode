@@ -1,6 +1,18 @@
-import { HookEventName, TurnMachineImpl, createMessageId, createPartId } from "../deps.js";
+import {
+  HookEventName,
+  TurnMachineImpl,
+  createMessageId,
+  createPartId,
+  traceContextToLogContext,
+} from "../deps.js";
 import type { MessageId, Model, TraceContext } from "../deps.js";
-import { emptyTokenUsageInfo, toTokenUsageInfo } from "../helpers/index.js";
+import {
+  buildTodoContinuationReminderBody,
+  emptyTokenUsageInfo,
+  resolveTodoContinuationDecision,
+  throwIfTurnAborted,
+  toTokenUsageInfo,
+} from "../helpers/index.js";
 import type { RuntimeModelTextResult } from "../types.js";
 import type { AgentRuntimeInternal } from "../internal.js";
 import { drainInlineGuideForNextRequest } from "./turn-guide-drain.js";
@@ -10,7 +22,10 @@ import {
   commitAssistantToTurnRequest,
   commitTurnRequestEntries,
 } from "./turn-output-token-continuation.js";
-import { createRuntimeAssistantEntry } from "../../agent/message-history.js";
+import {
+  createRuntimeAssistantEntry,
+  systemReminderAttachmentEntry,
+} from "../../agent/message-history.js";
 
 interface AssistantPersistenceAnchor {
   latestAssistantMessageId: AgentRuntimeInternal["latestAssistantMessageId"];
@@ -215,6 +230,9 @@ export async function finishModelStepWithoutToolCalls(
     state.turnMachine = new TurnMachineImpl(state.turnMachine.aggregateResults());
     return "continue";
   }
+  if (await maybeContinueForUnfinishedTodoPlan.call(this, state)) {
+    return "continue";
+  }
   if (state.activeTurn) {
     // FIFO barrier / reservation 阻止本轮安全 inline 时，仍保留既有权威 queue 兜底；
     // 正常可消费的 text-only guide 已在上方作为 user-role continuation drain。
@@ -234,4 +252,51 @@ export async function finishModelStepWithoutToolCalls(
     state.turnMachine.complete(state.modelResponse, "success"),
   );
   return "break";
+}
+
+/**
+ * 任务收尾契约：本轮建立/更新的计划还有未完成项时，不允许静默收尾。
+ * Plan 模式是只读的，不能把需要写入的剩余项强推下去；后台任务仍在跑时等结果
+ * 也是合法收尾。子智能体与 workflow child 仍使用各自的 maxTurns。
+ */
+export async function maybeContinueForUnfinishedTodoPlan(
+  this: AgentRuntimeInternal,
+  state: RegularTurnLoopState,
+): Promise<boolean> {
+  throwIfTurnAborted(state.turnAbortSignal);
+  if (!state.todoPlanUpdatedThisTurn) return false;
+
+  const taskType = this.config.taskType;
+  const eligible =
+    !this.getPlanEnabled() &&
+    !this.hasRunningBackgroundTasks() &&
+    taskType !== "subagent_child" &&
+    taskType !== "workflow_child" &&
+    taskType !== "nested_workflow_child";
+  if (!eligible) return false;
+
+  const decision = resolveTodoContinuationDecision({
+    planUpdatedThisTurn: true,
+    todos: await this.readSessionTodosForContext(state.turnTraceContext),
+    continuationCount: state.todoContinuationCount,
+  });
+  if (!decision.shouldContinue) return false;
+
+  state.todoContinuationCount += 1;
+  appendTurnRequestEntries(state.turnRequestState, [
+    systemReminderAttachmentEntry(
+      "todo_reminder",
+      buildTodoContinuationReminderBody(decision.pendingTodos),
+    ),
+  ]);
+  this.logger?.info("Turn continued for unfinished todo plan", {
+    ...traceContextToLogContext(state.turnTraceContext),
+    event: "turn.todo_continuation",
+    module: "core.runtime",
+    status: "started",
+    pendingCount: decision.pendingTodos.length,
+    continuationCount: state.todoContinuationCount,
+  });
+  state.turnMachine = new TurnMachineImpl(state.turnMachine.aggregateResults());
+  return true;
 }

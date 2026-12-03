@@ -4,6 +4,7 @@ import type {
   OrchestrationRunProjection,
   PlanState,
   RunningSubagentSummary,
+  SessionPhase,
   ToolCallRow,
   WorkflowRunState,
 } from "@zcode/shared/zcode-protocol-v4";
@@ -16,6 +17,11 @@ export interface ConversationStatusPanelPlanModel {
   completedCount: number;
   waitingCount: number;
   totalCount: number;
+  /**
+   * 会话已收口但计划仍有未完成项：UI 必须表达为"本轮暂停"，
+   * 不能与任务完成共用"会话结束"语义。
+   */
+  pausedWithWaiting: boolean;
 }
 
 export interface ConversationStatusPanelSessionPlanItem {
@@ -128,25 +134,40 @@ interface BuildConversationStatusPanelModelInput {
   sessionPlans?: readonly ToolCallRow[];
   workspacePath?: string;
   plan?: PlanState | null;
+  sessionPhase?: SessionPhase | null;
   backgroundWorks?: readonly BackgroundWorkSummary[];
   runningSubagents?: readonly RunningSubagentSummary[];
   workflowRuns?: readonly WorkflowRunState[];
   orchestrationRuns?: readonly OrchestrationRunProjection[];
 }
 
-function buildPlanModel(plan: PlanState | null | undefined) {
+function buildPlanModel(
+  plan: PlanState | null | undefined,
+  sessionPhase: SessionPhase | null | undefined,
+  hasActiveWork: boolean,
+) {
   if (!plan || plan.items.length === 0) {
     return null;
   }
   const completed = plan.items.filter((item) => item.status === "completed");
+  const waitingCount = plan.items.length - completed.length;
   return {
     items: plan.items,
     // 按状态重新分组会让 Todo 完成时从原位置跳到列表末尾，破坏 TodoWrite
     // snapshot 的权威顺序。这里完整保留原数组，只由 renderer 负责滚动和状态样式。
     displayItems: plan.items,
     completedCount: completed.length,
-    waitingCount: plan.items.length - completed.length,
+    waitingCount,
     totalCount: plan.items.length,
+    // 只有终态 phase 才算本轮收口；draft/prewarming/running 不显示暂停，
+    // 缺少 phase（旧快照）时也不臆测。后台工作/Goal 仍在跑时是“等待结果”，
+    // 同样不是停摆。
+    pausedWithWaiting:
+      waitingCount > 0 &&
+      !hasActiveWork &&
+      (sessionPhase === "completedSuccess" ||
+        sessionPhase === "completedInterrupted" ||
+        sessionPhase === "error"),
   };
 }
 
@@ -266,7 +287,6 @@ export function buildConversationStatusPanelModel(
 ): ConversationStatusPanelModel {
   const goal = input.goal ?? null;
   const sessionPlans = buildSessionPlansModel(input.sessionPlans, input.workspacePath);
-  const plan = buildPlanModel(input.plan);
   const runningBashWorks: BackgroundWorkSummary[] = [];
   const workflowWorkByWorkId = new Map<string, BackgroundWorkSummary>();
   const subagentControlByChildSessionId = new Map<string, BackgroundWorkSummary | null>();
@@ -341,6 +361,14 @@ export function buildConversationStatusPanelModel(
 
   const runningWorkflowRuns = buildRunningWorkflowRuns(input.workflowRuns, workflowWorkByWorkId);
   const activeOrchestrationRuns = buildActiveOrchestrationRuns(input.orchestrationRuns);
+  const hasActiveWork =
+    runningBashWorks.length > 0 ||
+    runningSubagentWorks.length > 0 ||
+    runningWorkflowRuns.length > 0 ||
+    activeOrchestrationRuns.length > 0 ||
+    goal?.status === "active" ||
+    goal?.status === "verifying";
+  const plan = buildPlanModel(input.plan, input.sessionPhase, hasActiveWork);
   const hasStatusContent = Boolean(
     goal ||
     sessionPlans ||

@@ -62,5 +62,9 @@ export async function drainInlineGuideForNextRequest(
   }
   state.repeatedToolCallSignature = undefined;
   state.repeatedToolCallStreakCount = 0;
+  // 用户的新指令允许重新规划；旧的收尾契约不能把它继续绑在旧计划上。
+  // 如果模型仍要执行旧计划，会重新写入 TodoWrite 并再次建立契约。
+  state.todoPlanUpdatedThisTurn = false;
+  state.todoContinuationCount = 0;
   return true;
 }

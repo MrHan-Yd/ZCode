@@ -16,6 +16,7 @@
     "test/subagentIdentityColors.test.ts",
     "test/subagentColors.test.ts",
     "test/subagentColorUsage.test.ts",
+    "test/orchestrationStatusPanelModel.test.ts",
     "test/orchestrationStatusPanelRender.test.ts",
     "test/subagentHistoryDirectory.browser.test.ts",
     "test/aboutDialogHost.test.ts",

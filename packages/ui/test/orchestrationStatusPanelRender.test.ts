@@ -13,7 +13,9 @@ import { getSubagentsContextKey, useSubagentsContextStore } from "@/store/subage
 import { useSubagentsStore } from "@/store/subagentsStore.js";
 import type {
   OrchestrationRunProjection,
+  PlanState,
   RunningSubagentSummary,
+  SessionPhase,
 } from "@zcode/shared/zcode-protocol-v4";
 import { ZCodeIntlProvider } from "@/i18n/IntlProvider.js";
 import { ServiceProvider } from "@/hooks/useServices.js";
@@ -474,4 +476,48 @@ test("唤醒但没有状态内容：渲染空态，图标点击不静默失效",
 
   assert.ok(statusCard.includes('data-status-section="empty"'));
   assert.match(statusCard, /当前没有进行中的计划、终端或智能体/u);
+});
+
+function renderPlanStatusPanel(sessionPhase: SessionPhase | null, plan: PlanState | null): string {
+  return renderToStaticMarkup(
+    createElement(ZCodeIntlProvider, {
+      initialLocale: "zh-CN",
+      children: createElement(
+        TooltipProvider,
+        null,
+        createElement(ConversationStatusPanel, {
+          workspacePath: "/workspace",
+          parentSessionId: "session-1",
+          open: true,
+          plan,
+          sessionPhase,
+          planSectionOpen: true,
+          onPlanSectionOpenChange: () => {},
+        }),
+      ),
+    }),
+  );
+}
+
+test("计划未完成且会话收口时面板显示本轮暂停与剩余数量", () => {
+  const unfinishedPlan: PlanState = {
+    items: [
+      { id: "done", content: "done", status: "completed" },
+      { id: "next", content: "next", status: "pending" },
+      { id: "later", content: "later", status: "inProgress" },
+    ],
+    updatedAt: 1,
+  };
+
+  const paused = renderPlanStatusPanel("completedSuccess", unfinishedPlan);
+  assert.match(paused, /本轮暂停[^<]*2/u);
+
+  const running = renderPlanStatusPanel("running", unfinishedPlan);
+  assert.ok(!running.includes("本轮暂停"));
+
+  const finished = renderPlanStatusPanel("completedSuccess", {
+    items: [{ id: "done", content: "done", status: "completed" }],
+    updatedAt: 1,
+  });
+  assert.ok(!finished.includes("本轮暂停"));
 });

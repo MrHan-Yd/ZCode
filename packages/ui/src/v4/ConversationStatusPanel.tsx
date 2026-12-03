@@ -42,6 +42,7 @@ import type {
   OrchestrationRunProjection,
   OrchestrationStepProjection,
   PlanState,
+  SessionPhase,
   ToolCallRow,
   WorkflowRunState,
 } from "@zcode/shared/zcode-protocol-v4";
@@ -104,6 +105,8 @@ interface ConversationStatusPanelProps {
   goal?: GoalState | null;
   sessionPlans?: readonly ToolCallRow[];
   plan?: PlanState | null;
+  /** 会话 phase：面板据此区分“本轮暂停”与“仍在运行”，不自行推断运行状态。 */
+  sessionPhase?: SessionPhase | null;
   backgroundWorks?: readonly BackgroundWorkSummary[];
   runningSubagents?: readonly ZCodeSessionRunningSubagent[];
   /** 本会话 `snapshot.workflowRuns.runs`；与 backgroundWorks 在模型层按 workId ≡ runId 联接。 */
@@ -762,16 +765,30 @@ function PlanStatusSection({
       onOpenChange={onOpenChange}
       separated={separated}
       title={intl.formatMessage({ id: "chat.statusPanel.todo" })}
-      trailing={() => (
-        <span
-          className={cn(
-            "tabular-nums",
-            isCompleted ? "text-[var(--color-success)]" : "text-[var(--color-foreground-subtle)]",
-          )}
-        >
-          {plan.completedCount}/{plan.totalCount}
-        </span>
-      )}
+      trailing={() => {
+        const pausedLabel = plan.pausedWithWaiting
+          ? intl.formatMessage({ id: "chat.statusPanel.todoPaused" }, { count: plan.waitingCount })
+          : null;
+        return (
+          <span className="inline-flex min-w-0 items-center gap-1">
+            <span
+              className={cn(
+                "shrink-0 tabular-nums",
+                isCompleted
+                  ? "text-[var(--color-success)]"
+                  : "text-[var(--color-foreground-subtle)]",
+              )}
+            >
+              {plan.completedCount}/{plan.totalCount}
+            </span>
+            {pausedLabel ? (
+              <span className="min-w-0 truncate text-[var(--color-warning)]" title={pausedLabel}>
+                {pausedLabel}
+              </span>
+            ) : null}
+          </span>
+        );
+      }}
     >
       <PlanStatusItems
         key={plan.displayItems
@@ -1876,6 +1893,7 @@ function ConversationStatusPanelImpl({
   goal,
   sessionPlans,
   plan,
+  sessionPhase,
   backgroundWorks = EMPTY_BACKGROUND_WORKS,
   runningSubagents = EMPTY_RUNNING_SUBAGENTS,
   workflowRuns = EMPTY_WORKFLOW_RUNS,
@@ -1917,6 +1935,7 @@ function ConversationStatusPanelImpl({
         sessionPlans,
         workspacePath,
         plan,
+        sessionPhase,
         backgroundWorks,
         runningSubagents,
         workflowRuns,
@@ -1929,6 +1948,7 @@ function ConversationStatusPanelImpl({
       sessionPlans,
       plan,
       runningSubagents,
+      sessionPhase,
       workflowRuns,
       workspacePath,
     ],

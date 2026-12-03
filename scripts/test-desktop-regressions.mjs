@@ -55,6 +55,8 @@ const groups = [
       { path: "packages/ui/test/gitGraphFilters.test.ts", suite: "git" },
       { path: "packages/ui/test/gitGraphFilters.browser.test.ts", suite: "git" },
       { path: "packages/ui/test/statusPanelOverlayStore.test.ts", suite: "status" },
+      { path: "packages/ui/test/orchestrationStatusPanelModel.test.ts", suite: "status" },
+      { path: "packages/ui/test/orchestrationStatusPanelRender.test.ts", suite: "status" },
       { path: "packages/ui/test/statusPanelSendAutoOpen.test.ts", suite: "status" },
       { path: "packages/ui/test/statusPanelSendAutoOpen.browser.test.ts", suite: "status" },
     ],

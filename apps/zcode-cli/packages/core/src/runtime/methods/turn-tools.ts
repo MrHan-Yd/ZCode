@@ -445,6 +445,11 @@ export async function executeToolCallsForModelStep(
     throw deferredCheckpointCancellation;
   }
 
+  // 只有本轮成功写入的 TodoWrite 才建立收尾契约；旧的 TodoRead 或失败的写入不算。
+  if (results.some((result) => result.success && result.toolName === "TodoWrite")) {
+    state.todoPlanUpdatedThisTurn = true;
+  }
+
   const stopTurnResult = results.find((result) => result.turnControl?.stopTurnAfterResult === true);
   if (stopTurnResult) {
     await persistToolModelStepFinish(this, state, options);

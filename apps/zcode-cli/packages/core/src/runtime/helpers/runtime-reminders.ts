@@ -93,6 +93,45 @@ const TODO_REMINDER_CONFIG = Object.freeze({
   TURNS_BETWEEN_REMINDERS: 10,
 });
 
+/** 同一 turn 因未完成计划自动续跑的上限；超过后允许收尾，由 UI 标记为暂停。 */
+export const TODO_CONTINUATION_MAX_ATTEMPTS = 5;
+
+export interface TodoContinuationDecisionInput {
+  /** 本轮是否成功写入过 TodoWrite；跨轮旧计划不受本契约约束。 */
+  planUpdatedThisTurn: boolean;
+  todos: readonly TodoItem[];
+  continuationCount: number;
+}
+
+export interface TodoContinuationDecision {
+  shouldContinue: boolean;
+  pendingTodos: TodoItem[];
+}
+
+export function resolveTodoContinuationDecision(
+  input: TodoContinuationDecisionInput,
+): TodoContinuationDecision {
+  const pendingTodos = input.todos.filter((todo) => todo.status !== "completed");
+  return {
+    shouldContinue:
+      input.planUpdatedThisTurn &&
+      pendingTodos.length > 0 &&
+      input.continuationCount < TODO_CONTINUATION_MAX_ATTEMPTS,
+    pendingTodos,
+  };
+}
+
+export function buildTodoContinuationReminderBody(pendingTodos: readonly TodoItem[]): string {
+  return [
+    `You created or updated a task plan and ${pendingTodos.length} item(s) are still unfinished.`,
+    "Do not end the turn while the plan is unfinished; continue working through the remaining items.",
+    `If you are genuinely blocked and need the user to decide, call ${ASK_USER_QUESTION_TOOL_NAME} instead of ending with a plain-text question.`,
+    "",
+    "Unfinished items:",
+    ...pendingTodos.map((todo) => `- [${todo.status}] ${todo.content}`),
+  ].join("\n");
+}
+
 interface TodoReminderTurnCounts {
   turnsSinceLastTodoWrite: number;
   turnsSinceLastReminder: number;

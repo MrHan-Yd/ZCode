@@ -104,3 +104,48 @@ test("hasStatusContent 只表达会话状态内容，Git 可见只进入 hasCont
   assert.equal(statusOnly.hasStatusContent, true);
   assert.equal(statusOnly.hasContent, true);
 });
+
+test("计划未完成时按会话 phase 区分本轮暂停与运行中", () => {
+  const unfinishedPlan = {
+    items: [
+      { id: "done", content: "done", status: "completed" as const },
+      { id: "todo", content: "todo", status: "pending" as const },
+    ],
+    updatedAt: 1,
+  };
+
+  const paused = buildConversationStatusPanelModel({
+    plan: unfinishedPlan,
+    sessionPhase: "completedSuccess",
+  });
+  assert.equal(paused.plan?.waitingCount, 1);
+  assert.equal(paused.plan?.pausedWithWaiting, true);
+
+  const running = buildConversationStatusPanelModel({
+    plan: unfinishedPlan,
+    sessionPhase: "running",
+  });
+  assert.equal(running.plan?.pausedWithWaiting, false);
+
+  const finished = buildConversationStatusPanelModel({
+    plan: { items: [{ id: "done", content: "done", status: "completed" as const }], updatedAt: 1 },
+    sessionPhase: "completedSuccess",
+  });
+  assert.equal(finished.plan?.pausedWithWaiting, false);
+
+  const waitingForBackground = buildConversationStatusPanelModel({
+    plan: unfinishedPlan,
+    sessionPhase: "completedSuccess",
+    runningSubagents: [
+      {
+        childSessionId: "child-1",
+        subagentType: "general-purpose",
+        title: "background work",
+        status: "running",
+        startedAt: 1,
+      },
+    ],
+  });
+  // 后台子代理还在跑时是“等待结果”，不能误报成本轮暂停。
+  assert.equal(waitingForBackground.plan?.pausedWithWaiting, false);
+});

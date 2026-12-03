@@ -106,6 +106,10 @@ export interface RegularTurnLoopState {
   repeatedToolCallStreakCount: number;
   pendingStreamRecoveryRequest?: PendingStreamRecoveryRequest;
   stopHookContinuationCount: number;
+  /** 本轮是否成功写入过 TodoWrite；只有本轮建立的计划受任务收尾契约约束。 */
+  todoPlanUpdatedThisTurn: boolean;
+  /** 本轮已因未完成计划自动续跑的次数。 */
+  todoContinuationCount: number;
   /** 最终成功 product turn 的 raw transcript 起点；只有确认不再 continue 时才赋值。 */
   stableProductStartMessageId?: MessageId;
   /** 最终成功 assistant boundary；与 stableProductStartMessageId 成对出现。 */

@@ -1399,6 +1399,7 @@ export function SessionPane({
         goal: selectionSideChat ? null : (snapshot?.goal ?? null),
         sessionPlans: state.sessionPlans,
         plan: snapshot?.plan ?? null,
+        sessionPhase: snapshot?.control.phase ?? null,
         backgroundWorks: snapshot?.backgroundWorks ?? [],
         runningSubagents: subagents.running,
         workflowRuns: snapshot?.workflowRuns?.runs ?? [],
@@ -1407,6 +1408,7 @@ export function SessionPane({
     [
       orchestrationStateView.runs,
       snapshot?.backgroundWorks,
+      snapshot?.control.phase,
       snapshot?.goal,
       snapshot?.plan,
       snapshot?.workflowRuns,
@@ -5034,6 +5036,7 @@ export function SessionPane({
             goal={selectionSideChat ? null : (snapshot?.goal ?? null)}
             sessionPlans={state.sessionPlans}
             plan={snapshot?.plan ?? null}
+            sessionPhase={snapshot?.control.phase ?? null}
             backgroundWorks={snapshot?.backgroundWorks ?? []}
             runningSubagents={subagents.running}
             workflowRuns={snapshot?.workflowRuns?.runs ?? []}
