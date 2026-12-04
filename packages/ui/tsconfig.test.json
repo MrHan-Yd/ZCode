@@ -30,6 +30,7 @@
     "test/contextUsageSubagents.browser.test.ts",
     "test/fixtures/contextUsageSubagentsFixture.tsx",
     "test/composerModelSelectionPort.test.ts",
+    "test/conversationBottomDockStack.test.ts",
     "test/gitCommitMessageModel.browser.test.ts",
     "test/fixtures/gitCommitMessageModelFixture.tsx",
     "test/gitToolsPanelAlignment.browser.test.ts",

@@ -135,6 +135,7 @@ import { ConversationTailPreview } from "@/v4/ConversationTailPreview.js";
 import { useSessionTailPreview } from "@/v4/useSessionTailPreview.js";
 import { resolveConversationEmptySlot } from "@/v4/conversationEmptySlot.js";
 import { useSessionIndexSummary } from "@/v4/useSessionIndexSummary.js";
+import { ConversationBottomDockStack } from "@/v4/ConversationBottomDockStack.js";
 import { ConversationQueuePanel } from "@/v4/ConversationQueuePanel.js";
 import { projectPendingGuideQueue } from "@/v4/pendingGuideProjection.js";
 import { ConversationQuotaBanner } from "@/v4/ConversationQuotaBanner.js";
@@ -4923,39 +4924,47 @@ export function SessionPane({
           admission={snapshot.workspaceHookAdmission}
         />
       ) : null}
-      {sessionId && snapshot ? (
-        <ConversationQueuePanel
-          key="conversation-queue"
-          queue={pendingGuideProjection?.visibleQueue ?? snapshot.queue}
-          onDeleteItem={handleDeleteQueueItem}
-          onEditItem={handleEditQueueItem}
-          pendingEditQueueItemId={
-            queueEditActiveForCurrentComposer ? queueEditOperation.queueItemId : null
-          }
-          onSendNow={handleSendQueuedNow}
-          onMoveItem={handleReorderQueueItem}
-          onResume={handleResumeQueue}
-        />
-      ) : null}
-      {/* v4 权限/问答等待态只是 runtime 的阻塞交互，必须和 composer
-          共享 timeline bottom dock；渲染在 SessionPane 外层会脱离主列宽度并挤占下半屏。 */}
-      {sessionId && snapshot ? (
-        <V4InteractionDialogs
-          key="conversation-interactions"
-          sessionId={sessionId}
-          workspacePath={workspacePath}
-          workspaceIdentity={workspaceIdentity}
-          remoteSessionId={remoteSessionId ?? undefined}
-          provider={provider}
-          snapshot={snapshot}
-        />
-      ) : null}
-      {!readOnly && !selectionSideChat ? (
-        <OrchestrationActivityStrip
-          runs={orchestrationStateView.runs}
-          onOpen={handleOpenOrchestrationFromStrip}
-        />
-      ) : null}
+      <ConversationBottomDockStack
+        orchestrationStrip={
+          !readOnly && !selectionSideChat ? (
+            <OrchestrationActivityStrip
+              runs={orchestrationStateView.runs}
+              onOpen={handleOpenOrchestrationFromStrip}
+            />
+          ) : null
+        }
+        queuePanel={
+          sessionId && snapshot ? (
+            <ConversationQueuePanel
+              key="conversation-queue"
+              queue={pendingGuideProjection?.visibleQueue ?? snapshot.queue}
+              onDeleteItem={handleDeleteQueueItem}
+              onEditItem={handleEditQueueItem}
+              pendingEditQueueItemId={
+                queueEditActiveForCurrentComposer ? queueEditOperation.queueItemId : null
+              }
+              onSendNow={handleSendQueuedNow}
+              onMoveItem={handleReorderQueueItem}
+              onResume={handleResumeQueue}
+            />
+          ) : null
+        }
+        interactionDialogs={
+          sessionId && snapshot ? (
+            // v4 权限/问答等待态只是 runtime 的阻塞交互，必须和 composer
+            // 共享 timeline bottom dock；渲染在 SessionPane 外层会脱离主列宽度并挤占下半屏。
+            <V4InteractionDialogs
+              key="conversation-interactions"
+              sessionId={sessionId}
+              workspacePath={workspacePath}
+              workspaceIdentity={workspaceIdentity}
+              remoteSessionId={remoteSessionId ?? undefined}
+              provider={provider}
+              snapshot={snapshot}
+            />
+          ) : null
+        }
+      />
       {composerNode}
     </>
   );
