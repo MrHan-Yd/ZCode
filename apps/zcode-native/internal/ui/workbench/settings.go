@@ -28,6 +28,7 @@ type settingsViewState struct {
 	generation      uint64
 	followup        map[string]settingsFollowupSync
 	followupResults chan settingsFollowupResult
+	providers       providerSettingsUIState
 }
 type settingsDraft struct {
 	value    string
@@ -65,11 +66,15 @@ func (v *View) openSettings(section string) {
 		}
 		v.deps.Settings.LoadCatalog()
 	}
+	if v.deps.ModelProvider != nil {
+		v.deps.ModelProvider.EnsureLoaded()
+	}
 }
 func (v *View) closeSettings() {
 	v.releaseSettingsKeyboard()
 	v.state.settings.open = false
 	v.state.settings.drafts = map[string]*settingsDraft{}
+	v.state.settings.providers = providerSettingsUIState{}
 	v.state.settings.generation++
 	v.state.settings.picking = false
 }
@@ -78,6 +83,7 @@ func (v *View) selectSettingsSection(section string) {
 	s := &v.state.settings
 	s.section = contracts.ResolveSettingsSection(section, s.section)
 	s.drafts = map[string]*settingsDraft{}
+	s.providers = providerSettingsUIState{}
 	s.conflict = nil
 	s.resetAll = false
 	s.error = ""
@@ -177,6 +183,8 @@ func (v *View) settingsPage(c *ui.Context, p theme.Palette) {
 						v.settingsCodePreview(c, p)
 					case "shortcuts":
 						v.settingsShortcuts(c, p)
+					case "modelProvider":
+						v.modelProviderSettings(c, p)
 					case "browser":
 						if v.deps.Browser != nil {
 							v.browserSettingsPanel(c, p, "nd31-settings")

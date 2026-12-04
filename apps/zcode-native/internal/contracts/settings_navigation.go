@@ -14,7 +14,7 @@ func SettingsSections() []SettingsSection {
 	return []SettingsSection{
 		{"general", "basics", "settings.systemTitle", true},
 		{"appearance", "basics", "settings.appearanceTitle", true},
-		{"modelProvider", "basics", "settings.modelProviderTitle", false},
+		{"modelProvider", "basics", "settings.modelProviderTitle", true},
 		{"modelSmartConfig", "basics", "settings.syncConfig.title", false},
 		{"memory", "agentCapabilities", "settings.memory", false},
 		{"subagents", "agentCapabilities", "settings.subagents.title", false},

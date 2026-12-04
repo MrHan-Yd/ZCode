@@ -41,8 +41,8 @@ func TestSettingsHeadlessNavigationAndReturn(t *testing.T) {
 		t.Fatal(err)
 	}
 	tester.Frame()
-	if _, ok := tester.Find("此分区尚未交付。"); !ok {
-		t.Fatal("未交付分区应明确提示")
+	if _, ok := tester.Find("模型供应商服务不可用。"); !ok {
+		t.Fatal("未接线时模型供应商分区应明确提示不可用")
 	}
 	if err := tester.Click("返回工作台"); err != nil {
 		t.Fatal(err)

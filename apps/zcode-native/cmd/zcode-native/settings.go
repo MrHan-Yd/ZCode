@@ -69,6 +69,20 @@ func buildSettingsController(host *app.HostManager, userDataRoot string, shortcu
 	return controller
 }
 
+// newModelProviderController 只接窗口 base Host 的 provider-settings 服务。
+func newModelProviderController(host *app.HostManager, notify func()) *app.ProviderSettingsController {
+	var gateway ports.ModelProviderGateway
+	if host != nil {
+		client, err := transport.NewProviderSettingsClientFrom(host)
+		if err != nil {
+			log.Printf("模型供应商服务不可用: %v", err)
+		} else {
+			gateway = client
+		}
+	}
+	return app.NewProviderSettingsController(gateway, notify)
+}
+
 type completionNotification struct {
 	SessionID string
 	Silent    bool

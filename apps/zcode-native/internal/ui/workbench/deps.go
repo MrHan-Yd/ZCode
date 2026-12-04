@@ -17,6 +17,8 @@ type Deps struct {
 	Shortcuts  *app.ShortcutController
 	// Settings 是 ND31 设置/客户端偏好的唯一提交与投影 owner。
 	Settings *app.SettingsController
+	// ModelProvider 是 ND32 模型供应商设置投影与单写 owner；nil 时分区显示不可用。
+	ModelProvider *app.ProviderSettingsController
 	// SystemLocale 返回宿主原始语言，不使用已被应用覆盖后的窗口 Locale。
 	SystemLocale func() string
 	// OpenSettingsFolder 复用原生目录选择器，仅产生设置页草稿。

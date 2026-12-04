@@ -218,16 +218,16 @@ func TestGitClientExactRPCMapping(t *testing.T) {
 }
 
 func TestGitClientDefaultAllowlist(t *testing.T) {
-	if ChannelGit != "git" || ChannelModelSelection != "model-selection" {
+	if ChannelGit != "git" || ChannelModelSelection != "model-selection" || ChannelProviderSettings != "provider-settings" {
 		t.Fatal("公开 channel 名必须与 ServiceChannels 一致")
 	}
 	allowlist := DefaultAllowlist()
-	for _, channel := range []string{ChannelGit, ChannelModelSelection, ChannelSetting} {
+	for _, channel := range []string{ChannelGit, ChannelModelSelection, ChannelSetting, ChannelProviderSettings} {
 		if !allowlist.Allows(channel) {
 			t.Fatalf("默认 allowlist 缺少 %s", channel)
 		}
 	}
-	for _, denied := range []string{"git-repo", "provider-settings", "eval"} {
+	for _, denied := range []string{"git-repo", "eval"} {
 		if allowlist.Allows(denied) {
 			t.Fatalf("不应扩大公开边界: %s", denied)
 		}

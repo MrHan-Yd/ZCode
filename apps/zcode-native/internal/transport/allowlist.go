@@ -19,6 +19,8 @@ const (
 	ChannelTerminal = "terminal"
 	// ChannelMediaPreview 是媒体预览授权服务：本地路径/远端 URL/内联字节由 Host 决定。
 	ChannelMediaPreview = "media-preview"
+	// ChannelProviderSettings 是本地 base Host 的模型供应商设置服务。
+	ChannelProviderSettings = "provider-settings"
 )
 
 // Allowlist 是原生桥允许调用的服务 channel 集合。
@@ -50,6 +52,7 @@ func DefaultAllowlist() *Allowlist {
 		ChannelConversationShare,
 		ChannelTerminal,
 		ChannelMediaPreview,
+		ChannelProviderSettings,
 	)
 }
 

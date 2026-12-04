@@ -43,68 +43,12 @@ type workbenchRuntime struct {
 	browserBridge  *browserplatform.Bridge
 	workflow       *app.WorkflowController
 	settings       *app.SettingsController
+	modelProvider  *app.ProviderSettingsController
 	settingsMenu   *settingsMenu
 	settingsCtx    context.Context
 	settingsCancel context.CancelFunc
 	notify         func()
 	power          *app.PowerController
-}
-
-// Close 取消工作台控制器持有的在途操作；退出前调用。
-func (r *workbenchRuntime) Close() {
-	if r == nil {
-		return
-	}
-	if r.settingsCancel != nil {
-		r.settingsCancel()
-	}
-	if r.settings != nil {
-		r.settings.Close()
-	}
-	if r.power != nil {
-		if err := r.power.Close(); err != nil {
-			log.Printf("释放防休眠资源失败: %v", err)
-		}
-	}
-	if r.background != nil {
-		r.background.CloseAll()
-	}
-	if r.terminal != nil {
-		r.terminal.Close()
-	}
-	if r.git != nil {
-		r.git.Close()
-	}
-	if r.preview != nil {
-		r.preview.Close()
-	}
-	if r.office != nil {
-		r.office.Close()
-	}
-	if r.browser != nil {
-		r.browser.Close()
-	}
-	if r.workflow != nil {
-		r.workflow.Close()
-	}
-	if r.browserBridge != nil {
-		r.browserBridge.Close()
-	}
-	if r.files != nil {
-		r.files.Close()
-	}
-	if r.commands != nil {
-		r.commands.Close()
-	}
-	if r.shares != nil {
-		r.shares.Close()
-	}
-	if r.attachments != nil {
-		r.attachments.Close()
-	}
-	if r.mentions != nil {
-		r.mentions.Close()
-	}
 }
 
 // newSessionCommandController 装配 ND15 命令网关、会话订阅与待对账账本。
@@ -237,6 +181,10 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 	center := app.NewCommandCenterController(source, tasks, workspaces, historyStore, app.DefaultCommands(), notify)
 	shortcuts := app.NewShortcutController(nil)
 	settings := buildSettingsController(hostManager, layout.UserDataRoot, shortcuts, notify)
+	modelProvider := newModelProviderController(hostManager, notify)
+	if modelProvider != nil {
+		modelProvider.SetCatalogRefreshHook(func() { settings.LoadCatalog() })
+	}
 	menu := newSettingsMenu(shortcuts)
 	settingsCtx, settingsCancel := context.WithCancel(context.Background())
 	// ND13 候选发现：@ 走 Host 有界文件搜索，# 走任务列表，/ 走内置命令；其余目录待接入。
@@ -298,14 +246,15 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 	}
 
 	view := workbench.New(workbench.Deps{
-		Workspaces: workspaces,
-		Tasks:      tasks,
-		Navigation: navigation,
-		Center:     center,
-		Layout:     layoutController,
-		Drafts:     draftController,
-		Shortcuts:  shortcuts,
-		Settings:   settings,
+		Workspaces:    workspaces,
+		Tasks:         tasks,
+		Navigation:    navigation,
+		Center:        center,
+		Layout:        layoutController,
+		Drafts:        draftController,
+		Shortcuts:     shortcuts,
+		Settings:      settings,
+		ModelProvider: modelProvider,
 		SystemLocale: func() string {
 			if languages := mygo.App.PreferredLanguages(); len(languages) > 0 {
 				return languages[0]
@@ -356,6 +305,7 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 		terminal: terminal, background: background, office: officeEngine,
 		browser: browserController, browserBridge: browserBridge, workflow: workflow,
 		settings: settings, settingsMenu: menu, settingsCtx: settingsCtx, settingsCancel: settingsCancel, notify: notify,
+		modelProvider: modelProvider,
 	}
 }
 
