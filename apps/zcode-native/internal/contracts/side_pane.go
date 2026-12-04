@@ -70,6 +70,17 @@ type SidePaneTab struct {
 	WorkID   string `json:"workId,omitempty"`
 	OpenedAt int64  `json:"openedAt,omitempty"`
 	Ordinal  int    `json:"ordinal,omitempty"`
+
+	// ND30 workflow 标签身份：run/actor/artifact 是身份的一部分，不只是工具行。
+	RunID           string `json:"runId,omitempty"`
+	ToolCallID      string `json:"toolCallId,omitempty"`
+	ArtifactID      string `json:"artifactId,omitempty"`
+	WorkflowSiteID  string `json:"workflowSiteId,omitempty"`
+	WorkflowOrdinal int64  `json:"workflowOrdinal,omitempty"`
+	// FocusPhaseID 只用于打开时滚动到指定阶段，不参与身份。
+	FocusPhaseID string `json:"focusPhaseId,omitempty"`
+	// WorkflowVersion 是产物的初始版本；0 表示最新版，不参与身份。
+	WorkflowVersion int64 `json:"workflowVersion,omitempty"`
 }
 
 // Validate 校验 id、类型与非草稿标签的必要归属。

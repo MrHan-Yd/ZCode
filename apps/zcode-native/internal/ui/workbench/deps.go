@@ -35,6 +35,8 @@ type Deps struct {
 	BackgroundBash *app.BackgroundBashController
 	// Browser 是 ND28 浏览器标签、人类偏好与 Agent 命令 owner；nil 时浏览器不可用。
 	Browser *app.BrowserController
+	// Workflow 是 ND30 工作流 journal 查询 owner；nil 时工作流视图只显示实时投影。
+	Workflow *app.WorkflowController
 	// NewMediaPlayer 创建 ND24 预览播放器；nil 时使用 MyGo/audio 默认实现。
 	NewMediaPlayer MediaPlayerFactory
 	// ToggleFullscreen 切换窗口全屏；nil 时媒体全屏只使用沉浸布局。

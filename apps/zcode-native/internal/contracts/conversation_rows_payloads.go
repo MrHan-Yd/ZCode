@@ -57,6 +57,9 @@ func parseToolDisplay(raw json.RawMessage) *ToolDisplay {
 	if wire.Unavailable != nil {
 		display.UnavailableCode = wire.Unavailable.Code
 	}
+	if wire.Kind == "create_workflow" {
+		display.CausalityGraph = ParseWorkflowCausalityGraph(wire.CausalityGraph)
+	}
 	for _, file := range wire.Files {
 		display.Files = append(display.Files, ToolDisplayFile{
 			FilePath: file.FilePath, Additions: file.Additions, Deletions: file.Deletions,

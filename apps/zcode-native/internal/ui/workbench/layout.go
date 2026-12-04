@@ -277,6 +277,13 @@ func (v *View) workspaceHeader(c *ui.Context, palette theme.Palette, active cont
 					v.deps.Terminal.ToggleBottom(active.Key(), active.WorkspacePath)
 				}
 			}
+			if controls.Button(c, controls.ButtonOptions{
+				Label: "工作流", Name: "打开工作流目录", ParentRadius: tokens.RadiusLG, Palette: &palette,
+			}) {
+				if task, hasTask := v.deps.Workspaces.ActiveTask(active.Key()); hasTask {
+					v.openWorkflowDirectoryTab(task.TaskID)
+				}
+			}
 			for _, tabType := range []contracts.SidePaneTabType{
 				contracts.SidePaneTerminal, contracts.SidePaneBrowser,
 				contracts.SidePaneDeveloperTools,

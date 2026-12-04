@@ -34,6 +34,7 @@ type conversationRowWire struct {
 	ActiveMs          *float64              `json:"activeMs"`
 	FileChanges       *turnFileChangesWire  `json:"fileChanges"`
 	WorkSegments      []turnWorkSegmentWire `json:"workSegments"`
+	WorkflowLaunch    json.RawMessage       `json:"workflowLaunch"`
 
 	Text                 string               `json:"text"`
 	EpilogueStart        *int                 `json:"epilogueStart"`
@@ -193,6 +194,7 @@ type toolDisplayWire struct {
 	Unavailable *struct {
 		Code string `json:"code"`
 	} `json:"unavailable"`
+	CausalityGraph json.RawMessage `json:"causalityGraph"`
 }
 
 type toolDisplayFile struct {
@@ -298,6 +300,7 @@ func DecodeConversationRow(raw json.RawMessage) (ConversationRow, error) {
 	}
 	row.Output = decodeToolOutput(wire.Output)
 	row.Display = parseToolDisplay(wire.Display)
+	row.WorkflowLaunch = ParseWorkflowLaunch(wire.WorkflowLaunch)
 	row.Progress = decodeToolProgress(wire.Progress)
 	row.OutputPreview = decodeExecutionPreview(wire.OutputPreview)
 	if wire.FileChanges != nil {

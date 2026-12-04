@@ -65,6 +65,8 @@ type ConversationRow struct {
 	ActiveMs          *float64
 	FileChanges       *TurnFileChanges
 	WorkSegments      []TurnWorkSegment
+	// WorkflowLaunch 是启动轮/设置轮的工作流元数据；解析失败只丢卡，不拒行。
+	WorkflowLaunch *WorkflowLaunchMeta
 
 	// userInput
 	Text                 string
@@ -174,14 +176,16 @@ type ToolTruncation struct {
 
 // ToolDisplay 是工具展示载荷的受控子集；未知 kind 只保留 Kind。
 type ToolDisplay struct {
-	Kind            string
-	FilePath        string
-	Additions       int
-	Deletions       int
-	Files           []ToolDisplayFile
-	Output          string
-	Truncated       bool
-	OutputPath      string
+	Kind       string
+	FilePath   string
+	Additions  int
+	Deletions  int
+	Files      []ToolDisplayFile
+	Output     string
+	Truncated  bool
+	OutputPath string
+	// CausalityGraph 仅 create_workflow 工具行携带。
+	CausalityGraph  *WorkflowCausalityGraph
 	Status          string
 	Message         string
 	Error           string

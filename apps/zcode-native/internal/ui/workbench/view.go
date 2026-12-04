@@ -48,6 +48,7 @@ type viewState struct {
 	git             gitViewState
 	terminal        terminalViewState
 	browser         browserViewState
+	workflow        workflowViewState
 }
 
 // New 构造工作台视图。
@@ -69,6 +70,7 @@ func New(deps Deps) *View {
 			preview:      newPreviewViewState(),
 			terminal:     newTerminalViewState(),
 			browser:      newBrowserViewState(),
+			workflow:     newWorkflowViewState(),
 		},
 	}
 }

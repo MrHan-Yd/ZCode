@@ -240,6 +240,33 @@ func (v *View) sidePaneContent(c *ui.Context, palette theme.Palette, tabs []cont
 		v.browserPanel(c, palette, *active)
 		return
 	}
+	switch active.Type {
+	case contracts.SidePaneWorkflowRunDir:
+		if active.SessionID != "" {
+			v.workflowDirectoryPanel(c, palette, *active)
+			return
+		}
+	case contracts.SidePaneWorkflowRun:
+		if active.RunID != "" {
+			v.workflowRunPanel(c, palette, *active)
+			return
+		}
+	case contracts.SidePaneWorkflowActor:
+		if active.RunID != "" {
+			v.workflowActorPanel(c, palette, *active)
+			return
+		}
+	case contracts.SidePaneWorkflowWorkspace:
+		if active.RunID != "" {
+			v.workflowWorkspacePanel(c, palette, *active)
+			return
+		}
+	case contracts.SidePaneWorkflowArtifact:
+		if active.RunID != "" && active.ArtifactID != "" {
+			v.workflowArtifactPanel(c, palette, *active)
+			return
+		}
+	}
 	ui.Column(c).Fill().Padding(float32(tokens.Space2)).Gap(float32(tokens.Space2)).Children(func() {
 		ui.Text(c, sidePaneTabLabel(*active)).
 			Bold().
@@ -249,32 +276,6 @@ func (v *View) sidePaneContent(c *ui.Context, palette theme.Palette, tabs []cont
 	})
 }
 
-func sidePanePlaceholder(tabType contracts.SidePaneTabType) string {
-	switch tabType {
-	case contracts.SidePaneTerminal:
-		return "从底部或 Header 打开终端。"
-	case contracts.SidePaneBrowser, contracts.SidePaneBrowserUse:
-		return "浏览器与 CDP 随 ND28。"
-	case contracts.SidePaneCodeViewer:
-		return "从左侧文件视图打开文件。"
-	case contracts.SidePanePlanDetail:
-		return "计划详情随 ND29。"
-	case contracts.SidePaneWorkflowRun, contracts.SidePaneWorkflowRunDir,
-		contracts.SidePaneWorkflowActor, contracts.SidePaneWorkflowWorkspace,
-		contracts.SidePaneWorkflowArtifact:
-		return "工作流详情随 ND29/ND30。"
-	case contracts.SidePaneBashOutput:
-		return "从后台工具行打开输出。"
-	case contracts.SidePaneWhiteboard, contracts.SidePaneModelTrajectory:
-		return "该视图随 ND43。"
-	case contracts.SidePaneSelectionSideChat:
-		return "选区侧聊随 ND19。"
-	default:
-		return "该标签的正文尚未迁移。"
-	}
-}
-
-// closeSidePaneTab 关闭标签并释放其终端/后台输出资源；最近关闭只保留标签元数据。
 func (v *View) closeSidePaneTab(workspaceKey, tabID string, remember bool) bool {
 	tab, ok := v.sidePaneTab(workspaceKey, tabID)
 	if !ok {

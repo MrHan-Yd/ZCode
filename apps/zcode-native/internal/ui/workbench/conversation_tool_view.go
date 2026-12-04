@@ -15,7 +15,7 @@ import (
 // ND17 工具卡：收起态一行状态 + 工具名 + 主文本；展开态输入/输出/错误/进度。
 // 显示限额只裁文本；状态、错误码与 truncated 事实始终保留。
 
-func (v *View) conversationTool(c *ui.Context, palette theme.Palette, row contracts.ConversationRow) {
+func (v *View) conversationTool(c *ui.Context, palette theme.Palette, sessionID string, row contracts.ConversationRow) {
 	key := fmt.Sprintf("tool:%d", row.RowID)
 	open := v.expandedState(key, false)
 	ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
@@ -51,6 +51,7 @@ func (v *View) conversationTool(c *ui.Context, palette theme.Palette, row contra
 			v.setExpanded(key, !open)
 		}
 	})
+	v.conversationToolWorkflowCard(c, palette, sessionID, row)
 	if !open {
 		if row.Error != nil {
 			v.toolError(c, palette, row.Error)

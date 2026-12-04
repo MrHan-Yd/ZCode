@@ -41,6 +41,7 @@ type workbenchRuntime struct {
 	background    *app.BackgroundBashController
 	browser       *app.BrowserController
 	browserBridge *browserplatform.Bridge
+	workflow      *app.WorkflowController
 }
 
 // Close 取消工作台控制器持有的在途操作；退出前调用。
@@ -65,6 +66,9 @@ func (r *workbenchRuntime) Close() {
 	}
 	if r.browser != nil {
 		r.browser.Close()
+	}
+	if r.workflow != nil {
+		r.workflow.Close()
 	}
 	if r.browserBridge != nil {
 		r.browserBridge.Close()
@@ -244,6 +248,16 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 	preview.SetPresentationPDFSaver(presentationPDFSaver{})
 	git := newGitController(hostManager, notify)
 	files.SetChangeSource(git)
+	// ND30 工作流 journal 查询：目录/详情/Workspace/产物；实时状态仍来自 ND29 投影。
+	var workflowQueries ports.WorkflowQueryGateway
+	if hostManager != nil {
+		if client, err := transport.NewWorkflowClientFrom(hostManager); err != nil {
+			log.Printf("工作流查询不可用（降级运行）: %v", err)
+		} else {
+			workflowQueries = client
+		}
+	}
+	workflow := app.NewWorkflowController(workflowQueries, notify)
 	// ND23 终端：PTY 归 Node terminal 服务；底部/侧栏与后台输出各有独立 owner。
 	terminal, background := newTerminalControllers(hostManager, notify)
 	// workspace 事件只触发失效；任务事实仍以 Host 查询结果为准。
@@ -283,6 +297,7 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 		Terminal:       terminal,
 		BackgroundBash: background,
 		Browser:        browserController,
+		Workflow:       workflow,
 		OpenFolder: func() (string, bool) {
 			paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Title: "打开工作区", Directory: true})
 			if err != nil || len(paths) == 0 {
@@ -305,7 +320,7 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 		center: center, shortcuts: shortcuts, mentions: mentions, attachments: attachments,
 		commands: commands, shares: shares, files: files, preview: preview, git: git,
 		terminal: terminal, background: background, office: officeEngine,
-		browser: browserController, browserBridge: browserBridge,
+		browser: browserController, browserBridge: browserBridge, workflow: workflow,
 	}
 }
 

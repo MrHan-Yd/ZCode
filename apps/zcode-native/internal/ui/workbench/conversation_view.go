@@ -118,6 +118,7 @@ func (v *View) conversationTurnView(c *ui.Context, palette theme.Palette, turn c
 		for _, row := range turn.Inputs {
 			v.conversationUserInput(c, palette, turn.PaneID, row)
 		}
+		v.conversationWorkflowCards(c, palette, turn.SessionID, turn)
 		v.conversationWorkSection(c, palette, turn, isLast)
 		if turn.Final != nil {
 			v.conversationAssistantText(c, palette, *turn.Final)
@@ -204,7 +205,7 @@ func (v *View) conversationWorkRow(c *ui.Context, palette theme.Palette, session
 	case contracts.RowAssistantText:
 		v.conversationAssistantText(c, palette, row)
 	case contracts.RowToolCall:
-		v.conversationTool(c, palette, row)
+		v.conversationTool(c, palette, sessionID, row)
 	case contracts.RowSubagent:
 		v.conversationSubagent(c, palette, sessionID, row)
 	case contracts.RowTimelineMarker:
