@@ -43,7 +43,7 @@ func (v *View) attachmentToolbar(c *ui.Context, palette theme.Palette, scope con
 		}
 		ui.Column(c).Fill()
 		ui.Text(c, fmt.Sprintf("%d/%d", len(items), contracts.MaxChatAttachments)).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 			TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 	})
 }
@@ -101,7 +101,7 @@ func (v *View) attachmentRow(c *ui.Context, palette theme.Palette, scope contrac
 	label += " · " + attachmentStatusLabel(item)
 	ui.Row(c).FillWidth().Gap(float32(tokens.Space1)).Children(func() {
 		ui.Text(c, label).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 			TextColor(palette.MustColor(tokens.ColorForegroundSubtle)).
 			Tooltip(attachmentDescription(item))
 		ui.Column(c).Fill()

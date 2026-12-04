@@ -20,14 +20,14 @@ func (v *View) conversationMarker(c *ui.Context, palette theme.Palette, row cont
 		color = tokens.ColorWarning
 	}
 	ui.Text(c, conversationMarkerLabel(row.Marker)).
-		FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+		FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 		TextColor(palette.MustColor(color))
 }
 
 func (v *View) conversationHook(c *ui.Context, palette theme.Palette, row contracts.ConversationRow) {
 	label := fmt.Sprintf("Hook · %s · %d 条 · %s", row.HookEventName, row.HookCount, hookStateLabel(row.HookState))
 	ui.Text(c, label).
-		FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+		FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 		TextColor(palette.MustColor(tokens.ColorForegroundSubtlest))
 	shown := 0
 	for _, execution := range row.HookExecutions {
@@ -69,7 +69,7 @@ func (v *View) conversationArtifact(c *ui.Context, palette theme.Palette, row co
 	label := fmt.Sprintf("产物 · %s · %s · %s",
 		row.Artifact.DisplayName, row.Artifact.Type, formatByteSize(row.Artifact.SizeBytes))
 	ui.Text(c, label).
-		FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+		FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 		TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 }
 
@@ -96,7 +96,7 @@ func (v *View) conversationFileSummary(c *ui.Context, palette theme.Palette, tur
 	open := v.expandedState(key, false)
 	ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 		ui.Text(c, label).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 			TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 		ui.Column(c).Fill()
 		if len(turn.Files) > 0 {
@@ -114,7 +114,7 @@ func (v *View) conversationFileSummary(c *ui.Context, palette theme.Palette, tur
 	if open {
 		for _, file := range turn.Files {
 			ui.Text(c, fmt.Sprintf("%s  +%d −%d", file.Path, file.Additions, file.Deletions)).
-				FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+				FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 				TextColor(palette.MustColor(tokens.ColorForeground))
 		}
 	}

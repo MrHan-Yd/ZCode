@@ -29,7 +29,7 @@ func TextInput(c *ui.Context, value *string, opts InputOptions) ui.Element {
 	el := ui.TextInput(c, value).
 		Height(float32(tokens.ControlHeight8)).
 		Radius(float32(tokens.ControlRadiusForParent(opts.ParentRadius))).
-		FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize)))
+		FontSize(float32(fontSize(c, tokens.UIFontBase)))
 	border := tokens.ColorInputBorder
 	if opts.Invalid {
 		border = tokens.ColorDestructive
@@ -58,7 +58,7 @@ func TextArea(c *ui.Context, value *ui.TextBuffer, opts InputOptions) ui.Element
 	el := ui.TextAreaBuffer(c, value).
 		FillWidth().
 		Radius(float32(tokens.ControlRadiusForParent(opts.ParentRadius))).
-		FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize)))
+		FontSize(float32(fontSize(c, tokens.UIFontBase)))
 	border := tokens.ColorInputBorder
 	if opts.Invalid {
 		border = tokens.ColorDestructive

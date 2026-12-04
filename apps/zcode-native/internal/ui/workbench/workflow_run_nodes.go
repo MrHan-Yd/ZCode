@@ -38,14 +38,14 @@ func (v *View) workflowStationNodes(c *ui.Context, palette theme.Palette,
 		status := workflowNodePhaseLabel(node)
 		ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 			ui.Text(c, status).
-				FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+				FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 				TextColor(palette.MustColor(workflowNodePhaseColor(node)))
 			label := node.Kind
 			if label == "" {
 				label = "ask"
 			}
 			ui.Text(c, label).
-				FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+				FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 				TextColor(palette.MustColor(tokens.ColorForeground))
 			if node.LastTool != nil {
 				tool := node.LastTool.Name

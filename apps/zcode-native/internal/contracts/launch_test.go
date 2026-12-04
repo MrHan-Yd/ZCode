@@ -44,7 +44,7 @@ func TestParseDeepLinkRejections(t *testing.T) {
 		{name: "未知 scheme", raw: "https://example.com/workspace/open", want: "未知深链 scheme"},
 		{name: "缺少 path", raw: "zcode-native://workspace/open", want: "缺少 path"},
 		{name: "oauth 延期", raw: "zcode-native://oauth/callback?state=x", want: "ND31"},
-		{name: "share 延期", raw: "zcode-native://share/import?code=abc", want: "ND31"},
+		{name: "原版分享 scheme", raw: "zcode://share/import?code=abc", want: "原版"},
 		{name: "未知动作", raw: "zcode-native://settings/open", want: "不支持"},
 		{name: "空深链", raw: "   ", want: "空深链"},
 	}
@@ -144,6 +144,45 @@ func TestParseLaunchArgs(t *testing.T) {
 			t.Fatalf("相对路径缺少 cwd 应拒绝: %+v", result)
 		}
 	})
+}
+
+func TestParseShareImportDeepLink(t *testing.T) {
+	for _, code := range []string{"a", "ABCabc012._~-", strings.Repeat("a", 512)} {
+		raw := "zcode-native://share/import?code=" + url.QueryEscape(code)
+		request, err := ParseDeepLink(NativeIdentity(), raw)
+		if err != nil || request.Kind != LaunchImportShare || request.ShareCode != code || request.Path != "" || request.Source != LaunchFromDeepLink || request.Raw != raw {
+			t.Fatalf("分享深链解析错误: %+v, %v", request, err)
+		}
+	}
+	for _, code := range []string{"", " ", "a b", "a/b", "a+b", "a%", "中文", "a\n", "\"abc\"", strings.Repeat("a", 513)} {
+		raw := "zcode-native://share/import?code=" + url.QueryEscape(code)
+		if _, err := ParseDeepLink(NativeIdentity(), raw); err == nil {
+			t.Fatalf("非法分享码应拒绝: %q", code)
+		}
+	}
+	for _, query := range []string{"", "code=%ZZ", "code=abc&code=def", "code=abc&extra=%ZZ", "code=abc;code=def"} {
+		if _, err := ParseDeepLink(NativeIdentity(), "zcode-native://share/import?"+query); err == nil {
+			t.Fatalf("缺失、损坏或歧义query应拒绝: %q", query)
+		}
+	}
+}
+
+func TestParseLaunchArgsShareImportDedupAndPathBoundary(t *testing.T) {
+	pathChecks := 0
+	kind := func(string) (bool, bool) { pathChecks++; return true, true }
+	result := ParseLaunchArgs(NativeIdentity(), []string{
+		"zcode-native://share/import?code=abc",
+		"zcode-native://share/import?code=def",
+		"zcode-native://share/import?code=abc",
+		"zcode-native://workspace/open?path=/tmp/ws",
+		"zcode://share/import?code=abc",
+	}, "", kind)
+	if pathChecks != 1 || len(result.Requests) != 3 || len(result.Rejected) != 1 {
+		t.Fatalf("仅workspace可查询文件系统且不同分享码不可被吞: checks=%d %+v", pathChecks, result)
+	}
+	if result.Requests[0].ShareCode != "abc" || result.Requests[1].ShareCode != "def" || result.Requests[2].Kind != LaunchOpenWorkspace {
+		t.Fatalf("请求FIFO或kind错误: %+v", result.Requests)
+	}
 }
 
 func TestResolveLaunchPath(t *testing.T) {

@@ -22,7 +22,7 @@ func (v *View) workflowRunGraphSection(c *ui.Context, palette theme.Palette,
 	open := v.workflowSectionOpen(tab.ID, "graph", false)
 	ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 		ui.Text(c, "因果图").Bold().
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 			TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 		v.hint(c, palette, fmt.Sprintf("%d 步 · %d 车道", len(graph.Steps), len(graph.Lanes)))
 		ui.Column(c).Fill()
@@ -61,7 +61,7 @@ func (v *View) workflowRunGraphSection(c *ui.Context, palette theme.Palette,
 			continue
 		}
 		ui.Text(c, name+"："+strings.Join(steps, " → ")).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 			TextColor(palette.MustColor(tokens.ColorForeground))
 	}
 	for _, handoff := range graph.Handoffs {

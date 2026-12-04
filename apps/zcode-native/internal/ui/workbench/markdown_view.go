@@ -25,7 +25,7 @@ type markdownOptions struct {
 
 func (v *View) markdownBlocks(c *ui.Context, palette theme.Palette, blocks []mdBlock, opts markdownOptions) {
 	if opts.Size == 0 {
-		opts.Size = tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize)
+		opts.Size = v.uiFontSize(tokens.UIFontBase)
 	}
 	if opts.Color == "" {
 		opts.Color = tokens.ColorForeground
@@ -37,16 +37,16 @@ func (v *View) markdownBlocks(c *ui.Context, palette theme.Palette, blocks []mdB
 				v.markdownInline(c, palette, text, opts)
 			}
 		case mdHeading:
-			levelSize := tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize)
+			levelSize := v.uiFontSize(tokens.UIFontBase)
 			switch block.Level {
 			case 1:
-				levelSize = tokens.UIFontSize(tokens.UIFontXL, tokens.DefaultUIFontSize)
+				levelSize = v.uiFontSize(tokens.UIFontXL)
 			case 2:
-				levelSize = tokens.UIFontSize(tokens.UIFontLG, tokens.DefaultUIFontSize)
+				levelSize = v.uiFontSize(tokens.UIFontLG)
 			case 3:
-				levelSize = tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize)
+				levelSize = v.uiFontSize(tokens.UIFontBase)
 			default:
-				levelSize = tokens.UIFontSize(tokens.UIFontCaption, tokens.DefaultUIFontSize)
+				levelSize = v.uiFontSize(tokens.UIFontCaption)
 			}
 			heading := opts
 			heading.Size = levelSize
@@ -248,7 +248,7 @@ func (v *View) markdownCodeBlock(c *ui.Context, palette theme.Palette, block mdB
 					label = "代码"
 				}
 				ui.Text(c, label).
-					FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+					FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 					TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 				if block.Incomplete {
 					v.hint(c, palette, "流式未闭合")
@@ -261,10 +261,11 @@ func (v *View) markdownCodeBlock(c *ui.Context, palette theme.Palette, block mdB
 					c.Toast("代码已复制")
 				}
 			})
-			ui.ScrollBoth(c).MaxHeight(360).Children(func() {
-				ui.RichText(c, highlightCode(block.Language, code, palette)...).
-					FontSize(float32(tokens.CodeDefaultFontSize))
-			})
+			if v.codeSettings().WrapLongLines {
+				ui.Scroll(c).MaxHeight(360).FillWidth().Children(func() { v.renderSettingsCode(c, palette, block.Language, block.Lines) })
+			} else {
+				ui.ScrollBoth(c).MaxHeight(360).Children(func() { v.renderSettingsCode(c, palette, block.Language, block.Lines) })
+			}
 		})
 }
 
@@ -306,7 +307,7 @@ func (v *View) markdownListItem(c *ui.Context, palette theme.Palette, block mdBl
 	ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).
 		PaddingStart(float32(item.Level) * 16).Children(func() {
 		ui.Text(c, bullet).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontBase))).
 			TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 		ui.Column(c).Fill().Children(func() {
 			v.markdownInline(c, palette, item.Text, opts)
@@ -320,7 +321,7 @@ func (v *View) markdownTable(c *ui.Context, palette theme.Palette, block mdBlock
 		return
 	}
 	cellOptions := opts
-	cellOptions.Size = tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize)
+	cellOptions.Size = v.uiFontSize(tokens.UIFontBase)
 	row := func(cells []string, header bool) {
 		ui.Row(c).FillWidth().Gap(float32(tokens.Space3)).
 			Padding(float32(tokens.Space2)).

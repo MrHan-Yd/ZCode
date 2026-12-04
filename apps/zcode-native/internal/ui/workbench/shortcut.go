@@ -10,7 +10,7 @@ import (
 // 视图不缓存绑定表；每次构建通过 ShortcutController 读取。
 
 func (v *View) matchesCommandShortcut(c *ui.Context, id contracts.ShortcutCommandID) bool {
-	if v.deps.Shortcuts == nil {
+	if v.deps.Shortcuts == nil || v.settingsKeyboardExclusive() || v.state.settings.inputConsumed {
 		return false
 	}
 	for _, binding := range v.deps.Shortcuts.BindingsFor(id) {

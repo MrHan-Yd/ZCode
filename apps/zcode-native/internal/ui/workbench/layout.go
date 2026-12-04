@@ -203,11 +203,11 @@ func (v *View) paneLeaf(c *ui.Context, palette theme.Palette, projection panePro
 			ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 				ui.Text(c, info.Label).
 					Bold().
-					FontSize(float32(tokens.UIFontSize(tokens.UIFontLG, tokens.DefaultUIFontSize))).
+					FontSize(float32(v.uiFontSize(tokens.UIFontLG))).
 					TextColor(palette.MustColor(tokens.ColorForeground))
 				if info.Restored {
 					ui.Text(c, "待验证").
-						FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+						FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 						TextColor(palette.MustColor(tokens.ColorWarning))
 				}
 				ui.Column(c).Fill()
@@ -261,16 +261,22 @@ func (v *View) workspaceHeader(c *ui.Context, palette theme.Palette, active cont
 	ui.Row(c).FillWidth().Gap(float32(tokens.Space3)).Children(func() {
 		ui.Column(c).Gap(float32(tokens.Space1)).Children(func() {
 			ui.Text(c, filepath.Base(active.WorkspacePath)).
-				FontSize(float32(tokens.UIFontSize(tokens.UIFontXL, tokens.DefaultUIFontSize))).
+				FontSize(float32(v.uiFontSize(tokens.UIFontXL))).
 				Bold().TextColor(palette.MustColor(tokens.ColorForeground))
 			ui.Text(c, active.WorkspacePath).
-				FontSize(float32(tokens.UIFontSize(tokens.UIFontSM, tokens.DefaultUIFontSize))).
+				FontSize(float32(v.uiFontSize(tokens.UIFontSM))).
 				TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 		})
 		ui.Column(c).Fill()
 		ui.Row(c).Gap(float32(tokens.Space1)).Children(func() {
-			v.gitHeader(c, palette, active)
-			if v.deps.Terminal != nil {
+			if v.settingsButton(c, palette, v.settingsText("设置", "Settings"), "打开设置页", false) {
+				v.openSettings("")
+			}
+			office := v.settingsSnapshot().Preferences.InterfaceMode.IsOffice()
+			if !office {
+				v.gitHeader(c, palette, active)
+			}
+			if !office && v.deps.Terminal != nil {
 				if controls.Button(c, controls.ButtonOptions{
 					Label: "底部终端", Name: "切换底部终端", ParentRadius: tokens.RadiusLG, Palette: &palette,
 				}) {
@@ -288,6 +294,9 @@ func (v *View) workspaceHeader(c *ui.Context, palette theme.Palette, active cont
 				contracts.SidePaneTerminal, contracts.SidePaneBrowser,
 				contracts.SidePaneDeveloperTools,
 			} {
+				if office && (tabType == contracts.SidePaneTerminal || tabType == contracts.SidePaneDeveloperTools) {
+					continue
+				}
 				label := sidePaneTypeLabel(tabType)
 				if controls.Button(c, controls.ButtonOptions{
 					Label: label, Name: "打开" + label, ParentRadius: tokens.RadiusLG, Palette: &palette,
@@ -300,7 +309,7 @@ func (v *View) workspaceHeader(c *ui.Context, palette theme.Palette, active cont
 	if task, hasTask := v.deps.Workspaces.ActiveTask(active.Key()); hasTask {
 		ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 			ui.Text(c, v.taskTitle(active.Key(), task.TaskID)).
-				FontSize(float32(tokens.UIFontSize(tokens.UIFontLG, tokens.DefaultUIFontSize))).
+				FontSize(float32(v.uiFontSize(tokens.UIFontLG))).
 				Bold().TextColor(palette.MustColor(tokens.ColorForeground))
 			ui.Column(c).Fill()
 			if controls.Button(c, controls.ButtonOptions{

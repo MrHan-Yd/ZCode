@@ -23,31 +23,48 @@ import (
 
 // workbenchRuntime 持有 ND09/ND13/ND14/ND15 控制器，供内容闭包与启动请求投递共享。
 type workbenchRuntime struct {
-	view          *workbench.View
-	workspaces    *app.WorkspaceController
-	tasks         *app.TaskListController
-	navigation    *app.NavigationController
-	center        *app.CommandCenterController
-	shortcuts     *app.ShortcutController
-	mentions      *app.MentionController
-	attachments   *app.AttachmentController
-	commands      *app.SessionCommandController
-	shares        *app.ShareController
-	files         *app.FileTreeController
-	preview       *app.FilePreviewController
-	office        *office.Engine
-	git           *app.GitController
-	terminal      *app.TerminalController
-	background    *app.BackgroundBashController
-	browser       *app.BrowserController
-	browserBridge *browserplatform.Bridge
-	workflow      *app.WorkflowController
+	view           *workbench.View
+	workspaces     *app.WorkspaceController
+	tasks          *app.TaskListController
+	navigation     *app.NavigationController
+	center         *app.CommandCenterController
+	shortcuts      *app.ShortcutController
+	mentions       *app.MentionController
+	attachments    *app.AttachmentController
+	commands       *app.SessionCommandController
+	shares         *app.ShareController
+	files          *app.FileTreeController
+	preview        *app.FilePreviewController
+	office         *office.Engine
+	git            *app.GitController
+	terminal       *app.TerminalController
+	background     *app.BackgroundBashController
+	browser        *app.BrowserController
+	browserBridge  *browserplatform.Bridge
+	workflow       *app.WorkflowController
+	settings       *app.SettingsController
+	settingsMenu   *settingsMenu
+	settingsCtx    context.Context
+	settingsCancel context.CancelFunc
+	notify         func()
+	power          *app.PowerController
 }
 
 // Close 取消工作台控制器持有的在途操作；退出前调用。
 func (r *workbenchRuntime) Close() {
 	if r == nil {
 		return
+	}
+	if r.settingsCancel != nil {
+		r.settingsCancel()
+	}
+	if r.settings != nil {
+		r.settings.Close()
+	}
+	if r.power != nil {
+		if err := r.power.Close(); err != nil {
+			log.Printf("释放防休眠资源失败: %v", err)
+		}
 	}
 	if r.background != nil {
 		r.background.CloseAll()
@@ -218,8 +235,10 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 	tasks := app.NewTaskListController(source, notify)
 	navigation := app.NewNavigationController(workspaces, tasks, notify)
 	center := app.NewCommandCenterController(source, tasks, workspaces, historyStore, app.DefaultCommands(), notify)
-	// ND12 默认生效表；设置页（ND31）接线后通过 SetOverrides 写入用户改绑。
 	shortcuts := app.NewShortcutController(nil)
+	settings := buildSettingsController(hostManager, layout.UserDataRoot, shortcuts, notify)
+	menu := newSettingsMenu(shortcuts)
+	settingsCtx, settingsCancel := context.WithCancel(context.Background())
 	// ND13 候选发现：@ 走 Host 有界文件搜索，# 走任务列表，/ 走内置命令；其余目录待接入。
 	mentions := app.NewMentionController(source, app.NewWorkbenchMentionCatalog(tasks, workspaces, app.DefaultCommands()), notify)
 	// ND14 附件：本地路径零拷贝，无路径走 Host begin/chunk/commit；会话由 ND15 提供。
@@ -279,13 +298,28 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 	}
 
 	view := workbench.New(workbench.Deps{
-		Workspaces:     workspaces,
-		Tasks:          tasks,
-		Navigation:     navigation,
-		Center:         center,
-		Layout:         layoutController,
-		Drafts:         draftController,
-		Shortcuts:      shortcuts,
+		Workspaces: workspaces,
+		Tasks:      tasks,
+		Navigation: navigation,
+		Center:     center,
+		Layout:     layoutController,
+		Drafts:     draftController,
+		Shortcuts:  shortcuts,
+		Settings:   settings,
+		SystemLocale: func() string {
+			if languages := mygo.App.PreferredLanguages(); len(languages) > 0 {
+				return languages[0]
+			}
+			return "en-US"
+		},
+		SetShortcutRecordingActive: menu.SetRecording,
+		OpenSettingsFolder: func() (string, bool) {
+			paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Title: "选择原生数据目录", Directory: true})
+			if err != nil || len(paths) == 0 {
+				return "", false
+			}
+			return paths[0], true
+		},
 		Mentions:       mentions,
 		Attachments:    attachments,
 		Commands:       commands,
@@ -321,26 +355,8 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 		commands: commands, shares: shares, files: files, preview: preview, git: git,
 		terminal: terminal, background: background, office: officeEngine,
 		browser: browserController, browserBridge: browserBridge, workflow: workflow,
+		settings: settings, settingsMenu: menu, settingsCtx: settingsCtx, settingsCancel: settingsCancel, notify: notify,
 	}
-}
-
-// newTerminalControllers 装配 terminal 服务与后台 Bash 快照读取；不可用时降级为只读提示。
-func newTerminalControllers(hostManager *app.HostManager, notify func()) (*app.TerminalController, *app.BackgroundBashController) {
-	var terminalService ports.TerminalService
-	var backgroundReader ports.BackgroundBashReader
-	if hostManager != nil {
-		if client, err := transport.NewTerminalClientFrom(hostManager); err != nil {
-			log.Printf("终端服务不可用（降级运行）: %v", err)
-		} else {
-			terminalService = client
-		}
-		if client, err := transport.NewCommandClientFrom(hostManager); err != nil {
-			log.Printf("后台 Bash 查询不可用（降级运行）: %v", err)
-		} else {
-			backgroundReader = client
-		}
-	}
-	return app.NewTerminalController(terminalService, notify), app.NewBackgroundBashController(backgroundReader, notify)
 }
 
 // readClipboardAttachments 读取剪贴板文件列表；无文件时尝试 PNG。

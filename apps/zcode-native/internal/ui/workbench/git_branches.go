@@ -41,7 +41,7 @@ func (v *View) gitBranches(c *ui.Context, palette theme.Palette, key string, vie
 						if branch.IsCurrent {
 							name += " · 当前"
 						}
-						ui.Text(c, name).Font("monospace").FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize))).TextColor(palette.MustColor(tokens.ColorForeground))
+						ui.Text(c, name).Font("monospace").FontSize(float32(v.uiFontSize(tokens.UIFontBase))).TextColor(palette.MustColor(tokens.ColorForeground))
 						if upstream := contracts.GitString(branch.UpstreamName); upstream != "" {
 							v.hint(c, palette, upstream)
 						}
@@ -65,7 +65,7 @@ func (v *View) gitBranches(c *ui.Context, palette theme.Palette, key string, vie
 func (v *View) gitBranchIssues(c *ui.Context, palette theme.Palette, key string, view app.GitView) {
 	assist := false
 	for _, issue := range view.BranchIssues {
-		ui.Text(c, issue.Message).FontSize(float32(tokens.UIFontSize(tokens.UIFontSM, tokens.DefaultUIFontSize))).TextColor(palette.MustColor(tokens.ColorWarning))
+		ui.Text(c, issue.Message).FontSize(float32(v.uiFontSize(tokens.UIFontSM))).TextColor(palette.MustColor(tokens.ColorWarning))
 		v.hint(c, palette, issue.Code)
 		if detail := contracts.GitString(issue.Detail); detail != "" {
 			v.hint(c, palette, detail)

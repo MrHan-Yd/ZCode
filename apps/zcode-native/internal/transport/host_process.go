@@ -3,10 +3,13 @@ package transport
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -20,6 +23,7 @@ type HostConfig struct {
 	BundlePath    string
 	WorkingDir    string
 	DataBaseDir   string
+	SettingsFile  string
 	Env           map[string]string
 	NativeVersion string
 	ClientID      string
@@ -186,20 +190,33 @@ func (h *Host) ensureWait() {
 }
 
 func buildEnv(cfg HostConfig) []string {
-	overrides := map[string]string{
-		"ZCODE_DATA_BASE_DIR":          cfg.DataBaseDir,
-		"ZCODE_SERVICE_AUTHORITY_MODE": "desktop-local",
+	settingsFile := strings.TrimSpace(cfg.SettingsFile)
+	bootstrapRoot := ""
+	if settingsFile == "" && strings.TrimSpace(cfg.DataBaseDir) != "" {
+		// ND09 测试只传 DataBaseDir，旧共享 settings owner 却写 HOME；默认必须留在隔离数据根。
+		settingsFile = filepath.Join(cfg.DataBaseDir, "native-settings", "setting.json")
+		bootstrapRoot = cfg.DataBaseDir
+	} else if settingsFile != "" {
+		bootstrapRoot = filepath.Dir(filepath.Dir(settingsFile))
 	}
+	userHome, _ := os.UserHomeDir()
+	overrides := nativeSettingsNetworkEnv(settingsFile)
+	overrides["ZCODE_NATIVE_USER_HOME"] = userHome
 	for key, value := range cfg.Env {
-		overrides[key] = value
+		overrides[strings.ToUpper(key)] = value
 	}
+	// HostConfig 是根路径权威：继承环境及测试 overlay 都不能把设置根换回原版。
+	overrides["ZCODE_NATIVE_SETTINGS_FILE"] = settingsFile
+	overrides["ZCODE_NATIVE_BOOTSTRAP_ROOT"] = bootstrapRoot
+	overrides["ZCODE_DATA_BASE_DIR"] = cfg.DataBaseDir
+	overrides["ZCODE_SERVICE_AUTHORITY_MODE"] = "desktop-local"
 	env := make([]string, 0, len(os.Environ())+len(overrides))
 	for _, entry := range os.Environ() {
 		key := entry
 		if index := strings.IndexByte(entry, '='); index >= 0 {
 			key = entry[:index]
 		}
-		if _, replaced := overrides[key]; replaced {
+		if _, replaced := overrides[strings.ToUpper(key)]; replaced {
 			continue
 		}
 		env = append(env, entry)
@@ -210,5 +227,61 @@ func buildEnv(cfg HostConfig) []string {
 		}
 		env = append(env, key+"="+value)
 	}
+	return env
+}
+
+var nativeProxyScheme = regexp.MustCompile(`(?i)^[a-z][a-z0-9+.-]*://`)
+
+// nativeSettingsNetworkEnv 只投影固定原生文件的网络字段；坏文件由 Node schema 拒绝，不打印内容或回落 HOME。
+func nativeSettingsNetworkEnv(settingsFile string) map[string]string {
+	env := map[string]string{}
+	for _, key := range []string{"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "ZCODE_HTTP_PROXY", "ZCODE_NO_PROXY", "NODE_EXTRA_CA_CERTS", "ZCODE_AGENT_CA_CERT", "SSL_CERT_FILE", "SSL_CERT_DIR", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE", "GIT_SSL_CAINFO"} {
+		env[key] = ""
+	}
+	if !filepath.IsAbs(settingsFile) {
+		return env
+	}
+	for current := settingsFile; ; current = filepath.Dir(current) {
+		info, err := os.Lstat(current)
+		if err == nil && info.Mode()&os.ModeSymlink != 0 {
+			return env
+		}
+		if filepath.Dir(current) == current {
+			break
+		}
+	}
+	home, _ := os.UserHomeDir()
+	classicRoot := filepath.Join(home, ".zcode")
+	if relative, err := filepath.Rel(classicRoot, settingsFile); err == nil && (relative == "." || !strings.HasPrefix(relative, ".."+string(filepath.Separator)) && relative != ".." && !filepath.IsAbs(relative)) {
+		return env
+	}
+	body, err := os.ReadFile(settingsFile)
+	if err != nil {
+		return env
+	}
+	var fields struct {
+		Proxy   string `json:"httpProxy"`
+		Bypass  string `json:"httpProxyNoProxy"`
+		CACerts string `json:"httpProxyCaCertPath"`
+	}
+	if json.Unmarshal(body, &fields) != nil {
+		return env
+	}
+	if proxy := strings.TrimSpace(fields.Proxy); proxy != "" {
+		if !nativeProxyScheme.MatchString(proxy) {
+			proxy = "http://" + proxy
+		}
+		for _, key := range []string{"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "ZCODE_HTTP_PROXY"} {
+			env[key] = proxy
+		}
+	}
+	var bypass []string
+	for _, item := range strings.Split(fields.Bypass, ",") {
+		if item = strings.TrimSpace(item); item != "" {
+			bypass = append(bypass, item)
+		}
+	}
+	env["NO_PROXY"], env["ZCODE_NO_PROXY"] = strings.Join(bypass, ","), strings.Join(bypass, ",")
+	env["NODE_EXTRA_CA_CERTS"], env["ZCODE_AGENT_CA_CERT"] = strings.TrimSpace(fields.CACerts), strings.TrimSpace(fields.CACerts)
 	return env
 }

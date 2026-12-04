@@ -15,7 +15,15 @@ type Deps struct {
 	Layout     *app.LayoutController
 	Drafts     *app.DraftController
 	Shortcuts  *app.ShortcutController
-	Mentions   *app.MentionController
+	// Settings 是 ND31 设置/客户端偏好的唯一提交与投影 owner。
+	Settings *app.SettingsController
+	// SystemLocale 返回宿主原始语言，不使用已被应用覆盖后的窗口 Locale。
+	SystemLocale func() string
+	// OpenSettingsFolder 复用原生目录选择器，仅产生设置页草稿。
+	OpenSettingsFolder func() (string, bool)
+	// SetShortcutRecordingActive 在录制/按键搜索独占状态变化时摘装菜单 accelerator。
+	SetShortcutRecordingActive func(bool)
+	Mentions                   *app.MentionController
 	// Attachments 是 composer 附件唯一所有者；nil 时隐藏附件入口。
 	Attachments *app.AttachmentController
 	// Commands 是 ND15 命令提交与待对账账本的唯一 owner；nil 时发送降级为只读提示。

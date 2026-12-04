@@ -20,10 +20,10 @@ func (v *View) conversationSubagent(c *ui.Context, palette theme.Palette, parent
 	open := v.expandedState(key, false)
 	ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 		ui.Text(c, "子代理 · "+row.SubagentType).Bold().
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontBase))).
 			TextColor(palette.MustColor(tokens.ColorForeground))
 		ui.Text(c, conversationSubagentStatusLabel(row.SubagentStatus)).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 			TextColor(palette.MustColor(subagentStatusColor(row.SubagentStatus)))
 		if row.Backgrounded {
 			v.hint(c, palette, "后台")

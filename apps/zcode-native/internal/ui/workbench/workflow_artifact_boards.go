@@ -189,7 +189,7 @@ func (v *View) renderArtifactChart(c *ui.Context, palette theme.Palette, chart *
 				ui.Column(c).Width(8).Height(8).Radius(2).
 					Background(workflowChartColors(palette)[index%6])
 				ui.Text(c, series.Field.Label).
-					FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+					FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 					TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 			})
 		}
@@ -222,7 +222,7 @@ func (v *View) renderArtifactTable(c *ui.Context, palette theme.Palette, table *
 			for _, column := range table.Columns {
 				ui.Text(c, column.Field.Heading()).Bold().
 					Width(120).
-					FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+					FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 					TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 			}
 		})
@@ -231,7 +231,7 @@ func (v *View) renderArtifactTable(c *ui.Context, palette theme.Palette, table *
 				for _, cell := range row.Cells {
 					ui.Text(c, cell).
 						Width(120).
-						FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+						FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 						TextColor(palette.MustColor(tokens.ColorForeground))
 				}
 			})
@@ -257,10 +257,10 @@ func (v *View) renderArtifactMetrics(c *ui.Context, palette theme.Palette, metri
 				Padding(float32(tokens.Space2)).Radius(float32(tokens.RadiusMD)).
 				Background(palette.MustColor(tokens.ColorSurface)).Children(func() {
 				ui.Text(c, tile.Field.Heading()).
-					FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+					FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 					TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 				ui.Text(c, value).Bold().
-					FontSize(float32(tokens.UIFontSize(tokens.UIFontLG, tokens.DefaultUIFontSize))).
+					FontSize(float32(v.uiFontSize(tokens.UIFontLG))).
 					TextColor(palette.MustColor(tokens.ColorForeground))
 			})
 		}
@@ -276,14 +276,14 @@ func (v *View) renderArtifactBoard(c *ui.Context, palette theme.Palette, board *
 			for _, column := range board.Columns {
 				ui.Column(c).Width(160).Gap(float32(tokens.Space1)).Children(func() {
 					ui.Text(c, fmt.Sprintf("%s · %d", column.Label, len(column.Cards))).Bold().
-						FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+						FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 						TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 					for _, card := range column.Cards {
 						ui.Column(c).FillWidth().Gap(float32(tokens.Space1)).
 							Padding(float32(tokens.Space2)).Radius(float32(tokens.RadiusMD)).
 							Background(palette.MustColor(tokens.ColorSurface)).Children(func() {
 							ui.Text(c, card.Title).
-								FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize))).
+								FontSize(float32(v.uiFontSize(tokens.UIFontBase))).
 								TextColor(palette.MustColor(tokens.ColorForeground))
 							for index, cell := range card.Cells {
 								label := "字段"

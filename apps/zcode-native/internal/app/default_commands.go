@@ -48,7 +48,6 @@ func DefaultCommands() []contracts.Command {
 			Section:  contracts.CommandSectionConfigure,
 			Title:    "打开设置",
 			Keywords: []string{"settings", "preferences", "设置"},
-			Disabled: true,
 		},
 		{
 			ID:       "open-automations",

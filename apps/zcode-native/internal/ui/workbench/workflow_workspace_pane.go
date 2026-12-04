@@ -30,7 +30,7 @@ func (v *View) workflowWorkspacePanel(c *ui.Context, palette theme.Palette, tab 
 		Padding(float32(tokens.Space2)).Children(func() {
 		ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 			ui.Text(c, "Workspace").Bold().
-				FontSize(float32(tokens.UIFontSize(tokens.UIFontSM, tokens.DefaultUIFontSize))).
+				FontSize(float32(v.uiFontSize(tokens.UIFontSM))).
 				TextColor(palette.MustColor(tokens.ColorForeground))
 			if tab.FocusPhaseID != "" {
 				v.hint(c, palette, "阶段 "+tab.FocusPhaseID)
@@ -96,10 +96,10 @@ func (v *View) workflowWorkspaceCard(c *ui.Context, palette theme.Palette, tab c
 	open := v.state.workflow.expanded[key]
 	ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 		ui.Text(c, workflowWorkspaceKindLabel(node)).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 			TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 		ui.Text(c, workflowWorkspaceTitle(node)).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontBase))).
 			TextColor(palette.MustColor(tokens.ColorForeground)).
 			Tooltip(workflowWorkspaceDetail(node))
 		ui.Column(c).Fill()
@@ -177,7 +177,7 @@ func (v *View) workflowNodeResultBody(c *ui.Context, palette theme.Palette,
 	}
 	ui.Scroll(c).MaxHeight(260).Children(func() {
 		ui.Text(c, text).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 			TextColor(palette.MustColor(tokens.ColorForeground))
 	})
 	if result.Truncated {

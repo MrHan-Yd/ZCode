@@ -2,16 +2,118 @@ package workbench
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"testing"
 	"time"
 
+	myterminal "github.com/egoist/mygo/plugins/terminal"
 	"github.com/egoist/mygo/ui"
 
 	"zcode-native/internal/app"
 	"zcode-native/internal/contracts"
 	"zcode-native/internal/ports"
+	"zcode-native/internal/ui/theme"
 )
+
+type terminalFontSettingsGateway struct {
+	mu       sync.Mutex
+	value    contracts.AppSettings
+	writeErr error
+}
+
+func (g *terminalFontSettingsGateway) Get(context.Context) (contracts.AppSettings, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.value.Clone(), nil
+}
+func (g *terminalFontSettingsGateway) Update(_ context.Context, patch contracts.SettingsPatch) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.writeErr != nil {
+		return g.writeErr
+	}
+	if family, ok := patch["terminalFontFamily"].(string); ok {
+		g.value.TerminalFontFamily = family
+	}
+	return nil
+}
+func (g *terminalFontSettingsGateway) UpdateDataBaseDir(context.Context, string) error { return nil }
+
+type terminalFontPreferenceStore struct{}
+
+func (terminalFontPreferenceStore) Load(context.Context) (contracts.ClientPreferences, error) {
+	preferences := contracts.DefaultClientPreferences()
+	preferences.UIFontSizePx = 20
+	return preferences, nil
+}
+func (terminalFontPreferenceStore) Save(context.Context, contracts.ClientPreferences) error {
+	return nil
+}
+
+func TestND31TerminalFontPreferenceProjection(t *testing.T) {
+	deps := testDeps()
+	view := New(deps)
+	size := 14.0
+	profile := contracts.TerminalSessionProfile{FontFamily: "System Mono", FontSize: &size}
+	assertFont := func(family string) {
+		t.Helper()
+		font := view.terminalFont(profile)
+		if font.Family != family || font.Size != 14 {
+			t.Fatalf("font=%+v, want family=%q,size=14", font, family)
+		}
+	}
+	assertFont("System Mono")
+	settings := contracts.DefaultAppSettings()
+	settings.TerminalFontFamily = "  Cascadia Mono, monospace  "
+	gateway := &terminalFontSettingsGateway{value: settings}
+	deps.Settings = app.NewSettingsController(gateway, terminalFontPreferenceStore{}, nil)
+	t.Cleanup(deps.Settings.Close)
+	view.deps.Settings = deps.Settings
+	assertFont("System Mono") // 尚未成功读取时不能消费默认投影。
+	deps.Settings.Load()
+	waitUI(t, func() bool { return deps.Settings.Snapshot().Loaded && !deps.Settings.Snapshot().Loading })
+	assertFont("Cascadia Mono, monospace")
+	if view.terminalFont(contracts.TerminalSessionProfile{}).Size != 0 {
+		t.Fatal("不能把 UI 字号注入 terminal 字号")
+	}
+
+	gateway.mu.Lock()
+	gateway.writeErr = errors.New("save refused")
+	gateway.mu.Unlock()
+	deps.Settings.Update(contracts.SettingsPatch{"terminalFontFamily": "Rejected Mono"})
+	waitUI(t, func() bool { return !deps.Settings.Snapshot().Saving })
+	assertFont("Cascadia Mono, monospace")
+	gateway.mu.Lock()
+	gateway.writeErr = nil
+	gateway.mu.Unlock()
+	deps.Settings.Update(contracts.SettingsPatch{"terminalFontFamily": ""})
+	waitUI(t, func() bool { return !deps.Settings.Snapshot().Saving })
+	assertFont("System Mono") // 旧 PTY 保留 profile；新 PTY 才重新检测系统样式。
+}
+
+func TestND31TerminalFontUpdateKeepsRuntime(t *testing.T) {
+	view := New(testDeps())
+	term := &myterminal.Terminal{}
+	profile := contracts.TerminalSessionProfile{FontFamily: "System Mono"}
+	initial := terminalFont(profile)
+	entry := &terminalRuntime{term: term, font: initial}
+	view.state.terminal.runtime["terminal-1"] = entry
+	session := app.TerminalSessionView{ID: "terminal-1", Profile: profile}
+	size := 15.0
+	session.Profile.FontFamily = "Cascadia Mono"
+	session.Profile.FontSize = &size
+	got := view.ensureTerminalRuntime(nil, theme.ZaiLight(), session)
+	if got != term || view.state.terminal.runtime[session.ID] != entry {
+		t.Fatal("字体变化不得重建 VT/PTY runtime")
+	}
+	if entry.font.Family != "Cascadia Mono" || entry.font.Size != 15 {
+		t.Fatalf("未同步新字体: %+v", entry.font)
+	}
+	if got := view.ensureTerminalRuntime(nil, theme.ZaiLight(), session); got != term {
+		t.Fatal("重复投影应幂等复用")
+	}
+}
 
 type uiTerminalDataStream struct{ ch chan []byte }
 

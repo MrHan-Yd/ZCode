@@ -36,7 +36,7 @@ func (v *View) conversationEditPanel(c *ui.Context, palette theme.Palette) {
 		Background(palette.MustColor(tokens.ColorSurface)).
 		Children(func() {
 			ui.Text(c, fmt.Sprintf("编辑提问 · row %d", state.editRowID)).Bold().
-				FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+				FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 				TextColor(palette.MustColor(tokens.ColorForeground))
 			ui.TextArea(c, &state.editText).FillWidth().Height(120)
 			ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
@@ -134,7 +134,7 @@ func (v *View) conversationRewindPanel(c *ui.Context, palette theme.Palette) {
 		Background(palette.MustColor(tokens.ColorSurface)).
 		Children(func() {
 			ui.Text(c, fmt.Sprintf("文件回滚预检 · row %d", state.rewindRowID)).Bold().
-				FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+				FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 				TextColor(palette.MustColor(tokens.ColorForeground))
 			if state.rewindBusy {
 				v.hint(c, palette, "预检中…")
@@ -150,7 +150,7 @@ func (v *View) conversationRewindPanel(c *ui.Context, palette theme.Palette) {
 				status = "不可回滚（存在不安全文件）"
 			}
 			ui.Text(c, status).
-				FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+				FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 				TextColor(palette.MustColor(chooseRole(preview.CanApply, tokens.ColorSuccess, tokens.ColorDestructive)))
 			for index, file := range preview.SafeFiles {
 				if index == 6 {

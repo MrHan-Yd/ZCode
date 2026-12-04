@@ -21,7 +21,7 @@ func (v *View) workflowDirectoryPanel(c *ui.Context, palette theme.Palette, tab 
 		Padding(float32(tokens.Space2)).Children(func() {
 		ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 			ui.Text(c, "工作流目录").Bold().
-				FontSize(float32(tokens.UIFontSize(tokens.UIFontSM, tokens.DefaultUIFontSize))).
+				FontSize(float32(v.uiFontSize(tokens.UIFontSM))).
 				TextColor(palette.MustColor(tokens.ColorForeground))
 			ui.Column(c).Fill()
 			if controls.Button(c, controls.ButtonOptions{
@@ -74,7 +74,7 @@ func (v *View) workflowDirectoryPanel(c *ui.Context, palette theme.Palette, tab 
 				return
 			}
 			ui.Text(c, title).Bold().
-				FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+				FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 				TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 			for _, run := range items {
 				v.workflowDirectoryRow(c, palette, sessionID, run)
@@ -96,14 +96,14 @@ func (v *View) workflowDirectoryPanel(c *ui.Context, palette theme.Palette, tab 
 func (v *View) workflowDirectoryRow(c *ui.Context, palette theme.Palette, sessionID string, run contracts.WorkflowRunSummary) {
 	ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 		ui.Text(c, contracts.WorkflowRunStatusLabel(run.Status)).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 			TextColor(palette.MustColor(workflowRunStatusColor(run.Status)))
 		label := run.Label
 		if strings.TrimSpace(label) == "" {
 			label = run.RunID
 		}
 		ui.Text(c, label).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontBase))).
 			TextColor(palette.MustColor(tokens.ColorForeground))
 		detail := ""
 		if run.StopReason != "" {

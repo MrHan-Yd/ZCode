@@ -89,7 +89,7 @@ func (v *View) previewZoomActions(c *ui.Context, palette theme.Palette, tab cont
 		label = fmt.Sprintf("%d%%", int(zoom*100+0.5))
 	}
 	ui.Text(c, "缩放 "+label).
-		FontSize(float32(tokens.UIFontSize(tokens.UIFontSM, tokens.DefaultUIFontSize))).
+		FontSize(float32(v.uiFontSize(tokens.UIFontSM))).
 		TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 	if controls.Button(c, controls.ButtonOptions{
 		Label: "适应", ParentRadius: tokens.RadiusMD, Palette: &palette, Disabled: zoom <= 0,

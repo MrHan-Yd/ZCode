@@ -2,9 +2,15 @@
 import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright-core";
 
-import { findBrowserChromium } from "./chromium.mjs";
+import { browserChromiumLaunchArgs, findBrowserChromium } from "./chromium.mjs";
 import { performAction, evaluateExpression, waitFor, ActionError } from "./actions.mjs";
-import { captureSnapshot, elementAt } from "./snapshot.mjs";
+import {
+  captureScreenshot,
+  captureTabSnapshot,
+  captureElementInfo,
+  allowedBrowserURL as allowedURL,
+  installNavigationPolicy,
+} from "./engine-capture.mjs";
 import { FrameStream } from "./frames.mjs";
 import { BrowserInput } from "./input.mjs";
 import { registerDownload } from "./downloads.mjs";
@@ -13,19 +19,11 @@ import { MAX_TABS } from "./protocol.mjs";
 
 const NAVIGATION_TIMEOUT = 30_000;
 
-function allowedURL(value) {
-  try {
-    const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:" || url.protocol === "about:";
-  } catch {
-    return false;
-  }
-}
-
 export class BrowserEngine {
   #context;
   #opening;
   #closing = false;
+  #shutdown;
   #tabs = new Map();
   #timers = new Map();
   #emit;
@@ -50,14 +48,15 @@ export class BrowserEngine {
   }
 
   async start() {
-    if (this.#closing) throw new ActionError("backend_unavailable", "浏览器内容引擎正在关闭", "none");
+    if (this.#closing)
+      throw new ActionError("backend_unavailable", "浏览器内容引擎正在关闭", "none");
     if (this.#context) return;
     if (!this.#opening) {
       this.#opening = (async () => {
         await mkdir(this.#profileDir, { recursive: true });
         await mkdir(this.#downloadDir, { recursive: true });
         const executablePath = await findBrowserChromium();
-        const args = [];
+        const args = browserChromiumLaunchArgs();
         if (this.#certMode === "accept-all") args.push("--ignore-certificate-errors");
         const context = await chromium.launchPersistentContext(this.#profileDir, {
           headless: true,
@@ -66,8 +65,9 @@ export class BrowserEngine {
           acceptDownloads: true,
           args,
         });
+        // 关闭与 launch 可并发；取消启动也要登记自有 context，由唯一 shutdown 路径回收。
         if (this.#closing) {
-          await context.close();
+          this.#context = context;
           throw new ActionError("cancelled", "浏览器内容引擎启动已取消", "none");
         }
         await this.#installPolicy(context);
@@ -79,32 +79,24 @@ export class BrowserEngine {
     try {
       await this.#opening;
     } catch (error) {
-      throw new ActionError("backend_unavailable", `浏览器内容引擎未安装或启动失败：${error.message}`, "none");
+      throw new ActionError(
+        "backend_unavailable",
+        `浏览器内容引擎未安装或启动失败：${error.message}`,
+        "none",
+      );
     } finally {
       this.#opening = undefined;
     }
   }
 
-  async #installPolicy(context) {
-    await context.route("**/*", async (route) => {
-      const request = route.request();
-      if (!request.isNavigationRequest()) return route.continue();
-      let mainFrame = true;
-      try {
-        const frame = request.frame();
-        mainFrame = !frame || frame === frame.page().mainFrame();
-      } catch {
-        mainFrame = true;
-      }
-      if (!mainFrame) return route.continue();
-      if (!allowedURL(request.url())) return route.abort("blockedbyclient");
-      return route.continue();
-    });
+  #installPolicy(context) {
+    return installNavigationPolicy(context);
   }
 
   async #ensure() {
     await this.start();
-    if (!this.#context) throw new ActionError("backend_unavailable", "浏览器内容引擎不可用", "none");
+    if (!this.#context)
+      throw new ActionError("backend_unavailable", "浏览器内容引擎不可用", "none");
   }
 
   tab(tabId) {
@@ -115,8 +107,10 @@ export class BrowserEngine {
 
   async openTab({ tabId, url, viewport }) {
     await this.#ensure();
-    if (this.#tabs.size >= MAX_TABS) throw new ActionError("execution_error", "浏览器标签数量超过上限", "none");
-    if (this.#tabs.has(tabId)) throw new ActionError("execution_error", `浏览器标签 ${tabId} 已存在`, "none");
+    if (this.#tabs.size >= MAX_TABS)
+      throw new ActionError("execution_error", "浏览器标签数量超过上限", "none");
+    if (this.#tabs.has(tabId))
+      throw new ActionError("execution_error", `浏览器标签 ${tabId} 已存在`, "none");
     const page = await this.#context.newPage();
     await this.#adopt(tabId, page, viewport, null);
     if (url && url !== "about:blank") await this.navigate(tabId, url);
@@ -150,7 +144,11 @@ export class BrowserEngine {
       this.#emit({
         event: "dialog",
         tabId: tab.id,
-        dialog: { type: dialog.type(), message: dialog.message(), defaultPrompt: dialog.defaultValue() || undefined },
+        dialog: {
+          type: dialog.type(),
+          message: dialog.message(),
+          defaultPrompt: dialog.defaultValue() || undefined,
+        },
       });
     });
     page.on("download", (download) =>
@@ -224,10 +222,13 @@ export class BrowserEngine {
 
   async navigate(tabId, url) {
     const tab = this.tab(tabId);
-    if (!allowedURL(url)) throw new ActionError("navigation_blocked", `不允许导航到 ${url}`, "none");
-    await tab.page.goto(url, { waitUntil: "domcontentloaded", timeout: NAVIGATION_TIMEOUT }).catch((error) => {
-      if (!/net::ERR_ABORTED|frame was detached|Target closed/i.test(error.message)) throw error;
-    });
+    if (!allowedURL(url))
+      throw new ActionError("navigation_blocked", `不允许导航到 ${url}`, "none");
+    await tab.page
+      .goto(url, { waitUntil: "domcontentloaded", timeout: NAVIGATION_TIMEOUT })
+      .catch((error) => {
+        if (!/net::ERR_ABORTED|frame was detached|Target closed/i.test(error.message)) throw error;
+      });
     return this.state(tabId);
   }
 
@@ -249,12 +250,18 @@ export class BrowserEngine {
       canGoBack = history.currentIndex > 0;
       canGoForward = history.currentIndex < history.entries.length - 1;
       // 新建 tab 的 about:blank 不是用户可回退的历史，避免首屏就显示可后退。
-      if (canGoBack && history.currentIndex === 1 && history.entries[0]?.url === "about:blank") canGoBack = false;
+      if (canGoBack && history.currentIndex === 1 && history.entries[0]?.url === "about:blank")
+        canGoBack = false;
     } catch {
       /* 导航中历史不可读：保留 false。 */
     }
     const scroll = await tab.page
-      .evaluate(() => ({ x: window.scrollX, y: window.scrollY, width: window.innerWidth, height: window.innerHeight }))
+      .evaluate(() => ({
+        x: window.scrollX,
+        y: window.scrollY,
+        width: window.innerWidth,
+        height: window.innerHeight,
+      }))
       .catch(() => ({ x: 0, y: 0, width: tab.viewport.width, height: tab.viewport.height }));
     return {
       url: tab.page.url(),
@@ -298,15 +305,13 @@ export class BrowserEngine {
   async startFrames(tabId, options = {}) {
     const tab = this.tab(tabId);
     if (tab.frames) return;
-    const stream = new FrameStream(
-      tab.session,
-      (frame) => this.#emit({ ...frame, tabId }),
-      {
-        quality: options.quality ?? 70,
-        maxWidth: options.maxWidth ?? Math.min(1600, Math.round(tab.viewport.width * tab.viewport.dpr)),
-        maxHeight: options.maxHeight ?? Math.min(1200, Math.round(tab.viewport.height * tab.viewport.dpr)),
-      },
-    );
+    const stream = new FrameStream(tab.session, (frame) => this.#emit({ ...frame, tabId }), {
+      quality: options.quality ?? 70,
+      maxWidth:
+        options.maxWidth ?? Math.min(1600, Math.round(tab.viewport.width * tab.viewport.dpr)),
+      maxHeight:
+        options.maxHeight ?? Math.min(1200, Math.round(tab.viewport.height * tab.viewport.dpr)),
+    });
     tab.frames = stream;
     await stream.start();
   }
@@ -318,39 +323,16 @@ export class BrowserEngine {
     tab.frames = null;
   }
 
-  async screenshot(tabId, options) {
-    const tab = this.tab(tabId);
-    let png;
-    if (options?.ref) {
-      const selector = tab.refs.get(options.ref);
-      if (!selector) throw new ActionError("ref_not_found", `元素引用 ${options.ref} 不存在`, "none");
-      png = await tab.page.locator(selector).first().screenshot({ type: "png", timeout: 15_000 });
-    } else {
-      png = await tab.page.screenshot({
-        type: "png",
-        fullPage: options?.fullPage === true,
-        clip: options?.clip,
-        timeout: 15_000,
-      });
-    }
-    return { png: png.toString("base64") };
+  screenshot(tabId, options) {
+    return captureScreenshot(this.tab(tabId), options);
   }
 
-  async snapshot(tabId, options) {
-    const tab = this.tab(tabId);
-    const snapshot = await captureSnapshot(tab.page, options || {});
-    tab.refs.clear();
-    for (const element of snapshot.elements) tab.refs.set(element.ref, element.selector);
-    return snapshot;
+  snapshot(tabId, options) {
+    return captureTabSnapshot(this.tab(tabId), options);
   }
 
-  async elementInfo(tabId, x, y) {
-    const tab = this.tab(tabId);
-    const element = await elementAt(tab.page, x, y);
-    if (!element) return null;
-    element.ref = `e${tab.refs.size + 1}`;
-    tab.refs.set(element.ref, element.selector);
-    return element;
+  elementInfo(tabId, x, y) {
+    return captureElementInfo(this.tab(tabId), x, y);
   }
 
   async action(tabId, action, timeout) {
@@ -365,23 +347,43 @@ export class BrowserEngine {
     await waitFor(this.tab(tabId).page, options, 15_000);
   }
 
-  get context() { return this.#context; }
-  get profileDir() { return this.#profileDir; }
-  get certMode() { return this.#certMode; }
-  set certMode(mode) { this.#certMode = mode; }
-  get tabsList() { return [...this.#tabs.values()]; }
-  emit(event) { return this.#emit(event); }
+  get context() {
+    return this.#context;
+  }
+  get profileDir() {
+    return this.#profileDir;
+  }
+  get certMode() {
+    return this.#certMode;
+  }
+  set certMode(mode) {
+    this.#certMode = mode;
+  }
+  get tabsList() {
+    return [...this.#tabs.values()];
+  }
+  emit(event) {
+    return this.#emit(event);
+  }
   async reset() {
     for (const tabId of this.#tabs.keys()) await this.closeTab(tabId);
     await this.#popups.closeAll();
     if (this.#context) await this.#context.close().catch(() => {});
     this.#context = undefined;
   }
-  async shutdown() {
-    this.#closing = true;
-    for (const tabId of this.#tabs.keys()) await this.closeTab(tabId);
-    await this.#popups.closeAll();
-    if (this.#context) await this.#context.close().catch(() => {});
-    this.#context = undefined;
+  shutdown() {
+    if (!this.#shutdown) {
+      this.#closing = true;
+      this.#shutdown = (async () => {
+        // launch Promise 失败也要回收已登记的 context；关闭失败必须由本次 shutdown 传播。
+        await this.#opening?.catch(() => {});
+        for (const tabId of this.#tabs.keys()) await this.closeTab(tabId);
+        await this.#popups.closeAll();
+        // Playwright persistent context.close 会等待它启动的 Chromium 退出，不能吞掉失败后回应成功。
+        if (this.#context) await this.#context.close();
+        this.#context = undefined;
+      })();
+    }
+    return this.#shutdown;
   }
 }

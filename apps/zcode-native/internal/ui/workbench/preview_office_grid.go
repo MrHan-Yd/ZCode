@@ -71,7 +71,7 @@ func (v *View) officeSheetTabs(c *ui.Context, palette theme.Palette, tab contrac
 				// TabsBase 在构造 Tab 时已经初始化身份，事后 Key 会触发 MyGo panic。
 				item := tabs.Tab(i).Padding(float32(tokens.Space1), float32(tokens.Space2)).
 					Radius(float32(tokens.RadiusSM)).Label("工作表 " + sheet.Name).
-					FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize))).
+					FontSize(float32(v.uiFontSize(tokens.UIFontBase))).
 					TextColor(palette.MustColor(tokens.ColorForeground)).
 					FocusRingColor(palette.MustColor(tokens.ColorInputBorderFocused))
 				if on {
@@ -204,7 +204,7 @@ func (v *View) officeGridHeaders(c *ui.Context, palette theme.Palette, cache *of
 	foreground := palette.MustColor(tokens.ColorForegroundSubtle)
 	background := palette.MustColor(tokens.ColorHeader)
 	border := palette.MustColor(tokens.ColorBorder)
-	font := float32(tokens.UIFontSize(tokens.UIFontSM, tokens.DefaultUIFontSize))
+	font := float32(v.uiFontSize(tokens.UIFontSM))
 	for _, col := range cols {
 		x, w := float32(cache.cols.offsets[col]), float32(cache.cols.offsets[col+1]-cache.cols.offsets[col])
 		if col < frozen.cols {

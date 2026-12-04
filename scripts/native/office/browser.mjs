@@ -113,7 +113,15 @@ export class OfficeBrowser {
         try {
           const resources = await serveAssets();
           server = resources.server;
-          browser = await chromium.launch({ headless: true, executablePath: await findChromium() });
+          // ND31 只在启动时消费内容 Chromium 偏好；不改变已用文档，也不禁用软件渲染。
+          browser = await chromium.launch({
+            headless: true,
+            executablePath: await findChromium(),
+            args:
+              process.env.ZCODE_NATIVE_CHROMIUM_HARDWARE_ACCELERATION_ENABLED === "0"
+                ? ["--disable-gpu", "--disable-gpu-compositing"]
+                : [],
+          });
           // close 必须撤销初始化代际；迟到资源不能重新发布到 owner。
           if (generation !== this.#generation) throw new Error("Office 内容引擎启动已取消");
           this.#server = server;
@@ -127,8 +135,11 @@ export class OfficeBrowser {
       })();
     }
     const opening = this.#opening;
-    try { await opening; }
-    finally { if (this.#opening === opening) this.#opening = undefined; }
+    try {
+      await opening;
+    } finally {
+      if (this.#opening === opening) this.#opening = undefined;
+    }
   }
 
   async openWord(data, kind, sourcePath, signal) {
@@ -141,35 +152,38 @@ export class OfficeBrowser {
       acceptDownloads: false,
       serviceWorkers: "block",
     });
-    if (signal?.aborted) { await context.close(); throw new Error("Office 请求已取消"); }
+    if (signal?.aborted) {
+      await context.close();
+      throw new Error("Office 请求已取消");
+    }
     const onAbort = () => {
       void context.close();
     };
     signal?.addEventListener("abort", onAbort, { once: true });
     try {
-    const page = await context.newPage();
-    const blocked = [];
-    await context.route("**/*", async (route) => {
-      const request = route.request();
-      const url = new URL(request.url());
-      const local =
-        url.origin === this.#origin &&
-        (url.pathname === "/" ||
-          url.pathname === "/index.html" ||
-          url.pathname.startsWith("/assets/"));
-      if (
-        !local ||
-        (request.isNavigationRequest() && url.pathname !== "/" && url.pathname !== "/index.html")
-      ) {
-        blocked.push(url.protocol);
-        await route.abort();
-        return;
-      }
-      await route.continue();
-    });
-    await context.routeWebSocket("**/*", (socket) => socket.close());
-    page.on("popup", (popup) => void popup.close());
-    page.on("download", (download) => void download.cancel());
+      const page = await context.newPage();
+      const blocked = [];
+      await context.route("**/*", async (route) => {
+        const request = route.request();
+        const url = new URL(request.url());
+        const local =
+          url.origin === this.#origin &&
+          (url.pathname === "/" ||
+            url.pathname === "/index.html" ||
+            url.pathname.startsWith("/assets/"));
+        if (
+          !local ||
+          (request.isNavigationRequest() && url.pathname !== "/" && url.pathname !== "/index.html")
+        ) {
+          blocked.push(url.protocol);
+          await route.abort();
+          return;
+        }
+        await route.continue();
+      });
+      await context.routeWebSocket("**/*", (socket) => socket.close());
+      page.on("popup", (popup) => void popup.close());
+      page.on("download", (download) => void download.cancel());
       await page.goto(this.#origin, { waitUntil: "load", timeout: 60_000 });
       await page.waitForFunction(() => Boolean(window.__office), null, { timeout: 60_000 });
       const model = await page.evaluate(
@@ -178,37 +192,37 @@ export class OfficeBrowser {
       );
       let renderTail = Promise.resolve();
       const renderPage = async (index, renderSignal) => {
-          if (renderSignal?.aborted) throw new Error("Office 请求已取消");
-          const abortRender = () => {
-            void context.close();
-          };
-          renderSignal?.addEventListener("abort", abortRender, { once: true });
-          try {
-            const dimensions = await page.evaluate((i) => {
-              const element = window.__office.getPageElement(i);
-              for (const previous of document.querySelectorAll("[data-office-capture]"))
-                previous.removeAttribute("data-office-capture");
-              element.setAttribute("data-office-capture", String(i));
-              const rect = element.getBoundingClientRect();
-              return { width: Math.ceil(rect.width), height: Math.ceil(rect.height) };
-            }, index);
-            if (
-              dimensions.width <= 0 ||
-              dimensions.height <= 0 ||
-              dimensions.width > 8192 ||
-              dimensions.height > 8192 ||
-              dimensions.width * dimensions.height > 24_000_000
-            ) {
-              throw new Error("Word 页面位图超过上限");
-            }
-            const png = await page
-              .locator(`[data-office-capture="${index}"]`)
-              .screenshot({ type: "png", timeout: 60_000 });
-            if (renderSignal?.aborted) throw new Error("Office 请求已取消");
-            return { index, ...dimensions, png: png.toString("base64") };
-          } finally {
-            renderSignal?.removeEventListener("abort", abortRender);
+        if (renderSignal?.aborted) throw new Error("Office 请求已取消");
+        const abortRender = () => {
+          void context.close();
+        };
+        renderSignal?.addEventListener("abort", abortRender, { once: true });
+        try {
+          const dimensions = await page.evaluate((i) => {
+            const element = window.__office.getPageElement(i);
+            for (const previous of document.querySelectorAll("[data-office-capture]"))
+              previous.removeAttribute("data-office-capture");
+            element.setAttribute("data-office-capture", String(i));
+            const rect = element.getBoundingClientRect();
+            return { width: Math.ceil(rect.width), height: Math.ceil(rect.height) };
+          }, index);
+          if (
+            dimensions.width <= 0 ||
+            dimensions.height <= 0 ||
+            dimensions.width > 8192 ||
+            dimensions.height > 8192 ||
+            dimensions.width * dimensions.height > 24_000_000
+          ) {
+            throw new Error("Word 页面位图超过上限");
           }
+          const png = await page
+            .locator(`[data-office-capture="${index}"]`)
+            .screenshot({ type: "png", timeout: 60_000 });
+          if (renderSignal?.aborted) throw new Error("Office 请求已取消");
+          return { index, ...dimensions, png: png.toString("base64") };
+        } finally {
+          renderSignal?.removeEventListener("abort", abortRender);
+        }
       };
       return {
         model,
@@ -219,7 +233,9 @@ export class OfficeBrowser {
           renderTail = result.catch(() => {});
           return result;
         },
-        async close() { await context.close(); },
+        async close() {
+          await context.close();
+        },
       };
     } catch (error) {
       await context.close();
@@ -239,7 +255,10 @@ export class OfficeBrowser {
       acceptDownloads: false,
       serviceWorkers: "block",
     });
-    if (signal?.aborted) { await context.close(); throw new Error("Office 请求已取消"); }
+    if (signal?.aborted) {
+      await context.close();
+      throw new Error("Office 请求已取消");
+    }
     const onAbort = () => {
       void context.close();
     };
@@ -345,7 +364,9 @@ export class OfficeBrowser {
         exportPdf(exportSignal) {
           return serialize(() => exportPdfOnce(exportSignal));
         },
-        async close() { await context.close(); },
+        async close() {
+          await context.close();
+        },
       };
     } catch (error) {
       await context.close();
@@ -361,13 +382,17 @@ export class OfficeBrowser {
     const opening = this.#opening;
     this.#closing = (async () => {
       await opening?.catch(() => {});
-      const browser = this.#browser, server = this.#server;
+      const browser = this.#browser,
+        server = this.#server;
       this.#browser = undefined;
       this.#server = undefined;
       if (browser) await browser.close();
       if (server) await new Promise((resolve) => server.close(resolve));
     })();
-    try { await this.#closing; }
-    finally { this.#closing = undefined; }
+    try {
+      await this.#closing;
+    } finally {
+      this.#closing = undefined;
+    }
   }
 }

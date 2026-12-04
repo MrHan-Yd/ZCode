@@ -52,10 +52,10 @@ func (v *View) workflowRunCard(c *ui.Context, palette theme.Palette, sessionID s
 		Background(palette.MustColor(tokens.ColorSurface)).Children(func() {
 		ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 			ui.Text(c, "工作流").Bold().
-				FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+				FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 				TextColor(palette.MustColor(tokens.ColorForeground))
 			ui.Text(c, workflowRunCardTitle(meta, live, summary)).
-				FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize))).
+				FontSize(float32(v.uiFontSize(tokens.UIFontBase))).
 				TextColor(palette.MustColor(tokens.ColorForeground))
 			if status != "" {
 				v.hint(c, palette, contracts.WorkflowRunStatusLabel(status))
@@ -89,7 +89,7 @@ func (v *View) workflowSettingsCard(c *ui.Context, palette theme.Palette, sessio
 		Background(palette.MustColor(tokens.ColorSurface)).Children(func() {
 		ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 			ui.Text(c, "工作流配置已修订").Bold().
-				FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+				FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 				TextColor(palette.MustColor(tokens.ColorForeground))
 			for _, change := range changes {
 				v.hint(c, palette, change.Label+"："+contracts.FormatWorkflowSettingChange(change))

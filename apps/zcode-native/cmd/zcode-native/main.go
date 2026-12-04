@@ -97,7 +97,17 @@ func main() {
 	draftController := newDraftController(layout.UserDataRoot)
 	defer draftController.Close()
 	registry := app.NewAttachmentRegistry()
+	contentEnv, contentErr := nativeContentEnvironment(layout)
+	if contentErr != nil {
+		log.Fatalf("读取原生启动设置失败: %v", contentErr)
+	}
+	for key, value := range contentEnv {
+		if err := os.Setenv(key, value); err != nil {
+			log.Fatalf("设置原生内容进程环境失败: %v", err)
+		}
+	}
 	browserController, browserBridge, hostEnv := buildBrowserRuntime(layout)
+	hostEnv["ZCODE_NATIVE_USER_HOME"] = layout.HomeDir
 	hostManager := buildHostManager(layout, version, hostEnv)
 
 	startup := app.NewStartup()
@@ -132,6 +142,7 @@ func main() {
 		err := startup.RunPhase(contracts.PhaseLoading, func() error {
 			manager, win, createErr := createMainWindow(spec, *trayIconPath, *registerDeepLink, func(c *ui.Context) {
 				if wbRuntime != nil && wbRuntime.view != nil {
+					wbRuntime.settingsMenu.Apply()
 					wbRuntime.view.Content(c)
 					return
 				}
@@ -143,14 +154,21 @@ func main() {
 			windowManager = manager
 			startup.SetLaunchDelivery(func(request contracts.LaunchRequest) {
 				windowManager.FocusForLaunch()
-				if wbRuntime == nil || request.Kind != contracts.LaunchOpenWorkspace || request.Path == "" {
+				if wbRuntime == nil {
 					return
 				}
-				if addErr := wbRuntime.workspaces.AddScope(contracts.WorkspaceScope{
-					WorkspacePath:    request.Path,
-					WorkspacePurpose: contracts.WorkspacePurposeProject,
-				}); addErr != nil {
-					log.Printf("打开启动工作区失败: %v", addErr)
+				switch request.Kind {
+				case contracts.LaunchImportShare:
+					wbRuntime.view.OpenShareImport(request.ShareCode)
+				case contracts.LaunchOpenWorkspace:
+					if request.Path == "" {
+						return
+					}
+					if addErr := wbRuntime.workspaces.AddScope(contracts.WorkspaceScope{
+						WorkspacePath: request.Path, WorkspacePurpose: contracts.WorkspacePurposeProject,
+					}); addErr != nil {
+						log.Printf("打开启动工作区失败: %v", addErr)
+					}
 				}
 			})
 			// Host 启动失败不阻塞窗口：降级运行，退出步骤仍能安全收口。
@@ -162,6 +180,7 @@ func main() {
 				log.Printf("窗口 Host 未就绪：缺少 runtime/bundle，先运行 pnpm native:host:prepare 与 pnpm native:host:bundle")
 			}
 			wbRuntime = buildWorkbenchRuntime(hostManager, layout, layoutController, draftController, browserController, browserBridge, func() { win.Invalidate() })
+			wireSettingsRuntime(wbRuntime, windowManager)
 			wirePreviewFullscreen(wbRuntime, win)
 			win.Invalidate()
 			return nil
@@ -255,7 +274,7 @@ func createTray(manager *app.WindowManager, title, iconPath string) {
 // buildHostManager 解析 Host runtime/bundle 并构造窗口级 Host 管理器。
 //
 // 缺少 runtime/bundle 时返回 nil，由入口降级运行；打包内路径随 ND49。
-// DataBaseDir 传隔离数据根，保证 `.zcode` 存储落在原生根内，不与原版 `~/.zcode` 冲突。
+// 数据与固定设置根分别传入，避免 Node 设置服务按继承的 HOME 读写原版设置。
 func buildHostManager(layout contracts.RootPaths, version string, extraEnv map[string]string) *app.HostManager {
 	executablePath, _ := os.Executable()
 	workingDir := currentDir()
@@ -269,6 +288,7 @@ func buildHostManager(layout contracts.RootPaths, version string, extraEnv map[s
 		BundlePath:    bundlePath,
 		WorkingDir:    workingDir,
 		DataBaseDir:   layout.DataRoot,
+		SettingsFile:  layout.BootstrapSettingsFile(),
 		Env:           extraEnv,
 		NativeVersion: version,
 		ClientID:      "zcode-native",
@@ -311,60 +331,6 @@ func exitSteps(startup *app.Startup, relay *platform.InstanceRelay, hostManager 
 			return err
 		},
 	}
-}
-
-func submitLaunchArgs(startup *app.Startup, product contracts.ProductIdentity, args []string, workingDir string, source contracts.LaunchSource) {
-	result := platform.ParseLaunchArgs(product, args, workingDir)
-	for _, rejection := range result.Rejected {
-		log.Printf("忽略启动参数 %q: %s", rejection.Value, rejection.Reason)
-	}
-	for _, request := range result.Requests {
-		if source != "" && request.Source == contracts.LaunchFromArgs {
-			request.Source = source
-		}
-		if err := startup.SubmitLaunch(request); err != nil {
-			log.Printf("提交启动请求失败: %v", err)
-		}
-	}
-}
-
-func forwardToRunningInstance(product contracts.ProductIdentity, layout contracts.RootPaths, relay *platform.InstanceRelay) {
-	if relay != nil {
-		_ = relay.Close()
-	}
-	forwarded, err := platform.ForwardLaunch(layout, forwardArgs(os.Args[1:]), currentDir())
-	if forwarded {
-		log.Printf("已把启动参数交给运行中的 %s", product.ProductName)
-		return
-	}
-	if err != nil {
-		log.Printf("转发启动参数失败: %v", err)
-	}
-	log.Fatal("已有实例在运行，且无法转发启动参数")
-}
-
-// forwardArgs 去掉入口自有标志，只转发可能表达打开工作区的参数。
-func forwardArgs(args []string) []string {
-	filtered := make([]string, 0, len(args))
-	skipNext := false
-	for _, arg := range args {
-		if skipNext {
-			skipNext = false
-			continue
-		}
-		switch arg {
-		case "--identity-check", "--register-deep-link":
-			continue
-		case "--tray-icon":
-			skipNext = true
-			continue
-		}
-		if strings.HasPrefix(arg, "--tray-icon=") {
-			continue
-		}
-		filtered = append(filtered, arg)
-	}
-	return filtered
 }
 
 func printIdentity(layout contracts.RootPaths) {

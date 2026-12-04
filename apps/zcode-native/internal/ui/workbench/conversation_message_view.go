@@ -33,7 +33,7 @@ func (v *View) conversationTurnHeader(c *ui.Context, palette theme.Palette, turn
 		text += " · 用时 " + duration
 	}
 	ui.Text(c, text).
-		FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+		FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 		TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 }
 
@@ -80,7 +80,7 @@ func (v *View) conversationUserInput(c *ui.Context, palette theme.Palette, paneI
 		Children(func() {
 			if origin := conversationUserOriginLabel(row.Origin); origin != "" {
 				ui.Text(c, origin).
-					FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+					FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 					Bold().TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 			}
 			v.markdownMessage(c, palette, body)
@@ -210,7 +210,7 @@ func (v *View) epilogue(c *ui.Context, palette theme.Palette, rowID int64, epilo
 	if open {
 		ui.Text(c, epilogue).
 			Selectable().
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 			TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 	}
 	if controls.Button(c, controls.ButtonOptions{

@@ -116,6 +116,87 @@ func TestWindowManagerNonLastWindowAllowed(t *testing.T) {
 	}
 }
 
+func TestWindowManagerSetCloseToTrayDynamicPolicy(t *testing.T) {
+	for _, tray := range []bool{false, true} {
+		for _, enabled := range []bool{false, true} {
+			for _, force := range []bool{false, true} {
+				manager, surface := newWindowManagerForTest(t, "windows")
+				manager.SetTrayAvailable(tray)
+				manager.SetCloseToTray(!enabled)
+				manager.SetCloseToTray(enabled)
+				manager.SetCloseToTray(enabled)
+				if force {
+					manager.MarkForceQuit()
+				}
+				want := contracts.CloseRequestQuit
+				if force {
+					want = contracts.CloseAllow
+				} else if tray && enabled {
+					want = contracts.CloseHideToTray
+				}
+				if got := manager.HandleCloseRequest(true); got != want {
+					t.Fatalf("tray=%t enabled=%t force=%t got=%s want=%s", tray, enabled, force, got, want)
+				}
+				if manager.Spec().CloseToTray != enabled {
+					t.Fatal("dynamic spec not updated")
+				}
+				wantHide := 0
+				if want == contracts.CloseHideToTray {
+					wantHide = 1
+				}
+				if surface.hideCount != wantHide {
+					t.Fatalf("unexpected hide: %d", surface.hideCount)
+				}
+			}
+		}
+	}
+}
+
+func TestWindowManagerSetCloseToTrayDoesNotCreateTrayOrOverrideExplicitQuit(t *testing.T) {
+	manager, surface := newWindowManagerForTest(t, "windows")
+	manager.SetTrayAvailable(true)
+	manager.SetCloseToTray(false)
+	manager.SetCloseToTray(true)
+	manager.MarkExplicitQuit()
+	if got := manager.HandleCloseRequest(true); got != contracts.CloseRequestQuit {
+		t.Fatalf("explicit quit: %s", got)
+	}
+	if surface.hideCount != 0 {
+		t.Fatal("explicit quit hidden")
+	}
+	spec := contracts.DefaultWindowSpec("No tray")
+	spec.TrayEnabled, spec.CloseToTray = false, false
+	manager, err := NewWindowManager(spec, surface, "windows")
+	if err != nil {
+		t.Fatal(err)
+	}
+	manager.SetCloseToTray(true)
+	manager.SetTrayAvailable(true)
+	if got := manager.HandleCloseRequest(true); got != contracts.CloseRequestQuit {
+		t.Fatalf("disabled tray: %s", got)
+	}
+	if manager.Spec().TrayEnabled {
+		t.Fatal("setter fabricated tray capability")
+	}
+}
+
+func TestWindowManagerSetCloseToTrayKeepsPlatformPolicy(t *testing.T) {
+	for _, goos := range []string{"darwin", "linux"} {
+		manager, _ := newWindowManagerForTest(t, goos)
+		manager.SetTrayAvailable(true)
+		for _, enabled := range []bool{false, true} {
+			manager.SetCloseToTray(enabled)
+			want := contracts.CloseRequestQuit
+			if goos == "darwin" {
+				want = contracts.CloseHideWindow
+			}
+			if got := manager.HandleCloseRequest(true); got != want {
+				t.Fatalf("%s enabled=%t: %s", goos, enabled, got)
+			}
+		}
+	}
+}
+
 func TestWindowManagerShowAndFocus(t *testing.T) {
 	manager, surface := newWindowManagerForTest(t, "windows")
 	surface.visible = false

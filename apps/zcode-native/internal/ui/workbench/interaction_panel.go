@@ -100,7 +100,7 @@ func (v *View) permissionBody(c *ui.Context, palette theme.Palette, target contr
 	busy := v.interactionBusy(p.InteractionID)
 	ui.Column(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 		ui.Text(c, request.Summary).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontBase))).
 			TextColor(palette.MustColor(tokens.ColorForeground))
 		if request.Origin != nil {
 			origin := "来自子代理"
@@ -186,7 +186,7 @@ func (v *View) simpleUserInputBody(c *ui.Context, palette theme.Palette, target 
 	busy := v.interactionBusy(p.InteractionID)
 	ui.Column(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 		ui.Text(c, request.Prompt).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontBase))).
 			TextColor(palette.MustColor(tokens.ColorForeground))
 		if request.Sensitive {
 			v.hint(c, palette, "敏感输入：不会写入草稿或命令账本。")
@@ -250,7 +250,7 @@ func (v *View) elicitationBody(c *ui.Context, palette theme.Palette, target cont
 				TextColor(palette.MustColor(tokens.ColorForeground))
 		}
 		ui.Text(c, question.Question).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontBase))).
 			TextColor(palette.MustColor(tokens.ColorForeground))
 		ui.Scroll(c).MaxHeight(260).Children(func() {
 			ui.Column(c).FillWidth().Gap(float32(tokens.Space1)).Children(func() {

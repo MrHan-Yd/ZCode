@@ -13,6 +13,8 @@ type LaunchKind string
 const (
 	// LaunchOpenWorkspace 打开一个工作区目录。
 	LaunchOpenWorkspace LaunchKind = "open-workspace"
+	// LaunchImportShare 只预填分享导入对话框，不执行网络导入。
+	LaunchImportShare LaunchKind = "import-share"
 )
 
 // LaunchSource 说明启动请求来源。
@@ -29,10 +31,11 @@ const (
 
 // LaunchRequest 是一条已解析的启动请求。
 type LaunchRequest struct {
-	Kind   LaunchKind   `json:"kind"`
-	Path   string       `json:"path"`
-	Source LaunchSource `json:"source"`
-	Raw    string       `json:"raw,omitempty"`
+	Kind      LaunchKind   `json:"kind"`
+	Path      string       `json:"path"`
+	ShareCode string       `json:"shareCode,omitempty"`
+	Source    LaunchSource `json:"source"`
+	Raw       string       `json:"raw,omitempty"`
 }
 
 // LaunchRejection 记录被拒绝的启动参数及原因。
@@ -54,7 +57,10 @@ const openWorkspaceFlag = "--open-workspace"
 
 func (r *LaunchParseResult) add(request LaunchRequest) {
 	for _, existing := range r.Requests {
-		if existing.Kind == request.Kind && existing.Path == request.Path {
+		// 分享请求没有Path；按空路径去重会吞掉不同分享码，必须以动作对应载荷区分。
+		if existing.Kind == request.Kind &&
+			((request.Kind == LaunchImportShare && existing.ShareCode == request.ShareCode) ||
+				(request.Kind != LaunchImportShare && existing.Path == request.Path)) {
 			return
 		}
 	}
@@ -70,8 +76,7 @@ func (r *LaunchParseResult) reject(value, reason string) {
 	r.Rejected = append(r.Rejected, LaunchRejection{Value: value, Reason: reason})
 }
 
-// ParseDeepLink 解析原生 scheme 深链；只接受 workspace/open?path=。
-// 原版 zcode: scheme 与 oauth/payment/share 回调被显式拒绝（随 ND31/ND39）。
+// ParseDeepLink 解析原生工作区与分享导入深链；原版scheme和账户回调不接受。
 func ParseDeepLink(identity ProductIdentity, raw string) (LaunchRequest, error) {
 	value := trimLaunchValue(raw)
 	if value == "" {
@@ -92,8 +97,22 @@ func ParseDeepLink(identity ProductIdentity, raw string) (LaunchRequest, error) 
 		return LaunchRequest{}, fmt.Errorf("未知深链 scheme %q", scheme)
 	}
 	action := deepLinkAction(parsed)
+	if action == "share/import" {
+		query, err := url.ParseQuery(parsed.RawQuery)
+		if err != nil {
+			return LaunchRequest{}, fmt.Errorf("分享深链query非法: %w", err)
+		}
+		codes := query["code"]
+		if len(codes) != 1 {
+			return LaunchRequest{}, fmt.Errorf("分享深链必须含一个code参数")
+		}
+		if err := ValidateShareImportCode(codes[0]); err != nil {
+			return LaunchRequest{}, err
+		}
+		return LaunchRequest{Kind: LaunchImportShare, ShareCode: codes[0], Source: LaunchFromDeepLink, Raw: raw}, nil
+	}
 	if action != "workspace/open" {
-		if action == "oauth/callback" || action == "payment/callback" || action == "share/import" {
+		if action == "oauth/callback" || action == "payment/callback" {
 			return LaunchRequest{}, fmt.Errorf("深链动作 %q 延期到 ND31/ND39", action)
 		}
 		return LaunchRequest{}, fmt.Errorf("不支持的深链动作 %q", action)
@@ -103,6 +122,20 @@ func ParseDeepLink(identity ProductIdentity, raw string) (LaunchRequest, error) 
 		return LaunchRequest{}, fmt.Errorf("workspace 深链缺少 path 参数")
 	}
 	return LaunchRequest{Kind: LaunchOpenWorkspace, Path: path, Source: LaunchFromDeepLink, Raw: raw}, nil
+}
+
+// ValidateShareImportCode 与分享导入schema保持1–512位ASCII码的边界。
+func ValidateShareImportCode(code string) error {
+	if len(code) < 1 || len(code) > 512 {
+		return fmt.Errorf("分享码必须为1–512位ASCII字符")
+	}
+	for index := range len(code) {
+		c := code[index]
+		if !isASCIIAlpha(c) && (c < '0' || c > '9') && c != '.' && c != '_' && c != '~' && c != '-' {
+			return fmt.Errorf("分享码只能包含字母、数字或 ._~-")
+		}
+	}
+	return nil
 }
 
 func deepLinkAction(parsed *url.URL) string {
@@ -155,7 +188,8 @@ func ParseLaunchArgs(identity ProductIdentity, args []string, cwd string, kind P
 				result.reject(raw, err.Error())
 				continue
 			}
-			if kind != nil {
+			// 分享码不是文件路径，不能因工作区目录校验而拒绝合法分享意图。
+			if request.Kind == LaunchOpenWorkspace && kind != nil {
 				if exists, isDir := kind(request.Path); !exists || !isDir {
 					result.reject(raw, "深链工作区不存在或不是目录")
 					continue

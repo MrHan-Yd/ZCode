@@ -360,7 +360,7 @@ func (v *View) draftReferenceChips(c *ui.Context, palette theme.Palette, scope c
 		}
 		ui.Row(c).FillWidth().Gap(float32(tokens.Space1)).Children(func() {
 			ui.Text(c, label).
-				FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+				FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 				TextColor(palette.MustColor(tokens.ColorForegroundSubtle)).
 				Tooltip(referenceDescription(reference))
 			ui.Column(c).Fill()

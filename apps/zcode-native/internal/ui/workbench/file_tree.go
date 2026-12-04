@@ -158,19 +158,19 @@ func (v *View) fileTreeRow(c *ui.Context, palette theme.Palette, row ui.ListRow,
 			}
 		}
 		ui.Text(row.Context, glyph).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontSM, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontSM))).
 			TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 		label := item.Name
 		if item.Loading {
 			label += " …"
 		}
 		ui.Text(row.Context, label).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontBase))).
 			TextColor(palette.MustColor(tokens.ColorForeground))
 		v.fileTreeGitBadge(row.Context, palette, item)
 		if item.Error != "" {
 			ui.Text(row.Context, "加载失败").
-				FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+				FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 				TextColor(palette.MustColor(tokens.ColorDestructive)).
 				Tooltip(item.Error)
 		}

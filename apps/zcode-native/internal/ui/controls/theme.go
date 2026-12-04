@@ -7,6 +7,15 @@ import (
 	"zcode-native/internal/ui/tokens"
 )
 
+// fontSize 只消费内容字号变量；不改变主题间距、控件高度或根几何。
+func fontSize(c *ui.Context, role tokens.UIFontRole) float64 {
+	base := float64(c.Theme().FontSize)
+	if base < 12 || base > 20 {
+		base = tokens.DefaultUIFontSize
+	}
+	return tokens.UIFontSize(role, base)
+}
+
 // paletteFor 返回按当前桌面偏好适配后的色板；未提供色板时返回 nil。
 func paletteFor(c *ui.Context, palette *theme.Palette) *theme.Palette {
 	if palette == nil {

@@ -6,6 +6,13 @@ import path from "node:path";
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright-core");
 
+// ND31 只消费原生入口在启动时冻结的环境偏好；保留软件渲染，不影响 MyGo GPU。
+export function browserChromiumLaunchArgs(env = process.env) {
+  return env.ZCODE_NATIVE_CHROMIUM_HARDWARE_ACCELERATION_ENABLED === "0"
+    ? ["--disable-gpu", "--disable-gpu-compositing"]
+    : [];
+}
+
 // 浏览器需要真实合成器输出 screencast，优先完整 Chromium，其次 headless shell。
 // Office 侧偏好 headless shell；两者的优先级不能混用。
 export async function findBrowserChromium() {
@@ -30,7 +37,10 @@ export async function findBrowserChromium() {
             "chrome-headless-shell-mac-x64/chrome-headless-shell",
           ]
         : ["chrome-linux/chrome", "chrome-headless-shell-linux64/chrome-headless-shell"];
-  const folders = (await readdir(cache).catch(() => [])).filter((name) => name.startsWith("chromium")).sort().reverse();
+  const folders = (await readdir(cache).catch(() => []))
+    .filter((name) => name.startsWith("chromium"))
+    .sort()
+    .reverse();
   for (const folder of folders) {
     for (const suffix of suffixes) {
       const executable = path.join(cache, folder, suffix);

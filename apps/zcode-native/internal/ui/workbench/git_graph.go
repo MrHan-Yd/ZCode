@@ -144,7 +144,7 @@ func (v *View) gitGraphRow(c *ui.Context, palette theme.Palette, key string, row
 	ui.Row(c).FillWidth().Height(gitGraphRowHeight).Gap(float32(tokens.Space1)).Background(palette.MustColor(background)).Label("查看提交 " + row.Commit.Hash).Children(func() {
 		ui.Box(c).Width(float32(laneCount)*gitGraphLaneWidth + 8).Height(gitGraphRowHeight).Draw(func(p *ui.Painter, rect ui.Rect) { drawGitGraphLane(p, rect, palette, row) })
 		ui.Column(c).Fill().Gap(float32(tokens.Space1)).Children(func() {
-			ui.Text(c, row.Commit.Subject).FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize))).TextColor(palette.MustColor(tokens.ColorForeground))
+			ui.Text(c, row.Commit.Subject).FontSize(float32(v.uiFontSize(tokens.UIFontBase))).TextColor(palette.MustColor(tokens.ColorForeground))
 			var refs []string
 			for _, ref := range row.Commit.Refs {
 				refs = append(refs, ref.Name)
@@ -179,7 +179,7 @@ func drawGitGraphLane(p *ui.Painter, rect ui.Rect, palette theme.Palette, row co
 
 func (v *View) gitCommitMetadata(c *ui.Context, palette theme.Palette, commit contracts.GitGraphCommit) {
 	ui.Column(c).FillWidth().Gap(float32(tokens.Space1)).Padding(float32(tokens.Space2)).Background(palette.MustColor(tokens.ColorSurface)).Children(func() {
-		ui.Text(c, commit.Subject).FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize))).Bold().TextColor(palette.MustColor(tokens.ColorForeground))
+		ui.Text(c, commit.Subject).FontSize(float32(v.uiFontSize(tokens.UIFontBase))).Bold().TextColor(palette.MustColor(tokens.ColorForeground))
 		v.hint(c, palette, "提交："+commit.Hash)
 		v.hint(c, palette, "父提交："+strings.Join(commit.Parents, ", "))
 		v.hint(c, palette, "作者："+contracts.GitString(commit.AuthorName)+" "+contracts.GitString(commit.AuthorEmail))

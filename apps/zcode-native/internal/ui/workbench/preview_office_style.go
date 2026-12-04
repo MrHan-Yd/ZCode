@@ -36,7 +36,7 @@ func (v *View) officeDrawCellRect(c *ui.Context, palette theme.Palette, cache *o
 	background := officeContentColor(style.Background, palette.MustColor(tokens.ColorCard))
 	fontSize := float32(style.FontSize)
 	if fontSize <= 0 {
-		fontSize = float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize))
+		fontSize = float32(v.uiFontSize(tokens.UIFontBase))
 	}
 	alignment, vertical := ui.Start, ui.End
 	switch strings.ToLower(style.Alignment) {

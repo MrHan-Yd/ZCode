@@ -95,7 +95,7 @@ func (v *View) sidePanel(c *ui.Context, palette theme.Palette) {
 			ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 				ui.Text(c, "右侧面板").
 					Bold().
-					FontSize(float32(tokens.UIFontSize(tokens.UIFontSM, tokens.DefaultUIFontSize))).
+					FontSize(float32(v.uiFontSize(tokens.UIFontSM))).
 					TextColor(palette.MustColor(tokens.ColorForeground))
 				ui.Column(c).Fill()
 				if controls.Button(c, controls.ButtonOptions{
@@ -145,6 +145,9 @@ func (v *View) sidePaneEmpty(c *ui.Context, palette theme.Palette) {
 			contracts.SidePaneTerminal, contracts.SidePaneBrowser,
 			contracts.SidePaneGit, contracts.SidePaneDeveloperTools,
 		} {
+			if v.settingsSnapshot().Preferences.InterfaceMode.IsOffice() && (tabType == contracts.SidePaneTerminal || tabType == contracts.SidePaneGit || tabType == contracts.SidePaneDeveloperTools) {
+				continue
+			}
 			label := sidePaneTypeLabel(tabType)
 			if controls.Button(c, controls.ButtonOptions{
 				Label: label, Name: "打开" + label, ParentRadius: tokens.RadiusLG, Palette: &palette,

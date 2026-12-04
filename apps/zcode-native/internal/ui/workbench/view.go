@@ -4,6 +4,7 @@ package workbench
 import (
 	"fmt"
 	"path/filepath"
+	"sync"
 
 	"github.com/egoist/mygo/ui"
 
@@ -19,8 +20,13 @@ import (
 
 // View 是工作台根视图。
 type View struct {
-	deps  Deps
-	state viewState
+	deps                 Deps
+	state                viewState
+	launchMu             sync.Mutex
+	pendingShareImports  []string
+	pendingMenuCommands  []contracts.ShortcutCommandID
+	settingsFolderMu     sync.Mutex
+	settingsFolderResult *settingsFolderResult
 }
 
 type viewState struct {
@@ -49,6 +55,7 @@ type viewState struct {
 	terminal        terminalViewState
 	browser         browserViewState
 	workflow        workflowViewState
+	settings        settingsViewState
 }
 
 // New 构造工作台视图。
@@ -71,13 +78,29 @@ func New(deps Deps) *View {
 			terminal:     newTerminalViewState(),
 			browser:      newBrowserViewState(),
 			workflow:     newWorkflowViewState(),
+			settings:     newSettingsViewState(),
 		},
 	}
 }
 
 // Content 构建整窗内容。
 func (v *View) Content(c *ui.Context) {
+	defer func() { v.state.settings.inputConsumed = false }()
+	v.reconcileShareImportLaunch()
+	v.reconcileMenuCommands(c)
+	v.reconcileSettingsFolder()
+	v.syncSettingsFollowup()
 	palette := v.palette()
+	contentTheme := *c.Theme()
+	contentTheme.FontSize = float32(v.uiFontSize(tokens.UIFontBase))
+	c.SetTheme(&contentTheme)
+	v.menuShortcutFallback(c)
+	if v.matchesCommandShortcut(c, contracts.ShortcutCommandOpenSettings) {
+		v.openSettings("")
+	}
+	if v.matchesCommandShortcut(c, contracts.ShortcutCommandSwitchTheme) {
+		v.cycleSettingsTheme()
+	}
 	v.applyPendingCopy(c)
 	v.reconcileBrowser(c)
 	if v.matchesCommandShortcut(c, contracts.ShortcutCommandToggleTerminal) {
@@ -110,6 +133,10 @@ func (v *View) Content(c *ui.Context) {
 	}
 	ui.Column(c).Fill().Background(palette.MustColor(tokens.ColorBackground)).Children(func() {
 		internalui.TitleBar(c, "ZCode Native")
+		if v.state.settings.open {
+			v.settingsPage(c, palette)
+			return
+		}
 		ui.Row(c).Fill().FillWidth().Children(func() {
 			v.sidebar(c, palette)
 			ui.Column(c).Width(1).FillHeight().Background(palette.MustColor(tokens.ColorBorder))
@@ -133,6 +160,9 @@ func (v *View) sidebar(c *ui.Context, palette theme.Palette) {
 		Gap(float32(tokens.Space2)).
 		Background(palette.MustColor(tokens.ColorSidebar)).
 		Children(func() {
+			if v.settingsButton(c, palette, v.settingsText("设置", "Settings"), "", false) {
+				v.openSettings("")
+			}
 			v.sidebarModeToggle(c, palette)
 			if v.state.files.files {
 				v.fileTreePanel(c, palette)
@@ -179,7 +209,7 @@ func (v *View) sidebar(c *ui.Context, palette theme.Palette) {
 				})
 			})
 			ui.Text(c, fmt.Sprintf("%d 个工作区", len(states))).
-				FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+				FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 				TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 		})
 }
@@ -319,7 +349,7 @@ func (v *View) main(c *ui.Context, palette theme.Palette) {
 func (v *View) emptyMain(c *ui.Context, palette theme.Palette) {
 	ui.Column(c).Fill().Center().Gap(float32(tokens.Space3)).Children(func() {
 		ui.Text(c, "打开一个工作区开始").
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontLG, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontLG))).
 			Bold().TextColor(palette.MustColor(tokens.ColorForeground))
 		v.hint(c, palette, "Ctrl+K 打开命令中心")
 		if controls.Button(c, controls.ButtonOptions{
@@ -332,13 +362,13 @@ func (v *View) emptyMain(c *ui.Context, palette theme.Palette) {
 
 func (v *View) sectionTitle(c *ui.Context, palette theme.Palette, text string) {
 	ui.Text(c, text).
-		FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+		FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 		Bold().TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 }
 
 func (v *View) hint(c *ui.Context, palette theme.Palette, text string) {
 	ui.Text(c, text).
-		FontSize(float32(tokens.UIFontSize(tokens.UIFontSM, tokens.DefaultUIFontSize))).
+		FontSize(float32(v.uiFontSize(tokens.UIFontSM))).
 		TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 }
 

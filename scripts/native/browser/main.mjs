@@ -5,16 +5,25 @@ import { pathToFileURL } from "node:url";
 
 import { BrowserEngine } from "./engine.mjs";
 import { ActionError } from "./actions.mjs";
-import { dialogOf, downloadsOf, handleDialogOnTab, highlightElement, playwrightOnTab, waitTimeout } from "./capabilities.mjs";
+import {
+  dialogOf,
+  downloadsOf,
+  handleDialogOnTab,
+  highlightElement,
+  playwrightOnTab,
+  waitTimeout,
+} from "./capabilities.mjs";
 import { clearAll, clearCache, importChromeCookies, setCertificateMode } from "./settings.mjs";
 import { RecordingRegistry } from "./recordings.mjs";
 import { encodeResponse, encodeFrame, MAX_PROTOCOL_BYTES } from "./protocol.mjs";
 
 export function createBrowserHost(options) {
-  const engine = options.engine || new BrowserEngine({ ...options, emit: (event) => writeEvent(event) });
+  const engine =
+    options.engine || new BrowserEngine({ ...options, emit: (event) => writeEvent(event) });
   const pending = new Map();
   const chains = new Map();
   let closing = false;
+  let closePromise;
   const write = options.write || ((line) => process.stdout.write(line));
   const recordings = new RecordingRegistry({
     dir: path.join(options.downloadDir || os.tmpdir(), "recordings"),
@@ -37,9 +46,11 @@ export function createBrowserHost(options) {
     const next = previous.then(task, task);
     chains.set(
       key,
-      next.catch(() => {}).finally(() => {
-        if (chains.get(key) === next) chains.delete(key);
-      }),
+      next
+        .catch(() => {})
+        .finally(() => {
+          if (chains.get(key) === next) chains.delete(key);
+        }),
     );
     return next;
   }
@@ -62,7 +73,8 @@ export function createBrowserHost(options) {
       return {};
     }
     if (closing) throw new ActionError("backend_unavailable", "浏览器内容引擎已关闭", "none");
-    if (pending.has(request.id)) throw new ActionError("execution_error", "浏览器 requestId 重复", "none");
+    if (pending.has(request.id))
+      throw new ActionError("execution_error", "浏览器 requestId 重复", "none");
     const controller = new AbortController();
     pending.set(request.id, controller);
     const key = request.tabId || "_";
@@ -89,7 +101,11 @@ export function createBrowserHost(options) {
     let result;
     switch (request.method) {
       case "openTab":
-        result = await engine.openTab({ tabId: request.tabId, url: request.url, viewport: request.viewport });
+        result = await engine.openTab({
+          tabId: request.tabId,
+          url: request.url,
+          viewport: request.viewport,
+        });
         break;
       case "closeTab":
       case "close":
@@ -151,7 +167,12 @@ export function createBrowserHost(options) {
         result = dialogOf(engine.tab(request.tabId));
         break;
       case "handleDialog":
-        await handleDialogOnTab(engine.tab(request.tabId), request.accept === true, request.promptText, (event) => engine.emit(event));
+        await handleDialogOnTab(
+          engine.tab(request.tabId),
+          request.accept === true,
+          request.promptText,
+          (event) => engine.emit(event),
+        );
         result = {};
         break;
       case "downloads":
@@ -167,7 +188,11 @@ export function createBrowserHost(options) {
         result = {};
         break;
       case "highlight":
-        await highlightElement(engine.tab(request.tabId), request.selector || "", request.durationMs);
+        await highlightElement(
+          engine.tab(request.tabId),
+          request.selector || "",
+          request.durationMs,
+        );
         result = {};
         break;
       case "recordingStart":
@@ -203,17 +228,26 @@ export function createBrowserHost(options) {
         result = { ok: true };
         break;
       default:
-        throw new ActionError("capability_unsupported", `不支持的浏览器方法 ${request.method}`, "none");
+        throw new ActionError(
+          "capability_unsupported",
+          `不支持的浏览器方法 ${request.method}`,
+          "none",
+        );
     }
     aborted();
     return result;
   }
 
-  async function close() {
-    if (closing) return;
-    closing = true;
-    for (const controller of pending.values()) controller.abort();
-    await engine.shutdown();
+  function close() {
+    // shutdown 请求与 stdin EOF 会并发到达；必须共享完成屏障，不能把 closing 当成已关闭。
+    if (!closePromise) {
+      closing = true;
+      closePromise = (async () => {
+        for (const controller of pending.values()) controller.abort();
+        await engine.shutdown();
+      })();
+    }
+    return closePromise;
   }
 
   return { dispatch, close, engine };
@@ -236,14 +270,24 @@ async function main() {
   const work = new Set();
   input.on("line", (line) => {
     if (Buffer.byteLength(line) > MAX_PROTOCOL_BYTES) {
-      process.stdout.write(encodeResponse({ id: "", error: { code: "execution_error", message: "浏览器协议帧超过上限" } }));
+      process.stdout.write(
+        encodeResponse({
+          id: "",
+          error: { code: "execution_error", message: "浏览器协议帧超过上限" },
+        }),
+      );
       return;
     }
     let request;
     try {
       request = JSON.parse(line);
     } catch {
-      process.stdout.write(encodeResponse({ id: "", error: { code: "execution_error", message: "浏览器协议 JSON 无效" } }));
+      process.stdout.write(
+        encodeResponse({
+          id: "",
+          error: { code: "execution_error", message: "浏览器协议 JSON 无效" },
+        }),
+      );
       return;
     }
     const task = (async () => {

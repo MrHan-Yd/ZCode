@@ -162,7 +162,7 @@ func (v *View) conversationTurnActions(c *ui.Context, palette theme.Palette, tur
 				color = tokens.ColorDestructive
 			}
 			ui.Text(c, message).
-				FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+				FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 				TextColor(palette.MustColor(color))
 		}
 	})

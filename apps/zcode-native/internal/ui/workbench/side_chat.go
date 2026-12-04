@@ -50,7 +50,7 @@ func (v *View) sideChatPanel(c *ui.Context, palette theme.Palette, tab contracts
 	}
 	ui.Column(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 		ui.Text(c, "选区侧聊 · 父会话 "+shortID(tab.ParentSessionID)).Bold().
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 			TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 		v.draftReferenceChips(c, palette, scope)
 		ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {

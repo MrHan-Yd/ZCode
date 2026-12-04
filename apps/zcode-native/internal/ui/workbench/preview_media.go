@@ -100,10 +100,10 @@ func (v *View) audioMediaCard(c *ui.Context, palette theme.Palette, view contrac
 		Background(palette.MustColor(tokens.ColorSurface)).
 		Radius(float32(tokens.RadiusMD)).Center().Children(func() {
 		ui.Text(c, "音频").
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontLG, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontLG))).
 			TextColor(palette.MustColor(tokens.ColorForeground))
 		ui.Text(c, languageLabel(view.MediaPreparation.MediaType)).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontSM, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontSM))).
 			TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 	})
 }
@@ -137,12 +137,12 @@ func (v *View) mediaControls(c *ui.Context, palette theme.Palette, runtime *prev
 			}
 		}
 		ui.Text(c, formatMediaTime(player.Position())).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontSM, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontSM))).
 			TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 		ui.Slider(c, &runtime.scrub, 0, math.Max(duration, 0.01)).
 			Width(220).Height(20)
 		ui.Text(c, formatMediaTime(player.Duration())).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontSM, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontSM))).
 			TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 		if math.Abs(runtime.scrub-position) > 0.3 {
 			player.Seek(time.Duration(runtime.scrub * float64(time.Second)))
@@ -154,7 +154,7 @@ func (v *View) mediaControls(c *ui.Context, palette theme.Palette, runtime *prev
 			runtime.volInit = true
 		}
 		ui.Text(c, "音量").
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontSM, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontSM))).
 			TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 		ui.Slider(c, &runtime.volume, 0, 1).Width(120).Height(20)
 		if math.Abs(runtime.volume-player.Volume()) > 0.01 {

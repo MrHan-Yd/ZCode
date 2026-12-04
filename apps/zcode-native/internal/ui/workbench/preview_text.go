@@ -133,16 +133,19 @@ func (v *View) codeLineRow(c *ui.Context, palette theme.Palette, tab contracts.S
 	if selected {
 		background = palette.MustColor(tokens.ColorCardSelected)
 	}
+	palette = v.codePalette(palette)
 	size := v.previewFontSize(tab.ID)
-	wrap := v.state.preview.wrap[tab.ID]
+	wrap := v.previewWrap(tab.ID)
 	row := ui.Row(c).FillWidth().
 		Padding(float32(tokens.Space1)).
 		Gap(float32(tokens.Space2)).
 		Background(background)
 	row.Children(func() {
-		ui.Text(c, fmt.Sprintf("%5d", line)).
-			FontSize(float32(size - 1)).
-			TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
+		if v.codeSettings().ShowLineNumbers {
+			ui.Text(c, fmt.Sprintf("%5d", line)).
+				FontSize(float32(size)).
+				TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
+		}
 		if text == "" {
 			ui.Text(c, " ").FontSize(float32(size))
 			return
@@ -216,7 +219,7 @@ func (v *View) previewCommentRow(c *ui.Context, palette theme.Palette, tab contr
 	scope contracts.WorkspaceScope, sourceType contracts.PreviewSourceType, comment contracts.CodeComment) {
 	ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 		ui.Text(c, "L"+comment.LineLabel()+" · "+comment.Comment).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontSM, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontSM))).
 			TextColor(palette.MustColor(tokens.ColorForeground))
 		ui.Column(c).Fill()
 		if controls.Button(c, controls.ButtonOptions{

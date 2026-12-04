@@ -46,6 +46,14 @@ func (v *View) mutate(address contracts.TaskAddress, mutation contracts.TaskMuta
 }
 
 func (v *View) palette() theme.Palette {
+	if v.deps.Settings != nil {
+		switch v.settingsSnapshot().Preferences.Theme {
+		case "zai-dark":
+			return theme.ZaiDark()
+		case "zai-light":
+			return theme.ZaiLight()
+		}
+	}
 	if v.deps.Palette != nil {
 		return v.deps.Palette()
 	}

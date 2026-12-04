@@ -151,7 +151,7 @@ func (v *View) markdownMessage(c *ui.Context, palette theme.Palette, text string
 		return
 	}
 	v.markdownBlocks(c, palette, parseMarkdown(text), markdownOptions{
-		Size:  tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize),
+		Size:  v.uiFontSize(tokens.UIFontBase),
 		Color: tokens.ColorForeground,
 		Find:  v.state.conversation.findQuery,
 	})
@@ -165,7 +165,7 @@ func (v *View) conversationWorkSection(c *ui.Context, palette theme.Palette, tur
 	open := v.expandedState(key, defaultWorkOpen(turn, isLast))
 	ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 		ui.Text(c, workSummaryLabel(turn)).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 			Bold().TextColor(palette.MustColor(workSummaryColor(turn)))
 		ui.Column(c).Fill()
 		label := "展开工作"
@@ -182,10 +182,35 @@ func (v *View) conversationWorkSection(c *ui.Context, palette theme.Palette, tur
 		return
 	}
 	for index := 0; index < len(turn.Work); {
+		if !v.showSettingsWorkRow(turn.Work[index]) {
+			index++
+			continue
+		}
+		if group := v.settingsToolGroup(turn.Work[index]); group != "" {
+			end := index + 1
+			for end < len(turn.Work) && v.showSettingsWorkRow(turn.Work[end]) && v.settingsToolGroup(turn.Work[end]) == group {
+				end++
+			}
+			if end-index > 1 {
+				label := map[string]string{"explore": "探索工具", "terminal": "终端工具", "changes": "变更工具"}[group]
+				key := fmt.Sprintf("settings-group:%s:%d", turn.TurnID, turn.Work[index].RowID)
+				open := v.expandedState(key, false)
+				if controls.Button(c, controls.ButtonOptions{Label: fmt.Sprintf("%s · %d", label, end-index), Palette: &palette, ParentRadius: tokens.RadiusLG}) {
+					v.setExpanded(key, !open)
+				}
+				if open {
+					for step := index; step < end; step++ {
+						v.conversationWorkRow(c, palette, turn.SessionID, turn.Work[step])
+					}
+				}
+				index = end
+				continue
+			}
+		}
 		if count := parallelToolRun(turn.Work, index); count > 1 {
 			toolName := turn.Work[index].ToolName
 			ui.Text(c, fmt.Sprintf("并行工具 · %d · %s", count, toolName)).
-				FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+				FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 				TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 			for step := 0; step < count; step++ {
 				v.conversationWorkRow(c, palette, turn.SessionID, turn.Work[index+step])
@@ -199,6 +224,9 @@ func (v *View) conversationWorkSection(c *ui.Context, palette theme.Palette, tur
 }
 
 func (v *View) conversationWorkRow(c *ui.Context, palette theme.Palette, sessionID string, row contracts.ConversationRow) {
+	if !v.showSettingsWorkRow(row) {
+		return
+	}
 	switch row.Kind {
 	case contracts.RowReasoning:
 		v.conversationReasoning(c, palette, row)
@@ -224,7 +252,7 @@ func (v *View) conversationReasoning(c *ui.Context, palette theme.Palette, row c
 	}
 	ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 		ui.Text(c, label).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 			TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 		if duration := formatConversationDuration(row.DurationMs); duration != "" {
 			v.hint(c, palette, duration)
@@ -253,7 +281,7 @@ func (v *View) messageText(c *ui.Context, palette theme.Palette, text string) {
 	}
 	ui.Text(c, text).
 		LineHeight(1.5).
-		FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize))).
+		FontSize(float32(v.uiFontSize(tokens.UIFontBase))).
 		TextColor(palette.MustColor(tokens.ColorForeground))
 }
 

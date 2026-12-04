@@ -85,7 +85,7 @@ func (v *View) workflowArtifactHeader(c *ui.Context, palette theme.Palette, tab 
 	ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Wrap().Children(func() {
 		ui.Text(c, workflowArtifactTitle(artifact)).
 			Bold().
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontSM, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontSM))).
 			TextColor(palette.MustColor(tokens.ColorForeground))
 		v.hint(c, palette, workflowArtifactKindLabel(artifact.Kind))
 		if len(versions) > 1 {

@@ -111,7 +111,7 @@ func (v *View) statusPanel(c *ui.Context, palette theme.Palette, paneID string, 
 		Background(palette.MustColor(tokens.ColorSurface)).Children(func() {
 		ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 			ui.Text(c, "状态").Bold().
-				FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+				FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 				TextColor(palette.MustColor(tokens.ColorForeground))
 			v.hint(c, palette, statusSummary(goal, plan, subagents, usage))
 			ui.Column(c).Fill()
@@ -149,7 +149,7 @@ func (v *View) goalSection(c *ui.Context, palette theme.Palette, key string, tar
 		return
 	}
 	ui.Text(c, goal.Objective).
-		FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize))).
+		FontSize(float32(v.uiFontSize(tokens.UIFontBase))).
 		TextColor(palette.MustColor(tokens.ColorForeground))
 	details := fmt.Sprintf("第 %d 轮 · 用时 %s", goal.Iteration, formatSeconds(goalElapsedSeconds(*goal)))
 	if len(goal.Verifications) > 0 {
@@ -207,7 +207,7 @@ func (v *View) planSection(c *ui.Context, palette theme.Palette, key string, pla
 	}
 	for _, item := range plan.Items {
 		ui.Text(c, planItemPrefix(item.Status)+item.Content).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontBase))).
 			TextColor(palette.MustColor(planItemColor(item.Status)))
 	}
 }
@@ -225,7 +225,7 @@ func (v *View) subagentSection(c *ui.Context, palette theme.Palette, key string,
 	for _, running := range subagents.Running {
 		ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 			ui.Text(c, running.Title).
-				FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize))).
+				FontSize(float32(v.uiFontSize(tokens.UIFontBase))).
 				TextColor(palette.MustColor(tokens.ColorForeground))
 			v.hint(c, palette, running.SubagentType+" · "+subagentStatusLabel(running.Status))
 			ui.Column(c).Fill()
@@ -266,14 +266,14 @@ func (v *View) usageSection(c *ui.Context, palette theme.Palette, usage contract
 		percent = float64(window.UsedTokens) / float64(window.MaxTokens) * 100
 	}
 	ui.Text(c, fmt.Sprintf("上下文 %d / %d tokens（%.1f%%）", window.UsedTokens, window.MaxTokens, percent)).
-		FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize))).
+		FontSize(float32(v.uiFontSize(tokens.UIFontBase))).
 		TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 }
 
 func (v *View) sectionHeader(c *ui.Context, palette theme.Palette, key, section, title, trailing string, open bool) {
 	ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 		ui.Text(c, title).Bold().
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 			TextColor(palette.MustColor(tokens.ColorForeground))
 		v.hint(c, palette, trailing)
 		ui.Column(c).Fill()

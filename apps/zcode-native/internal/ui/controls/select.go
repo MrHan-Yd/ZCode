@@ -21,7 +21,7 @@ func Select(c *ui.Context, selected *string, options []string, opts SelectOption
 	el := ui.Select(c, selected, options).
 		Height(float32(tokens.ControlHeight8)).
 		Radius(float32(tokens.ControlRadiusForParent(opts.ParentRadius))).
-		FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize)))
+		FontSize(float32(fontSize(c, tokens.UIFontBase)))
 	el = applySurface(el, paletteFor(c, opts.Palette), tokens.ColorInput, tokens.ColorForeground, tokens.ColorInputBorder)
 	if opts.Label != "" {
 		el = el.Label(opts.Label)

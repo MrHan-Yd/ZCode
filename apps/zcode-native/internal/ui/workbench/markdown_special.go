@@ -38,10 +38,10 @@ func (v *View) specialSourceCard(c *ui.Context, palette theme.Palette, kind, det
 		Children(func() {
 			ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 				ui.Text(c, kind).Bold().
-					FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+					FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 					TextColor(palette.MustColor(tokens.ColorForeground))
 				ui.Text(c, detail).
-					FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+					FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 					TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 				if incomplete {
 					v.hint(c, palette, "流式未闭合")
@@ -75,10 +75,10 @@ func (v *View) markdownMermaidBlock(c *ui.Context, palette theme.Palette, block 
 		Children(func() {
 			ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 				ui.Text(c, "Mermaid").Bold().
-					FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+					FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 					TextColor(palette.MustColor(tokens.ColorForeground))
 				ui.Text(c, "受控结构预览 · B03").
-					FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+					FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 					TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 				if block.Incomplete {
 					v.hint(c, palette, "流式未闭合")
@@ -101,7 +101,7 @@ func (v *View) markdownMermaidBlock(c *ui.Context, palette theme.Palette, block 
 			}
 			for _, edge := range edges {
 				ui.Text(c, edge).
-					FontSize(float32(tokens.UIFontSize(tokens.UIFontSM, tokens.DefaultUIFontSize))).
+					FontSize(float32(v.uiFontSize(tokens.UIFontSM))).
 					TextColor(palette.MustColor(tokens.ColorForeground))
 			}
 			if len(nodes) > 0 {

@@ -69,7 +69,7 @@ func (v *View) backgroundBashPanel(c *ui.Context, palette theme.Palette, tab con
 		})
 		if view.Error != "" {
 			ui.Text(c, view.Error).
-				FontSize(float32(tokens.UIFontSize(tokens.UIFontSM, tokens.DefaultUIFontSize))).
+				FontSize(float32(v.uiFontSize(tokens.UIFontSM))).
 				TextColor(palette.MustColor(tokens.ColorDestructive))
 		}
 		if view.Latest != nil && view.Latest.IsOutput() {
@@ -106,7 +106,7 @@ func (v *View) backgroundBashPanel(c *ui.Context, palette theme.Palette, tab con
 		}
 		if message := v.state.terminal.backgroundErrors[tab.ID]; message != "" {
 			ui.Text(c, message).
-				FontSize(float32(tokens.UIFontSize(tokens.UIFontSM, tokens.DefaultUIFontSize))).
+				FontSize(float32(v.uiFontSize(tokens.UIFontSM))).
 				TextColor(palette.MustColor(tokens.ColorDestructive))
 		}
 		state := v.state.terminal.background[tab.ID]
@@ -120,9 +120,13 @@ func (v *View) backgroundBashPanel(c *ui.Context, palette theme.Palette, tab con
 			follow := view.Following
 			state.follow = &follow
 		}
+		family := "monospace"
+		if font := v.terminalFont(contracts.TerminalSessionProfile{}); font.Family != "" {
+			family = font.Family
+		}
 		ui.List(c, &state.list, len(lines), func(index int) {
-			ui.Text(c, lines[index]).Font("monospace").
-				FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize))).
+			ui.Text(c, lines[index]).Font(family).
+				FontSize(float32(tokens.CodeDefaultFontSize)).
 				TextColor(palette.MustColor(tokens.ColorForeground))
 		}).Fill().FillWidth().AlignItems(ui.Stretch).Label("后台 Bash 输出")
 		if state.seen && view.Following && !state.list.AtEnd() {

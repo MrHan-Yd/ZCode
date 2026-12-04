@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 
-import { findBrowserChromium } from "./chromium.mjs";
+import { browserChromiumLaunchArgs, findBrowserChromium } from "./chromium.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright-core");
@@ -106,17 +106,20 @@ export async function importChromeCookies(engine) {
   const temp = await mkdtemp(path.join(os.tmpdir(), "zcode-chrome-import-"));
   let cookies = [];
   try {
-    if (await exists(localState)) await cp(localState, path.join(temp, "Local State")).catch(() => {});
+    if (await exists(localState))
+      await cp(localState, path.join(temp, "Local State")).catch(() => {});
     await mkdir(path.join(temp, "Default", "Network"), { recursive: true });
     await cp(cookieFile, path.join(temp, "Default", "Network", "Cookies"));
     for (const suffix of ["-wal", "-shm"]) {
       const source = cookieFile + suffix;
-      if (await exists(source)) await cp(source, path.join(temp, "Default", "Network", "Cookies" + suffix)).catch(() => {});
+      if (await exists(source))
+        await cp(source, path.join(temp, "Default", "Network", "Cookies" + suffix)).catch(() => {});
     }
     const context = await chromium.launchPersistentContext(temp, {
       headless: true,
       executablePath: await findBrowserChromium(),
       viewport: null,
+      args: browserChromiumLaunchArgs(),
     });
     try {
       await new Promise((resolve) => setTimeout(resolve, 300));

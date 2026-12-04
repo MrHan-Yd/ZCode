@@ -222,7 +222,7 @@ func (v *View) pptxThumbnailItem(c *ui.Context, palette theme.Palette, tab contr
 			})
 		}
 		ui.Text(c, strconv.Itoa(index+1)).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 			TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 	})
 }

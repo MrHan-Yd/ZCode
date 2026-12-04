@@ -44,6 +44,14 @@ func (m *WindowManager) SetTrayAvailable(available bool) {
 	m.trayAvailable = available
 }
 
+// SetCloseToTray 更新动态关闭偏好；托盘能力仍由规格及 SetTrayAvailable 单独决定。
+func (m *WindowManager) SetCloseToTray(enabled bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	// 设置保存后只改变关闭判定，不创建托盘，也不覆盖强制/显式退出状态。
+	m.spec.CloseToTray = enabled
+}
+
 // MarkForceQuit 标记强制退出，后续关闭请求不再隐藏到托盘。
 func (m *WindowManager) MarkForceQuit() {
 	m.mu.Lock()

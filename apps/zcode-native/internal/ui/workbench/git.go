@@ -130,7 +130,7 @@ func (v *View) gitPanel(c *ui.Context, palette theme.Palette, tab contracts.Side
 	view := v.deps.Git.View(key)
 	ui.Column(c).Fill().FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 		ui.Row(c).FillWidth().Gap(float32(tokens.Space1)).Children(func() {
-			ui.Text(c, "Git · "+contracts.GitString(view.Summary.BranchName)).Bold().FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize))).TextColor(palette.MustColor(tokens.ColorForeground))
+			ui.Text(c, "Git · "+contracts.GitString(view.Summary.BranchName)).Bold().FontSize(float32(v.uiFontSize(tokens.UIFontBase))).TextColor(palette.MustColor(tokens.ColorForeground))
 			ui.Column(c).Fill()
 			if gitButton(c, palette, "刷新", "刷新 Git", view.Busy != "" || view.Loading) {
 				v.deps.Git.Refresh(key)
@@ -172,7 +172,7 @@ func (v *View) gitPanel(c *ui.Context, palette theme.Palette, tab contracts.Side
 func (v *View) gitFeedback(c *ui.Context, palette theme.Palette, key string, view app.GitView) {
 	for _, message := range []string{view.Error, view.OperationError, v.gitState(key).error} {
 		if message != "" {
-			ui.Text(c, message).FontSize(float32(tokens.UIFontSize(tokens.UIFontSM, tokens.DefaultUIFontSize))).TextColor(palette.MustColor(tokens.ColorDestructive))
+			ui.Text(c, message).FontSize(float32(v.uiFontSize(tokens.UIFontSM))).TextColor(palette.MustColor(tokens.ColorDestructive))
 		}
 	}
 	if view.Busy != "" {

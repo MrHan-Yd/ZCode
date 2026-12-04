@@ -42,7 +42,7 @@ func (v *View) workflowActorPanel(c *ui.Context, palette theme.Palette, tab cont
 		Padding(float32(tokens.Space2)).Children(func() {
 		ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 			ui.Text(c, actorName).Bold().
-				FontSize(float32(tokens.UIFontSize(tokens.UIFontSM, tokens.DefaultUIFontSize))).
+				FontSize(float32(v.uiFontSize(tokens.UIFontSM))).
 				TextColor(palette.MustColor(tokens.ColorForeground))
 			if actorStatus != "" {
 				v.hint(c, palette, actorStatus)

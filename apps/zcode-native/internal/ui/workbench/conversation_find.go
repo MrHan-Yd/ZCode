@@ -65,7 +65,7 @@ func (v *View) conversationFindBar(c *ui.Context, palette theme.Palette, turns [
 		match := matches[minInt(state.findCurrent, len(matches)-1)]
 		ui.Text(c, fmt.Sprintf("当前：第 %d/%d 处 · 轮 %s · 行 %d",
 			state.findCurrent+1, total, shortID(match.TurnID), match.RowID)).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 			TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 	}
 }

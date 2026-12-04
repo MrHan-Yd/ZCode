@@ -41,7 +41,7 @@ func (v *View) fileTreeGitBadge(c *ui.Context, palette theme.Palette, row contra
 	if row.GitStatus == "!" {
 		color = tokens.ColorDestructive
 	}
-	ui.Text(c, row.GitStatus).FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).TextColor(palette.MustColor(color))
+	ui.Text(c, row.GitStatus).FontSize(float32(v.uiFontSize(tokens.UIFontXS))).TextColor(palette.MustColor(color))
 	if row.Deleted {
 		v.hint(c, palette, "已删除")
 	}

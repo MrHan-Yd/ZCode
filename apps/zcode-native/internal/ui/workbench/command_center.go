@@ -133,11 +133,11 @@ func (v *View) renderRows(c *ui.Context, palette theme.Palette, rows []Row) {
 						label += "  " + row.Detail
 					}
 					ui.Text(rowContext, label).
-						FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize))).
+						FontSize(float32(v.uiFontSize(tokens.UIFontBase))).
 						TextColor(palette.MustColor(tokens.ColorForeground))
 					if row.Disabled {
 						ui.Text(rowContext, "不可用").
-							FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+							FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 							TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 					}
 				}
@@ -213,6 +213,8 @@ func (v *View) executeRow(rows []Row, index int) {
 
 func (v *View) runCommand(id string) {
 	switch id {
+	case "open-settings":
+		v.openSettings("")
 	case "open-workspace":
 		v.pickFolder()
 	case "toggle-archived":

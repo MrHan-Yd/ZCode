@@ -92,7 +92,7 @@ func (v *View) gitDiscardDialog(c *ui.Context, palette theme.Palette, key string
 	controls.Dialog(c, controls.DialogOptions{Open: &state.discardOpen, Title: "丢弃文件的未暂存更改", Palette: &palette}, func() {
 		ui.Column(c).Width(420).Gap(float32(tokens.Space2)).Children(func() {
 			v.hint(c, palette, "此操作不可撤销，只作用于下面一个文件的未暂存更改。")
-			ui.Text(c, view.Discard.Path).Font("monospace").FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize))).TextColor(palette.MustColor(tokens.ColorForeground))
+			ui.Text(c, view.Discard.Path).Font("monospace").FontSize(float32(v.uiFontSize(tokens.UIFontBase))).TextColor(palette.MustColor(tokens.ColorForeground))
 			v.gitFeedback(c, palette, key, view)
 			ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 				if gitButton(c, palette, "取消", "取消丢弃", false) {

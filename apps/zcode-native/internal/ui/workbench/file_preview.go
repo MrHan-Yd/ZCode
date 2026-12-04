@@ -88,7 +88,7 @@ func (v *View) previewFontSize(tabID string) int {
 	if size := v.state.preview.fontSize[tabID]; size > 0 {
 		return size
 	}
-	return int(tokens.CodeDefaultFontSize)
+	return v.codeSettings().FontSizePx
 }
 
 func (v *View) filePreviewPanel(c *ui.Context, palette theme.Palette, tab contracts.SidePaneTab) {
@@ -139,7 +139,7 @@ func (v *View) previewHeader(c *ui.Context, palette theme.Palette, tab contracts
 	ui.Column(c).FillWidth().Gap(float32(tokens.Space1)).Children(func() {
 		ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Wrap().Children(func() {
 			ui.Text(c, breadcrumb).
-				FontSize(float32(tokens.UIFontSize(tokens.UIFontSM, tokens.DefaultUIFontSize))).
+				FontSize(float32(v.uiFontSize(tokens.UIFontSM))).
 				TextColor(palette.MustColor(tokens.ColorForeground)).
 				Tooltip(view.Path)
 			ui.Column(c).Fill()
@@ -213,11 +213,12 @@ func (v *View) previewModeActions(c *ui.Context, palette theme.Palette, tab cont
 		}
 		if sourceType == contracts.PreviewSourceFile && !contracts.IsMarkdownPreviewPath(path) &&
 			!contracts.IsSVGPreviewPath(path) {
-			wrap := v.state.preview.wrap[tab.ID]
-			controls.Toggle(c, &wrap, controls.ToggleOptions{
+			wrap := v.previewWrap(tab.ID)
+			if controls.Toggle(c, &wrap, controls.ToggleOptions{
 				Label: "换行", ParentRadius: tokens.RadiusMD,
-			})
-			v.state.preview.wrap[tab.ID] = wrap
+			}).Changed() {
+				v.state.preview.wrap[tab.ID] = wrap
+			}
 			size := v.previewFontSize(tab.ID)
 			if controls.Button(c, controls.ButtonOptions{
 				Label: "字号-", ParentRadius: tokens.RadiusMD, Palette: &palette,

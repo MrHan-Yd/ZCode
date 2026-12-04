@@ -46,7 +46,7 @@ func (v *View) workflowRunPanel(c *ui.Context, palette theme.Palette, tab contra
 		Padding(float32(tokens.Space2)).Children(func() {
 		ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Wrap().Children(func() {
 			ui.Text(c, title).Bold().
-				FontSize(float32(tokens.UIFontSize(tokens.UIFontSM, tokens.DefaultUIFontSize))).
+				FontSize(float32(v.uiFontSize(tokens.UIFontSM))).
 				TextColor(palette.MustColor(tokens.ColorForeground))
 			v.workflowRunActions(c, palette, tab, sessionID, meta, live, summary)
 		})
@@ -160,7 +160,7 @@ func (v *View) workflowRunSummaryLine(c *ui.Context, palette theme.Palette,
 	}
 	ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Wrap().Children(func() {
 		ui.Text(c, contracts.WorkflowRunStatusLabel(status)).Bold().
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 			TextColor(palette.MustColor(workflowRunStatusColor(status)))
 		if reason := contracts.WorkflowStopReasonLabel(stopReason); reason != "" {
 			v.hint(c, palette, reason)

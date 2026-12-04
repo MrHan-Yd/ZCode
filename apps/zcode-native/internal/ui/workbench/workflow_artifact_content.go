@@ -50,7 +50,7 @@ func (v *View) workflowArtifactContent(c *ui.Context, palette theme.Palette,
 		default:
 			ui.ScrollBoth(c).Fill().FillWidth().Children(func() {
 				ui.Text(c, truncateWorkflowLines(text, 2000)).
-					FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+					FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 					TextColor(palette.MustColor(tokens.ColorForeground))
 			})
 		}

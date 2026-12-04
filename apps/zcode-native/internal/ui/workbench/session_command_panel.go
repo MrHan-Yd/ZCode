@@ -59,7 +59,7 @@ func (v *View) outcomeRow(c *ui.Context, palette theme.Palette, outcome app.Subm
 		color = tokens.ColorDestructive
 	}
 	ui.Text(c, text).
-		FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+		FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 		TextColor(palette.MustColor(color))
 }
 
@@ -72,7 +72,7 @@ func (v *View) heldQueueConfirm(c *ui.Context, palette theme.Palette, paneID str
 	}
 	ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 		ui.Text(c, "会话有暂停的队列：").
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 			TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 		if controls.Button(c, controls.ButtonOptions{
 			Label: "清空队列并发送", Name: "清空队列并发送",
@@ -98,7 +98,7 @@ func (v *View) heldQueueConfirm(c *ui.Context, palette theme.Palette, paneID str
 func (v *View) recoveryRow(c *ui.Context, palette theme.Palette, target contracts.AttachmentTarget, entry contracts.PendingCommand) {
 	ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 		ui.Text(c, "上次输入未被确认（重启已丢弃）").
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 			TextColor(palette.MustColor(tokens.ColorWarning))
 		ui.Column(c).Fill()
 		if controls.Button(c, controls.ButtonOptions{

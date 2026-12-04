@@ -18,6 +18,42 @@ import (
 // ND19 分享导入与只读回放：导入复用 service 的 shareCode+workspace 去重，
 // 成功后打开导入会话；只读回放不提供任何写命令。
 
+// OpenShareImport 可由窗口/relay回调线程调用；只接收预填意图，不执行导入。
+func (v *View) OpenShareImport(code string) {
+	if v == nil || contracts.ValidateShareImportCode(code) != nil {
+		return
+	}
+	v.launchMu.Lock()
+	for _, pending := range v.pendingShareImports {
+		if pending == code {
+			v.launchMu.Unlock()
+			return
+		}
+	}
+	v.pendingShareImports = append(v.pendingShareImports, code)
+	v.launchMu.Unlock()
+	v.redraw()
+}
+
+// reconcileShareImportLaunch 仅由Content的UI帧调用，草稿只有UI线程写入。
+func (v *View) reconcileShareImportLaunch() {
+	if v.state.share.importOpen || v.deps.Shares == nil || v.deps.Shares.State().ImportBusy {
+		return
+	}
+	v.launchMu.Lock()
+	if len(v.pendingShareImports) == 0 {
+		v.launchMu.Unlock()
+		return
+	}
+	code := v.pendingShareImports[0]
+	v.pendingShareImports = v.pendingShareImports[1:]
+	v.launchMu.Unlock()
+	// 深链回调不保证处于UI线程；mutex队列在帧内消费，避免与输入草稿竞态。
+	v.state.share.importCode = code
+	v.state.share.importOpen = true
+	v.state.share.message = ""
+}
+
 func (v *View) shareImportDialog(c *ui.Context, palette theme.Palette, state *shareViewState) {
 	if v.deps.Shares == nil {
 		return
@@ -99,10 +135,8 @@ func (v *View) runShareImport(state *shareViewState) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 180*time.Second)
 		defer cancel()
-		_, err := v.deps.Shares.Import(ctx, params)
-		if err != nil {
-			state.message = "导入失败：" + contracts.ParseShareFailure(err).Describe()
-		}
+		// 失败由ShareController快照拥有并在UI帧展示；异步写message会与对话框输入竞态。
+		_, _ = v.deps.Shares.Import(ctx, params)
 		v.redraw()
 	}()
 }

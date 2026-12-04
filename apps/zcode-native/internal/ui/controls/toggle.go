@@ -17,7 +17,7 @@ type ToggleOptions struct {
 
 // Toggle 构建保持按下状态的切换按钮。
 func Toggle(c *ui.Context, on *bool, opts ToggleOptions) ui.Element {
-	el := ui.Toggle(c, on, opts.Label).
+	el := ui.Toggle(c, on, opts.Label).FontSize(float32(fontSize(c, tokens.UIFontBase))).
 		Radius(float32(tokens.ControlRadiusForParent(opts.ParentRadius)))
 	if opts.Disabled {
 		el = el.Disabled(true)

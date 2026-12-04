@@ -23,14 +23,26 @@ async function exists(file) {
 }
 
 function run(command, args, options = {}) {
-  return execFileSync(command, args, {
-    encoding: "utf8",
-    timeout: 30_000,
-    ...options,
-  }).trim();
+  return (
+    execFileSync(command, args, {
+      encoding: "utf8",
+      timeout: 30_000,
+      ...options,
+    })?.trim() ?? ""
+  );
 }
 
 export async function checkHost() {
+  // scripts/ 下独立适配不在根项目引用中；check 必须覆盖入口、设置 owner 与正式测试的 TS 契约。
+  run(
+    process.execPath,
+    [
+      path.join(repoRoot, "node_modules/typescript/bin/tsc"),
+      "-p",
+      path.join(repoRoot, "scripts/native/host-build/tsconfig.json"),
+    ],
+    { cwd: repoRoot, timeout: 120_000, stdio: "inherit" },
+  );
   const required = [
     bundleFile,
     runtimeFile,

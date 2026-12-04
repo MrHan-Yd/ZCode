@@ -1,10 +1,16 @@
 /**
  * 原生宿主入口：与 packages/server 的 stdio entry 保持同一握手/生命周期，
- * 额外把 Agent 的 browser-use 命令经认证回环桥转给原生浏览器内容进程。
+ * 注入固定原生设置 owner，并把 Agent 的 browser-use 命令经认证回环桥转给原生浏览器内容进程。
  *
- * packages/** 不修改；本入口只在 native 宿主 bundle 中使用。未配置
- * ZCODE_NATIVE_BROWSER_BRIDGE 时与现有 stdio Host 行为一致。
+ * packages/** 不修改；本入口只在 native 宿主 bundle 中使用。设置根缺失/非法时拒绝启动；
+ * 未配置 ZCODE_NATIVE_BROWSER_BRIDGE 时仅 browser-use 不可用。
  */
+import { IZCodeAgentService } from "@zcode/services";
+import { createNativeSettingService, readNativeSettingsEnvironment } from "./settings-service.js";
+import {
+  initializeNativeRuntimePreferences,
+  disposeNativeSettingsAndServices,
+} from "./settings-runtime.js";
 import {
   createLocalServices,
   disposeServiceResourcesAndWait,
@@ -62,7 +68,9 @@ function readNativeBridge(): NativeBridgeConfig | undefined {
   }
 }
 
-function createNativeBrowserControlExecutor(config: NativeBridgeConfig | undefined) {
+function createNativeBrowserControlExecutor(
+  config: NativeBridgeConfig | undefined,
+): Parameters<typeof createLocalServices>[0]["browserControlExecutor"] {
   if (!config) return undefined;
   const post = async (path: string, body: unknown): Promise<unknown> => {
     const response = await fetch(`${config.url}${path}`, {
@@ -78,7 +86,12 @@ function createNativeBrowserControlExecutor(config: NativeBridgeConfig | undefin
   };
   return {
     async list(input: unknown) {
-      const result = (await post("/list", input)) as { browsers: unknown[] };
+      type Executor = NonNullable<
+        Parameters<typeof createLocalServices>[0]["browserControlExecutor"]
+      >;
+      const result = (await post("/list", input)) as {
+        browsers: Awaited<ReturnType<Executor["list"]>>;
+      };
       return result.browsers;
     },
     async execute(input: unknown) {
@@ -97,6 +110,17 @@ function remoteAgentNetworkFromEnv(env: Record<string, string | undefined>) {
 }
 
 async function main() {
+  let syncRuntimePreferences: Parameters<
+    typeof createNativeSettingService
+  >[0]["syncRuntimePreferences"];
+  const settingService = createNativeSettingService({
+    ...readNativeSettingsEnvironment(process.env),
+    syncRuntimePreferences: async (preferences) => {
+      if (syncRuntimePreferences) await syncRuntimePreferences(preferences);
+    },
+  });
+  // 在其它 Host owner 启动前验证固定原生文件；非法文件不能回退默认或读原版 HOME。
+  await settingService.get();
   const hello = {
     type: "zcode-hello" as const,
     version: ZCODE_VERSION,
@@ -123,18 +147,28 @@ async function main() {
   const bridge = readNativeBridge();
   if (!bridge) log("未配置原生浏览器控制桥，browser-use 不可用");
   const services = createLocalServices({
+    settingService,
     zcodeBuiltinProviderConfigFilePath: providerConfigPath,
     serviceAuthorityMode: authority.mode,
     remoteAgentNetwork: remoteAgentNetworkFromEnv(process.env),
     browserControlExecutor: createNativeBrowserControlExecutor(bridge),
   });
+  syncRuntimePreferences = (preferences) =>
+    services.get(IZCodeAgentService).syncAppRuntimePreferences(preferences);
+  await initializeNativeRuntimePreferences(settingService, syncRuntimePreferences);
   const stdioServer = createStdioServer(services);
   registerStdioProcessLifecycle({
     stdin: process.stdin,
     signalSource: process,
     log,
-    stopRpc: () => stdioServer.stop(),
-    dispose: () => disposeServiceResourcesAndWait(services),
+    stopRpc: async () => {
+      settingService.beginShutdown();
+      await stdioServer.stop();
+    },
+    dispose: () =>
+      disposeNativeSettingsAndServices(settingService, () =>
+        disposeServiceResourcesAndWait(services),
+      ),
     exit: (code) => process.exit(code),
   });
   log("native stdio mode ready");

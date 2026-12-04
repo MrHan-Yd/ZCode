@@ -146,12 +146,12 @@ func (v *View) gitCommitFiles(c *ui.Context, palette theme.Palette, key string, 
 					selected := !commit.Excluded[contracts.NormalizePathKey(file.Path)]
 					before := selected
 					ui.Checkbox(c, &selected, file.StatusLabel()+" "+gitChangeLabel(file.GitFileChange)).Label("选择提交文件 " + gitChangeLabel(file.GitFileChange)).Disabled(disabled || commit.BranchAssist).
-						FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize))).TextColor(palette.MustColor(tokens.ColorForeground))
+						FontSize(float32(v.uiFontSize(tokens.UIFontBase))).TextColor(palette.MustColor(tokens.ColorForeground))
 					if selected != before {
 						v.gitResult(key, v.deps.Git.SetCommitExcluded(key, file.Path, !selected))
 					}
 					if file.HasUnstagedRemainder {
-						ui.Text(c, "部分暂存：只提交索引内容，未暂存余量保留").FontSize(float32(tokens.UIFontSize(tokens.UIFontSM, tokens.DefaultUIFontSize))).TextColor(palette.MustColor(tokens.ColorWarning))
+						ui.Text(c, "部分暂存：只提交索引内容，未暂存余量保留").FontSize(float32(v.uiFontSize(tokens.UIFontSM))).TextColor(palette.MustColor(tokens.ColorWarning))
 					}
 				}
 			}

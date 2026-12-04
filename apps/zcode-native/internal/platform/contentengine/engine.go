@@ -65,6 +65,7 @@ type Engine struct {
 	cfg     Config
 	mu      sync.Mutex
 	writeMu sync.Mutex
+	workers sync.WaitGroup
 	cmd     *exec.Cmd
 	stdin   io.WriteCloser
 	pending map[string]chan response
@@ -175,11 +176,14 @@ func (e *Engine) startLocked() error {
 	}
 	e.gen++
 	e.cmd, e.stdin = cmd, stdin
+	// 每个代际只由读取协程 Wait；关闭必须连已失效但尚未退出的旧 helper 一起回收。
+	e.workers.Add(1)
 	go e.readLoop(cmd, stdout)
 	return nil
 }
 
 func (e *Engine) readLoop(cmd *exec.Cmd, stdout io.Reader) {
+	defer e.workers.Done()
 	scanner := bufio.NewScanner(stdout)
 	scanner.Buffer(make([]byte, 64<<10), e.maxBytes())
 	for scanner.Scan() {
@@ -215,7 +219,7 @@ func (e *Engine) readLoop(cmd *exec.Cmd, stdout io.Reader) {
 	if err == nil {
 		err = errors.New("内容进程已退出")
 	}
-	// 先失效代际并结算 pending，再终止进程，避免 helper 卡在 stdout 背压。
+	// 先失效代际并结算 pending；读取错误才终止 helper，正常 EOF 留给它完成自身清理。
 	e.mu.Lock()
 	pending := map[string]chan response{}
 	if e.cmd == cmd {
@@ -231,7 +235,10 @@ func (e *Engine) readLoop(cmd *exec.Cmd, stdout io.Reader) {
 			SideEffect string `json:"sideEffect"`
 		}{Code: "backend_unavailable", Message: err.Error()}}
 	}
-	_ = cmd.Process.Kill()
+	// stdout EOF 只表示协议结束，不代表 helper/Chromium 已退出；正常关闭不能抢先 Kill。
+	if scanner.Err() != nil {
+		_ = cmd.Process.Kill()
+	}
 	_ = cmd.Wait()
 }
 
@@ -324,19 +331,21 @@ func (e *Engine) sendControl(params map[string]any, expected uint64) {
 	e.writeMu.Unlock()
 }
 
-// Close 发送 shutdown 并关闭 stdin；幂等。
+// Close 发送 shutdown、关闭 stdin 并等待自有内容进程物理退出；并发调用共享退出屏障。
 func (e *Engine) Close() {
 	e.mu.Lock()
-	if e.closed {
-		e.mu.Unlock()
-		return
-	}
+	first := !e.closed
 	e.closed = true
 	generation := e.gen
 	stdin := e.stdin
 	e.mu.Unlock()
-	e.sendControl(map[string]any{"method": "shutdown"}, generation)
-	if stdin != nil {
-		_ = stdin.Close()
+	if first {
+		e.sendControl(map[string]any{"method": "shutdown"}, generation)
+		if stdin != nil {
+			_ = stdin.Close()
+		}
 	}
+	// shutdown response 不是 OS 退出屏障；Wait 完成后调用方才可删除持久 profile。
+	// closed 在与 startLocked 相同的锁下禁止 Add，故多个 Close 可安全等待所有已启动代际。
+	e.workers.Wait()
 }

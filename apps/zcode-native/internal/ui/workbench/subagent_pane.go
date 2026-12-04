@@ -66,7 +66,7 @@ func (v *View) subagentSessionPanel(c *ui.Context, palette theme.Palette, tab co
 	}
 	ui.Column(c).Fill().FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 		ui.Text(c, sidePaneTabLabel(tab)).Bold().
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontSM, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontSM))).
 			TextColor(palette.MustColor(tokens.ColorForeground))
 		if tab.ParentSessionID != "" {
 			v.hint(c, palette, "父会话 "+shortID(tab.ParentSessionID)+" · 只读")
@@ -99,7 +99,7 @@ func (v *View) subagentDirectoryPanel(c *ui.Context, palette theme.Palette, tab 
 	subagents := commands.Subagents(parent)
 	ui.Column(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 		ui.Text(c, "子代理目录").Bold().
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontSM, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontSM))).
 			TextColor(palette.MustColor(tokens.ColorForeground))
 		if subagents == nil {
 			v.hint(c, palette, "当前对话没有子代理投影。")
@@ -111,7 +111,7 @@ func (v *View) subagentDirectoryPanel(c *ui.Context, palette theme.Palette, tab 
 			runningChildren[running.ChildSessionID] = true
 			ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 				ui.Text(c, running.Title).
-					FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize))).
+					FontSize(float32(v.uiFontSize(tokens.UIFontBase))).
 					TextColor(palette.MustColor(tokens.ColorForeground))
 				v.hint(c, palette, running.SubagentType+" · "+subagentStatusLabel(running.Status))
 				ui.Column(c).Fill()

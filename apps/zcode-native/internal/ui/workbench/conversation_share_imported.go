@@ -53,7 +53,7 @@ func (v *View) sharedContextImportBlock(c *ui.Context, palette theme.Palette, pa
 			label = fmt.Sprintf("导入的分享内容 · %d 条（只读）", len(conversation.Rows))
 		}
 		ui.Text(c, label).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 			Bold().TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 		ui.Column(c).Fill()
 		if conversation != nil && len(conversation.Rows) > 0 {

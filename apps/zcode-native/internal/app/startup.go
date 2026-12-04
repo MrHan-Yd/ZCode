@@ -102,6 +102,16 @@ func (s *Startup) SubmitLaunch(request contracts.LaunchRequest) error {
 		s.mu.Unlock()
 		return ErrStartupFailed
 	default:
+		// 启动参数和second-instance relay可能重复送达；只合并pending，
+		// 不能按空Path吞不同分享码，也不能全局去重阻止Ready后的显式重开。
+		for _, pending := range s.pending {
+			if pending.Kind == request.Kind &&
+				((request.Kind == contracts.LaunchImportShare && pending.ShareCode == request.ShareCode) ||
+					(request.Kind != contracts.LaunchImportShare && pending.Path == request.Path)) {
+				s.mu.Unlock()
+				return nil
+			}
+		}
 		s.pending = append(s.pending, request)
 		s.mu.Unlock()
 		return nil

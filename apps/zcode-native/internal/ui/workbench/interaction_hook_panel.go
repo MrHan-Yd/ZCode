@@ -124,7 +124,7 @@ func (v *View) hookReviewBody(c *ui.Context, palette theme.Palette, target contr
 							ui.Text(c, item.DisplayName).Bold().
 								TextColor(palette.MustColor(tokens.ColorForeground))
 							ui.Text(c, string(item.Event)).
-								FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+								FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 								TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 							ui.Column(c).Fill()
 							label := "选择"

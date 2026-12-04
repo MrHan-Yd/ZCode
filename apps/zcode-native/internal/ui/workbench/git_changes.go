@@ -89,8 +89,8 @@ func (v *View) gitFileCard(c *ui.Context, palette theme.Palette, scope contracts
 	ui.Column(c).FillWidth().Padding(float32(tokens.Space2)).Gap(float32(tokens.Space1)).
 		Radius(float32(tokens.RadiusXL)).Background(palette.MustColor(tokens.ColorCard)).Children(func() {
 		ui.Row(c).FillWidth().Gap(float32(tokens.Space1)).Children(func() {
-			ui.Text(c, file.StatusLabel()).FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
-			ui.Text(c, label).Font("monospace").FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize))).TextColor(palette.MustColor(tokens.ColorForeground))
+			ui.Text(c, file.StatusLabel()).FontSize(float32(v.uiFontSize(tokens.UIFontXS))).TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
+			ui.Text(c, label).Font("monospace").FontSize(float32(v.uiFontSize(tokens.UIFontBase))).TextColor(palette.MustColor(tokens.ColorForeground))
 		})
 		v.hint(c, palette, fmt.Sprintf("+%d −%d", file.Added, file.Removed))
 		ui.Row(c).FillWidth().Gap(float32(tokens.Space1)).Children(func() {

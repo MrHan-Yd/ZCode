@@ -31,6 +31,7 @@ type terminalViewState struct {
 
 type terminalRuntime struct {
 	term *myterminal.Terminal
+	font myterminal.Font
 }
 
 type backgroundBashViewState struct {
@@ -151,7 +152,7 @@ func (v *View) bottomTerminalPanel(c *ui.Context, palette theme.Palette, scope c
 func (v *View) terminalSessionBody(c *ui.Context, palette theme.Palette, session app.TerminalSessionView, retry func()) {
 	if session.Error != "" {
 		ui.Text(c, session.Error).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontSM, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontSM))).
 			TextColor(palette.MustColor(tokens.ColorDestructive))
 	}
 	switch session.Status {
@@ -179,6 +180,7 @@ func (v *View) terminalSessionBody(c *ui.Context, palette theme.Palette, session
 				retry()
 			}
 			if entry := v.state.terminal.runtime[session.ID]; entry != nil && entry.term != nil {
+				v.syncTerminalFont(entry, session.Profile)
 				myterminal.View(c, entry.term).Fill()
 			}
 		}
@@ -193,11 +195,12 @@ func (v *View) terminalSessionBody(c *ui.Context, palette theme.Palette, session
 
 func (v *View) ensureTerminalRuntime(c *ui.Context, palette theme.Palette, session app.TerminalSessionView) *myterminal.Terminal {
 	if entry := v.state.terminal.runtime[session.ID]; entry != nil && entry.term != nil {
+		v.syncTerminalFont(entry, session.Profile)
 		return entry.term
 	}
 	if message := v.state.terminal.errors[session.ID]; message != "" {
 		ui.Text(c, "终端渲染不可用："+message).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontSM, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontSM))).
 			TextColor(palette.MustColor(tokens.ColorDestructive))
 		if controls.Button(c, controls.ButtonOptions{
 			Label: "重试渲染", ParentRadius: tokens.RadiusLG, Palette: &palette,
@@ -210,19 +213,20 @@ func (v *View) ensureTerminalRuntime(c *ui.Context, palette theme.Palette, sessi
 		v.hint(c, palette, "终端会话尚未就绪。")
 		return nil
 	}
+	font := v.terminalFont(session.Profile)
 	options := myterminal.Options{
-		Conn: session.Conn, Font: terminalFont(session.Profile), Theme: terminalTheme(session.Profile.Theme),
+		Conn: session.Conn, Font: font, Theme: terminalTheme(session.Profile.Theme),
 		NoExitMessage: true, Scrollback: 5 << 20,
 	}
 	term, err := myterminal.New(options)
 	if err != nil {
 		v.state.terminal.errors[session.ID] = err.Error()
 		ui.Text(c, "终端渲染不可用："+err.Error()).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontSM, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontSM))).
 			TextColor(palette.MustColor(tokens.ColorDestructive))
 		return nil
 	}
-	v.state.terminal.runtime[session.ID] = &terminalRuntime{term: term}
+	v.state.terminal.runtime[session.ID] = &terminalRuntime{term: term, font: font}
 	return term
 }
 

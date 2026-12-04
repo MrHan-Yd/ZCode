@@ -37,10 +37,10 @@ func (v *View) workflowRunTimeline(c *ui.Context, palette theme.Palette, tab con
 		open := v.workflowSectionOpen(tab.ID, key, station.Visited || station.Status == contracts.WorkflowStepRunning)
 		ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 			ui.Text(c, contracts.WorkflowTimelineStatusLabel(station.Status)).
-				FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+				FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 				TextColor(palette.MustColor(workflowTimelineColor(station.Status)))
 			ui.Text(c, station.Name).Bold().
-				FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize))).
+				FontSize(float32(v.uiFontSize(tokens.UIFontBase))).
 				TextColor(palette.MustColor(tokens.ColorForeground))
 			counts := fmt.Sprintf("%d/%d 个 Actor", station.Settled, station.Total)
 			if station.UnlistedActors > 0 {
@@ -119,7 +119,7 @@ func (v *View) workflowQuestionRow(c *ui.Context, palette theme.Palette,
 		Padding(float32(tokens.Space2)).Radius(float32(tokens.RadiusMD)).
 		Background(palette.MustColor(tokens.ColorSurface)).Children(func() {
 		ui.Text(c, question.Question).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontBase))).
 			TextColor(palette.MustColor(tokens.ColorForeground))
 		if question.Context != "" {
 			v.hint(c, palette, truncateRunes(question.Context, 240))
@@ -188,7 +188,7 @@ func (v *View) workflowRunArtifactsSection(c *ui.Context, palette theme.Palette,
 		if metadata.Loaded && len(metadata.Artifacts) > 0 {
 			ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 				ui.Text(c, fmt.Sprintf("产物 · %d", len(metadata.Artifacts))).Bold().
-					FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+					FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 					TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 				ui.Column(c).Fill()
 				label := "展开"
@@ -215,7 +215,7 @@ func (v *View) workflowRunArtifactsSection(c *ui.Context, palette theme.Palette,
 	}
 	ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 		ui.Text(c, fmt.Sprintf("产物 · %d", len(artifacts))).Bold().
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 			TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 		ui.Column(c).Fill()
 		label := "展开"
@@ -244,10 +244,10 @@ func (v *View) workflowArtifactRow(c *ui.Context, palette theme.Palette, session
 	artifactID, title, kind string, version, itemCount int64) {
 	ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 		ui.Text(c, workflowArtifactKindLabel(kind)).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 			TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 		ui.Text(c, title).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontBase))).
 			TextColor(palette.MustColor(tokens.ColorForeground))
 		detail := fmt.Sprintf("v%d", version)
 		if itemCount > 0 {

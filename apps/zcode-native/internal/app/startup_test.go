@@ -51,6 +51,46 @@ func TestStartupQueueAndFlushInOrder(t *testing.T) {
 	}
 }
 
+func TestStartupShareImportQueueDeduplicatesStartupRelay(t *testing.T) {
+	startup := NewStartup()
+	var delivered []contracts.LaunchRequest
+	startup.SetLaunchDelivery(func(request contracts.LaunchRequest) { delivered = append(delivered, request) })
+	for _, request := range []contracts.LaunchRequest{
+		{Kind: contracts.LaunchImportShare, ShareCode: "abc", Source: contracts.LaunchFromDeepLink},
+		{Kind: contracts.LaunchImportShare, ShareCode: "abc", Path: "不作为分享去重key", Source: contracts.LaunchFromSecondInstance},
+		{Kind: contracts.LaunchImportShare, ShareCode: "def", Source: contracts.LaunchFromSecondInstance},
+		{Kind: contracts.LaunchOpenWorkspace, Path: "abc", Source: contracts.LaunchFromArgs},
+	} {
+		if err := startup.SubmitLaunch(request); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(delivered) != 0 {
+		t.Fatal("启动前不能交付或执行导入")
+	}
+	if err := startup.Advance(contracts.PhaseLoading); err != nil {
+		t.Fatal(err)
+	}
+	if err := startup.MarkReady(); err != nil {
+		t.Fatal(err)
+	}
+	if len(delivered) != 3 || delivered[0].ShareCode != "abc" || delivered[1].ShareCode != "def" || delivered[2].Kind != contracts.LaunchOpenWorkspace {
+		t.Fatalf("relay重复应合并，不同码和kind保留FIFO: %+v", delivered)
+	}
+	if err := startup.MarkReady(); err != nil {
+		t.Fatal(err)
+	}
+	if len(delivered) != 3 {
+		t.Fatalf("重复Ready不能重交付: %+v", delivered)
+	}
+	if err := startup.SubmitLaunch(contracts.LaunchRequest{Kind: contracts.LaunchImportShare, ShareCode: "abc"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(delivered) != 4 {
+		t.Fatal("Ready后的显式重开不得全局去重")
+	}
+}
+
 func TestStartupRejectsAfterShutdownAndFailure(t *testing.T) {
 	startup := NewStartup()
 	if err := startup.Advance(contracts.PhaseLoading); err != nil {

@@ -14,7 +14,7 @@ type TabsOptions struct {
 // Tabs 构建一排标签页，selected 为选中索引。
 func Tabs(c *ui.Context, selected *int, labels []string, opts TabsOptions) ui.Element {
 	el := ui.Tabs(c, selected, labels...).
-		FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize)))
+		FontSize(float32(fontSize(c, tokens.UIFontBase)))
 	if opts.Disabled {
 		el = el.Disabled(true)
 	}

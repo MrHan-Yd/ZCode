@@ -20,14 +20,14 @@ func (v *View) conversationTool(c *ui.Context, palette theme.Palette, sessionID 
 	open := v.expandedState(key, false)
 	ui.Row(c).FillWidth().Gap(float32(tokens.Space2)).Children(func() {
 		ui.Text(c, conversationToolStatusLabel(row.ToolStatus)).
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 			TextColor(palette.MustColor(toolStatusColor(row.ToolStatus)))
 		ui.Text(c, row.ToolName).Bold().
-			FontSize(float32(tokens.UIFontSize(tokens.UIFontBase, tokens.DefaultUIFontSize))).
+			FontSize(float32(v.uiFontSize(tokens.UIFontBase))).
 			TextColor(palette.MustColor(tokens.ColorForeground))
 		if primary := toolPrimaryText(row); primary != "" {
 			ui.Text(c, primary).
-				FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+				FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 				TextColor(palette.MustColor(tokens.ColorForegroundSubtle))
 		}
 		if duration := formatToolDuration(row); duration != "" {
@@ -94,7 +94,7 @@ func (v *View) toolInput(c *ui.Context, palette theme.Palette, row contracts.Con
 	v.hint(c, palette, "输入")
 	ui.Scroll(c).MaxHeight(160).Children(func() {
 		v.findHighlightedText(c, palette, input,
-			float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize)), tokens.ColorForeground)
+			float32(v.uiFontSize(tokens.UIFontXS)), tokens.ColorForeground)
 	})
 }
 
@@ -143,7 +143,7 @@ func (v *View) toolOutput(c *ui.Context, palette theme.Palette, row contracts.Co
 func (v *View) toolOutputText(c *ui.Context, palette theme.Palette, window toolOutputWindow) {
 	ui.Scroll(c).MaxHeight(240).Children(func() {
 		v.findHighlightedText(c, palette, window.Text,
-			float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize)), tokens.ColorForeground)
+			float32(v.uiFontSize(tokens.UIFontXS)), tokens.ColorForeground)
 	})
 	if window.Omitted > 0 || window.Truncated {
 		detail := fmt.Sprintf("已省略 %d 行", window.Omitted)
@@ -160,7 +160,7 @@ func (v *View) toolError(c *ui.Context, palette theme.Palette, toolError *contra
 		detail = toolError.Code + ": " + detail
 	}
 	ui.Text(c, "错误 · "+detail).
-		FontSize(float32(tokens.UIFontSize(tokens.UIFontXS, tokens.DefaultUIFontSize))).
+		FontSize(float32(v.uiFontSize(tokens.UIFontXS))).
 		TextColor(palette.MustColor(tokens.ColorDestructive))
 }
 
