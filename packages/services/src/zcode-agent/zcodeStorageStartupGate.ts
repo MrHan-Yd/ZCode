@@ -6,7 +6,9 @@ import {
   type DatabaseStartupErrorCode,
 } from "@zcode/shared";
 
-const FIRST_STATUS_TIMEOUT_MS = 30_000;
+// 首帧等待包含进程 spawn、Electron-as-Node 冷启动和 bundle 解析；实测高负载下
+// 可达 30.8s，旧 30s 会把随后 3s 内就绪的正常 runtime 误判为启动失败。
+const FIRST_STATUS_TIMEOUT_MS = 60_000;
 
 /** 一个 protocol client 对应一个进程代次，状态只来自该连接的合法控制帧。 */
 export class ZCodeStorageStartupGate {

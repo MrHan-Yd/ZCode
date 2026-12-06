@@ -134,6 +134,8 @@ type AgentProcessCleanupReason =
   | "manager-dispose-retry"
   | "protocol-close"
   | "request-timeout"
+  | "storage-startup-failed"
+  | "storage-startup-failed-retry"
   | "workspace-dispose"
   | "workspace-dispose-retry";
 
@@ -693,7 +695,12 @@ export class ZCodeAgentProcessManager {
     // 才能建立退出意图。首次 cleanup 原因是根因事实，后续 app quit 等幂等回收不能
     // 把已经发生的异常 protocol close 改写成 expected。
     managed.terminationIntent = {
-      kind: reason === "request-timeout" ? "watchdog_recycle" : "expected",
+      kind:
+        reason === "request-timeout" ||
+        reason === "storage-startup-failed" ||
+        reason === "storage-startup-failed-retry"
+          ? "watchdog_recycle"
+          : "expected",
       reason,
       requestedAt: Date.now(),
     };
@@ -1133,16 +1140,30 @@ export class ZCodeAgentProcessManager {
     this.ownedProcesses.add(managed);
     const publishStorage = () => {
       if (this.processesByWorkspaceKey.get(workspaceKey) !== managed) return;
-      if (client.storageStartup.isWaiting) this.clearIdleTimer(managed);
-      else if (
-        client.storageStartup.snapshot?.phase === "ready" &&
-        client.pendingOperationRequestCount === 0
-      ) {
+      const state = client.storageStartup.snapshot;
+      if (state?.phase === "failed" && state.errorCode !== "transport_closed") {
+        // 门禁终止后 client 会永久拒绝后续请求，isWaiting 又恒为 true 让空闲回收
+        // 永远不调度；不退休进程会把一次失败变成直到进程退出都无法恢复的粘滞错误
+        // （线上表现为 0.1ms 连续失败，手动重连也复用同一个坏 client）。
+        this.processesByWorkspaceKey.delete(workspaceKey);
+        this.reportRuntimeUnavailable(managed);
+        // 延后一个微任务：先让协议客户端用它收到的 failed 帧拒绝在飞请求，
+        // 否则 cleanup 里的 dispose 会抢先改写成 "client disposed"，丢掉真实错误码。
+        queueMicrotask(() => {
+          void this.cleanupManagedProcessWithRetry(
+            managed,
+            "storage-startup-failed",
+            "storage-startup-failed-retry",
+            "storage startup failure",
+          ).catch(() => undefined);
+        });
+      } else if (client.storageStartup.isWaiting) this.clearIdleTimer(managed);
+      else if (state?.phase === "ready" && client.pendingOperationRequestCount === 0) {
         this.scheduleIdleReclaim(workspaceKey, managed);
       }
       this.storageStartupEmitter.fire({
         workspaceKey,
-        snapshot: { generation: runtimeGeneration, state: client.storageStartup.snapshot ?? null },
+        snapshot: { generation: runtimeGeneration, state: state ?? null },
       });
     };
     client.storageStartup.onDidChange(publishStorage);
