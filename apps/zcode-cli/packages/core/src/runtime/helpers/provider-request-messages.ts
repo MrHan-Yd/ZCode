@@ -23,6 +23,7 @@ import {
   wrapSystemReminderForSource,
   type SystemReminderSource,
 } from "../../system-reminder/source.js";
+import { repairDanglingToolCalls } from "../../agent/tool-call-pairing.js";
 
 export interface ProviderRequestMessageProjectionResult {
   messages: ModelInputMessage[];
@@ -33,6 +34,7 @@ export interface ProviderRequestMessageProjectionResult {
     latestRealUserMessageIndex?: number;
     strippedRuntimeMetaCount: number;
     cacheControlIndex?: number;
+    repairedToolCallCount?: number;
   };
 }
 
@@ -60,10 +62,14 @@ export function buildProviderRequestMessages(input: {
     ? projectMidConversationSystemEntries(reorderResult.entries, origins)
     : { entries: reorderResult.entries };
   const projectedEntries = moveLegacySystemRemindersAfterToolResultRun(midSystemProjection.entries);
+  // 最后防线：写入失败/用户停止可能让历史留下没有结果的 tool call，AI SDK 会在本地
+  // 校验阶段抛 AI_MissingToolResultsError。这里在渲染前按冷恢复同一语义补齐 error result。
+  const pairingRepair = repairDanglingToolCalls(projectedEntries);
+  const requestEntries = pairingRepair.entries;
   // media-budget 在 provider-clean messages 上运行，必须在剥离 metadata 前记录
   // latest real user 的 projection 后索引，避免用户 literal system-reminder 被误当成 meta。
-  const latestRealUserMessageIndex = findLatestRealUserEntryIndex(projectedEntries, origins);
-  const renderedMessages = projectedEntries.map(renderProjectedEntryToModelMessage);
+  const latestRealUserMessageIndex = findLatestRealUserEntryIndex(requestEntries, origins);
+  const renderedMessages = requestEntries.map(renderProjectedEntryToModelMessage);
   const mergeResult = ENABLE_MCS_ADJACENT_USER_MERGE
     ? mergeAdjacentUserMessages(renderedMessages)
     : skipAdjacentUserMessageMerge(renderedMessages);
@@ -71,7 +77,7 @@ export function buildProviderRequestMessages(input: {
   const sourceEntries: Array<RuntimeMessageEntry | undefined> = [];
   for (const [projectedIndex, mergedIndex] of mergeResult.indexMap.entries()) {
     if (sourceEntries[mergedIndex] !== undefined) continue;
-    const entry = projectedEntries[projectedIndex];
+    const entry = requestEntries[projectedIndex];
     if (entry) sourceEntries[mergedIndex] = origins.representative(entry);
   }
   const finalLatestRealUserMessageIndex =
@@ -94,6 +100,9 @@ export function buildProviderRequestMessages(input: {
         : {}),
       strippedRuntimeMetaCount: input.entries.filter((entry) => entry.metadata).length,
       ...(cacheControlIndex !== undefined ? { cacheControlIndex } : {}),
+      ...(pairingRepair.repairedCount > 0
+        ? { repairedToolCallCount: pairingRepair.repairedCount }
+        : {}),
     },
   };
 }

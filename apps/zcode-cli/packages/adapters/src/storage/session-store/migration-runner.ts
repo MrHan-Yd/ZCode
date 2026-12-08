@@ -6,13 +6,13 @@ import {
 } from "@zcode/shared";
 import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
+import { isSqliteBusyError } from "./busy-retry.js";
 import { SqliteSessionMigrationError } from "./errors.js";
 import { SQLITE_MIGRATIONS } from "./migrations.js";
 import type { SchemaMigrationRow } from "./rows.js";
 
 export const DEFAULT_SQLITE_STARTUP_LOCK_TIMEOUT_MS = 5_000;
 
-const SQLITE_BUSY = 5;
 const WAL_RETRY_INITIAL_DELAY_MS = 10;
 const WAL_RETRY_MAX_DELAY_MS = 200;
 const waitBuffer = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT));
@@ -228,16 +228,6 @@ function* migrationSteps(
       }
     }
   }
-}
-
-function isSqliteBusyError(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "errcode" in error &&
-    typeof error.errcode === "number" &&
-    (error.errcode & 0xff) === SQLITE_BUSY
-  );
 }
 
 function isMemoryJournalMode(dbPath: string, journalMode: string): boolean {

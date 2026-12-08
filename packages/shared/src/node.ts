@@ -6,6 +6,10 @@
 export { acquireFileLock } from "./node/atomicFileLock.js";
 export { scanOfficialPluginCacheRoots } from "./node/officialPluginCache.js";
 export {
+  isSubagentLockDirectoryName,
+  listSubagentMarkdownFiles,
+} from "./node/subagentMarkdownFiles.js";
+export {
   migrateUserSubagentMarkdown,
   migrateSubagentStateFile,
 } from "./node/subagentMarkdownMigration.js";

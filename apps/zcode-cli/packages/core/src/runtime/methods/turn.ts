@@ -21,6 +21,7 @@ import type {
   QueryId,
   SessionEvent,
   SessionGoal,
+  TraceContext,
   TurnState,
 } from "../deps.js";
 import {
@@ -64,6 +65,7 @@ import { appendBrowserTurnScreenshot } from "./browser-turn-screenshot.js";
 import { clearBrowserTurnState } from "../../repl/browser-turn-state.js";
 import { applySubmissionExecutionState, createTurnModel } from "./turn-model.js";
 import { rebuildContextPrefix } from "./context-refresh.js";
+import { repairDanglingToolCalls } from "../../agent/tool-call-pairing.js";
 
 const TARGET_RUN_HEARTBEAT_MS = 15_000;
 
@@ -729,6 +731,9 @@ export async function executeTurnCommand(
         return result;
       } catch (error) {
         turnFailureHandled = true;
+        // 写入失败/用户停止可能让 assistant 的 tool call 没有结果。实时内存历史过去
+        // 不走冷恢复的修补路径，下一次请求会被 AI SDK 以 AI_MissingToolResultsError 拒绝。
+        repairLiveToolCallHistory(this, turnTraceContext);
         const coreError = createTurnFailureError(error, turnAbortSignal, "Turn execution failed");
         const preserveQueueAutoDrainOnCancel =
           coreError.type === CoreErrorType.TurnCancelled &&
@@ -857,6 +862,23 @@ export async function executeTurnCommand(
         turnId: String(turnId),
       });
     }
+  });
+}
+
+function repairLiveToolCallHistory(
+  runtime: AgentRuntimeInternal,
+  traceContext: TraceContext,
+): void {
+  const repaired = repairDanglingToolCalls(runtime.messageHistory.borrowReadOnlyRuntimeEntries());
+  if (repaired.repairedCount === 0) return;
+  runtime.messageHistory.replaceMessages(repaired.entries);
+  runtime.messageHistory.setCacheMiss();
+  runtime.logger?.warn("Closed dangling tool calls after turn failure", {
+    ...traceContextToLogContext(traceContext),
+    event: "turn.tool_pairing.repaired",
+    module: "core.runtime",
+    repairedToolCallCount: repaired.repairedCount,
+    status: "failed",
   });
 }
 

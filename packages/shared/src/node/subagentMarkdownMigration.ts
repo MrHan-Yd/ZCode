@@ -4,6 +4,7 @@ import { basename, dirname, join } from "node:path";
 import { migrateSubagentMarkdownProvider } from "../subagent-markdown-selection.js";
 import { importSubagentStateSelections } from "../subagent-state-migration.js";
 import { withFileLock } from "./privateFilePersistence.js";
+import { isSubagentLockDirectoryName } from "./subagentMarkdownFiles.js";
 
 interface SubagentMarkdownMigrationResult {
   migrated: string[];
@@ -77,7 +78,8 @@ export async function migrateUserSubagentMarkdown(
       if (!rootStat.isDirectory()) return;
       for (const entry of await readdir(directory, { withFileTypes: true })) {
         const path = join(directory, entry.name);
-        if (entry.isDirectory()) await visit(path);
+        // 迁移自身会为每个 md 建 `<file>.md.lock` 目录；并发释放时不是内容目录。
+        if (entry.isDirectory() && !isSubagentLockDirectoryName(entry.name)) await visit(path);
         else if (entry.isFile() && /\.(md|markdown)$/iu.test(entry.name)) {
           try {
             if (await migrateFile(path, migrateSubagentMarkdownProvider))

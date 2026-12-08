@@ -101,3 +101,31 @@ test("内置角色模型覆盖可设置、可清除，且不互相影响", async
     await rm(homeDir, { recursive: true, force: true });
   }
 });
+
+test("目录列表忽略遗留的 agent 锁目录，也不报扫描失败", async () => {
+  const homeDir = await mkdtemp(join(tmpdir(), "zcode-subagents-"));
+  try {
+    const agentsDir = join(homeDir, ".zcode", "agents");
+    const lockDir = join(agentsDir, "code-diagnostician.md.lock");
+    await mkdir(lockDir, { recursive: true });
+    // 遗留锁目录可能带 owner 元数据；扫描既不能把它当 agent，也不能进入后失败。
+    await writeFile(join(lockDir, "owner-1-2-abc.json"), "{}");
+    await writeFile(
+      join(agentsDir, "code-diagnostician.md"),
+      ["---", "name: code-diagnostician", "description: fixture", "---", "Prompt"].join("\n"),
+    );
+
+    const service = createSubagentsService({ homeDir });
+    const result = await service.list({
+      workspacePath: join(homeDir, "workspace"),
+      mode: "allRuntimeScopes",
+    });
+
+    const matches = result.agents.filter((agent) => agent.name === "code-diagnostician");
+    assert.equal(matches.length, 1);
+    assert.equal(matches[0]?.source, "user");
+    assert.deepEqual(result.diagnostics, []);
+  } finally {
+    await rm(homeDir, { recursive: true, force: true });
+  }
+});

@@ -1,6 +1,10 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { migrateUserSubagentMarkdown, migrateSubagentStateFile } from "@zcode/shared/node";
+import {
+  listSubagentMarkdownFiles,
+  migrateUserSubagentMarkdown,
+  migrateSubagentStateFile,
+} from "@zcode/shared/node";
 import {
   parseAgentProfileFromMarkdown,
   type AgentProfile,
@@ -73,7 +77,7 @@ export async function loadZCodeAgentProfiles(
   const profiles: AgentProfile[] = [];
 
   for (const root of roots) {
-    for (const filePath of listMarkdownFiles(root.path)) {
+    for (const filePath of await listSubagentMarkdownFiles(root.path)) {
       const content = readFileSync(filePath, "utf8");
       const result = parseAgentProfileFromMarkdown({
         content,
@@ -318,22 +322,4 @@ function isDisabledUserProfile(
       source: "user",
     }),
   );
-}
-
-function listMarkdownFiles(root: string): string[] {
-  if (!existsSync(root)) return [];
-  if (!statSync(root).isDirectory()) return [];
-
-  const result: string[] = [];
-  for (const entry of readdirSync(root, { withFileTypes: true })) {
-    const path = join(root, entry.name);
-    if (entry.isDirectory()) {
-      result.push(...listMarkdownFiles(path));
-      continue;
-    }
-    if (entry.isFile() && /\.(md|markdown)$/iu.test(entry.name)) {
-      result.push(path);
-    }
-  }
-  return result.sort((left, right) => left.localeCompare(right));
 }

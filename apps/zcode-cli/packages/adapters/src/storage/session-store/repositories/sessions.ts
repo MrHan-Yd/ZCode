@@ -336,10 +336,17 @@ export async function clearRevert(db: DatabaseSync, sessionID: SessionId): Promi
   });
 }
 
+/**
+ * 1s 节流：一个 turn 内会连续保存几十到上千个 part，过去每个 part 都重写同一行 session，
+ * 既放大 WAL 也反复写同一个热点页。会话列表的「最近活动」只需要秒级精度，这里只在
+ * 时间前进至少 1s 时才更新；更早的时间不会把 time_updated 回退。
+ */
+const SESSION_TOUCH_MIN_INTERVAL_MS = 1_000;
+
 export function touchSession(db: DatabaseSync, sessionID: SessionId, timeUpdated: number): void {
   db
-    .prepare("update session set time_updated = max(time_updated, ?) where id = ?")
-    .run(timeUpdated, sessionID);
+    .prepare("update session set time_updated = ? where id = ? and time_updated <= ?")
+    .run(timeUpdated, sessionID, timeUpdated - SESSION_TOUCH_MIN_INTERVAL_MS);
 }
 
 function normalizeSessionTaskTypes(taskTypes: readonly SessionTaskType[] | undefined): string[] {

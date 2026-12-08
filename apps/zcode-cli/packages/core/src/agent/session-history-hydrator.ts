@@ -53,8 +53,7 @@ import {
   providerOptionsFromReasoningMetadata,
   toolCallPart,
 } from "./assistant-part-replay.js";
-
-const INTERRUPTED_TOOL_RESULT = "[Tool execution was interrupted before resume]";
+import { INTERRUPTED_TOOL_RESULT_TEXT } from "./tool-call-pairing.js";
 
 export interface SessionHistoryHydrationResult {
   appliedMessageCount: number;
@@ -195,7 +194,12 @@ export async function hydrateMessageHistoryFromSession(input: {
       }
 
       interruptedToolCount++;
-      input.history.addToolResult(part.callID, providerToolName, INTERRUPTED_TOOL_RESULT, false);
+      input.history.addToolResult(
+        part.callID,
+        providerToolName,
+        INTERRUPTED_TOOL_RESULT_TEXT,
+        false,
+      );
     }
   }
 

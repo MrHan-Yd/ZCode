@@ -16,7 +16,11 @@
     "test/gemini*.test.ts",
     "test/geminiTestSupport.ts",
     "test/legacyProviderReplay.test.ts",
-    "test/signatureRepairRetry.test.ts"
+    "test/signatureRepairRetry.test.ts",
+    "test/failure-classifier.test.ts",
+    "test/sessionStoreBusyRetry.test.ts",
+    "test/sessionStoreCompatibility.test.ts",
+    "test/sessionStorePerformanceTuning.test.ts"
   ],
   "exclude": ["node_modules", "dist"]
 }

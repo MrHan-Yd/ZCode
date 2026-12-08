@@ -88,6 +88,20 @@ export function classifyModelFailure(
   const headers = getResponseHeaders(unwrapped);
   const retryAfterMs = parseRetryAfterMs(headers);
 
+  // AI SDK 在把历史转成 provider prompt 时做本地配对校验；命中说明历史里有 tool call
+  // 没有 result（写入失败或用户停止留下的半截消息），请求根本没发出，与模型无关。
+  if (isMissingToolResultsError(unwrapped)) {
+    return {
+      code: ModelErrorCode.InvalidModelRequest,
+      message:
+        "Conversation history contains tool calls without results; the model request was not sent.",
+      reason: ModelFailureReasonValue.InvalidRequest,
+      retryReason: ModelRetryReasonValue.NetworkError,
+      retryable: false,
+      statusCode,
+    };
+  }
+
   if (code === ModelErrorCode.InvalidModelResponse) {
     return {
       code: ModelErrorCode.InvalidModelResponse,
@@ -307,6 +321,16 @@ export function classifyModelFailure(
 
 export function isRetryableFailure(failure: ClassifiedModelFailure): boolean {
   return failure.retryable && failure.reason !== ModelFailureReasonValue.Cancelled;
+}
+
+function isMissingToolResultsError(error: unknown): boolean {
+  // AI SDK 的 MissingToolResultsError 带固定 name（AI_MissingToolResultsError），
+  // 不依赖 "ai" 包实例身份，避免 adapter 与 SDK 版本绑定。
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    (error as { name?: unknown }).name === "AI_MissingToolResultsError"
+  );
 }
 
 function classifyProviderBusinessFailureFromApiCallBody(

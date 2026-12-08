@@ -1,5 +1,6 @@
 import { readFile, readdir } from "node:fs/promises";
 import { join, relative } from "node:path";
+import { listSubagentMarkdownFiles } from "@zcode/shared/node";
 import { getAppConfigDir } from "../paths.js";
 import { createConfigSyncMetadataStore } from "../config-sync/metadata.js";
 import { resolveConfigSyncScope, scopeBackupDirName } from "../config-sync/scope.js";
@@ -116,17 +117,7 @@ export function resolveSubagentAgentsRoot(
 
 /** 子目录里的 md 不参与同步（嵌套结构随仓库版本化），但要在状态里报出来。 */
 async function collectNestedAgentFiles(rootPath: string, dirPath: string): Promise<string[]> {
-  const result: string[] = [];
-  const entries = await readdir(dirPath, { withFileTypes: true }).catch(() => []);
-  for (const entry of entries) {
-    const entryPath = join(dirPath, entry.name);
-    if (entry.isDirectory()) {
-      result.push(...(await collectNestedAgentFiles(rootPath, entryPath)));
-      continue;
-    }
-    if (entry.isFile() && AGENT_FILE_PATTERN.test(entry.name)) {
-      result.push(relative(rootPath, entryPath));
-    }
-  }
-  return result;
+  // 扫描器跳过 `<agent>.md.lock` 锁目录，并容忍目录在扫描期间被并发释放。
+  const files = await listSubagentMarkdownFiles(dirPath);
+  return files.map((path) => relative(rootPath, path));
 }

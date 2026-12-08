@@ -1,5 +1,5 @@
 /* eslint-disable max-lines */
-import { access, lstat, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import {
   BUILT_IN_SUBAGENT_DEFINITIONS,
@@ -49,6 +49,7 @@ import { atomicWriteText } from "#src/fs/atomicFileUtils.js";
 import {
   migrateUserSubagentMarkdown,
   migrateSubagentStateFile,
+  listSubagentMarkdownFiles,
   scanOfficialPluginCacheRoots,
 } from "@zcode/shared/node";
 import { createServiceLogger } from "#src/logger/serviceLogger.js";
@@ -214,7 +215,7 @@ async function discoverFileAgents(params: {
 
   const agents: AgentSummary[] = [];
   for (const root of roots) {
-    for (const agentPath of await collectAgentMarkdownPaths(root.rootPath)) {
+    for (const agentPath of await listSubagentMarkdownFiles(root.rootPath)) {
       try {
         const markdown = await readFile(agentPath, "utf-8");
         const parsed = parseSubagentMarkdown({
@@ -243,31 +244,6 @@ async function discoverFileAgents(params: {
   }
 
   return agents;
-}
-
-async function collectAgentMarkdownPaths(rootPath: string): Promise<string[]> {
-  if (!(await exists(rootPath))) {
-    return [];
-  }
-
-  const rootStat = await lstat(rootPath).catch(() => undefined);
-  if (!rootStat?.isDirectory()) {
-    return [];
-  }
-
-  const result: string[] = [];
-  const entries = await readdir(rootPath, { withFileTypes: true });
-  for (const entry of entries) {
-    const entryPath = join(rootPath, entry.name);
-    if (entry.isDirectory()) {
-      result.push(...(await collectAgentMarkdownPaths(entryPath)));
-      continue;
-    }
-    if (entry.isFile() && /\.(md|markdown)$/iu.test(entry.name)) {
-      result.push(entryPath);
-    }
-  }
-  return result.sort((left, right) => left.localeCompare(right));
 }
 
 function resolveCapabilities(options?: SubagentsServiceOptions): AgentsCapability {
@@ -490,7 +466,7 @@ function isInstalledPluginRecord(value: unknown): value is InstalledPluginRecord
 async function collectPluginAgentMarkdownPaths(rootPath: string): Promise<string[]> {
   const manifest = await readPluginManifest(rootPath);
   const roots = collectPluginAgentRoots(rootPath, manifest?.agents);
-  const paths = await Promise.all(roots.map((root) => collectAgentMarkdownPaths(root)));
+  const paths = await Promise.all(roots.map((root) => listSubagentMarkdownFiles(root)));
   return paths.flat().sort((left, right) => left.localeCompare(right));
 }
 

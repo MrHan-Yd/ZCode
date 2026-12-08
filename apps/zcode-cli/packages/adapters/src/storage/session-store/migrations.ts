@@ -935,8 +935,14 @@ export const SQLITE_MIGRATIONS: readonly SqliteMigration[] = [
     id: "0024_model_request_logs",
     sql: MODEL_REQUEST_LOGS_MIGRATION_SQL,
   },
+  {
+    appVersion: "0.16.5",
+    id: "0025_part_index_cleanup",
+    sql: PART_INDEX_CLEANUP_MIGRATION_SQL,
+  },
 ];
 import { OFFICIAL_GLM_SELECTION_MIGRATION_SQL } from "./migrations/0021-official-glm-selection.js";
 import { BACKFILLED_SESSION_REASONING_MIGRATION_SQL } from "./migrations/0022-backfilled-session-reasoning.js";
 import { USAGE_STATS_COVERING_INDEX_MIGRATION_SQL } from "./migrations/0023-usage-stats-covering-indexes.js";
 import { MODEL_REQUEST_LOGS_MIGRATION_SQL } from "./migrations/0024-model-request-logs.js";
+import { PART_INDEX_CLEANUP_MIGRATION_SQL } from "./migrations/0025-part-index-cleanup.js";

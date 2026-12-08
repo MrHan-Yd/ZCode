@@ -13,6 +13,8 @@ export interface SqliteSessionStoreOptions {
   forkCommitFaultAt?: ForkCommitFaultStage;
   /** 仅供启动锁等待边界测试；生产调用使用默认值。 */
   startupLockTimeoutMs?: number;
+  /** 仅供写锁重试预算边界测试；生产调用使用默认值。 */
+  writeRetryBudgetMs?: number;
 }
 
 export interface SessionStoreDebugCounts {
