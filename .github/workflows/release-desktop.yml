@@ -207,6 +207,9 @@ jobs:
           name: ZCode ${{ github.event.inputs.tag || github.ref_name }}
           # 推 tag 直接公开。安装包未签名，若要先人工验证再公开，改回 draft: true。
           draft: false
+          # 更新简介取自上一个 Release 到本 tag 之间的提交；客户端「更新说明」直接读取
+          # Release body，手工留空会让用户看不到本次更新内容。
+          generate_release_notes: true
           # 客户端的「检查更新」直接读 Release 里的 latest*.yml，*.blockmap 供差分下载。
           # 漏发 latest*.yml 会让更新检查报 ERR_UPDATER_CHANNEL_FILE_NOT_FOUND。
           # latest*.yml 里的下载地址由客户端按 tag + 文件名重建，与发版地址无关。
