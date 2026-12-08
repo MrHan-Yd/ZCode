@@ -1,5 +1,24 @@
 # Changelog
 
+## [4.1.4](https://github.com/MrHan-Yd/ZCode/compare/v4.1.3...v4.1.4) (2026-12-08)
+
+### Features
+
+* **runtime:** 增加未完成任务自动续跑与暂停状态 ([cf6166d](https://github.com/MrHan-Yd/ZCode/commit/cf6166d9d904adc520ab77f06d83fa84dfb242d9))
+  * 本轮计划仍有未完成项时自动续跑，最多 5 次；达到上限后由状态面板显示「本轮暂停」
+  * Plan 模式、后台任务仍在运行、子智能体/工作流子会话不受续跑契约约束
+
+### Bug Fixes
+
+* **session-store:** 降低 SQLite 写入锁竞争并完善请求校验 ([152e113](https://github.com/MrHan-Yd/ZCode/commit/152e1137fc1eb246abec773666038e73a4e9d9ff))
+  * 修复 `database is locked` 导致会话中断、切换模型仍报错、需要重开会话的问题
+  * 写入遇到 SQLITE_BUSY 时有界重试；悬空工具调用在请求投影和实时历史中自动闭合
+  * 大库连接参数调优（页缓存、mmap、NORMAL 同步）、清理冗余索引、会话时间戳写入节流
+* **zcode-agent:** 存储启动失败后回收 runtime 并放宽首帧超时 ([7a1bcb8](https://github.com/MrHan-Yd/ZCode/commit/7a1bcb8ecce4112c11153d7bf70d16fed5edcf27))
+  * 存储启动失败后立即退休该 runtime，再次连接会重新拉起进程，不再复用坏连接
+  * 首帧等待由 30s 放宽到 60s，避免高负载下正常启动被误判为失败
+* **ui:** 修正会话底部停靠区堆叠顺序 ([8593526](https://github.com/MrHan-Yd/ZCode/commit/8593526ffacd9173eb87f9871f79401fb6b26a1e))
+
 ## [4.1.3](https://github.com/MrHan-Yd/ZCode/compare/v4.1.2...v4.1.3) (2026-11-27)
 
 ### Bug Fixes
