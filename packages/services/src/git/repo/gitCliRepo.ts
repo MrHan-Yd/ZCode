@@ -2,6 +2,7 @@
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, resolve, sep } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import type {
   GitBranchMutationAction,
   GitBranchMutationIssue,
@@ -21,6 +22,7 @@ import type {
 import { createServiceLogger } from "#src/logger/serviceLogger.js";
 import {
   DEFAULT_GIT_COMMAND_TIMEOUT_MS,
+  DEFAULT_GIT_COMMIT_TIMEOUT_MS,
   DEFAULT_GIT_DIFF_BYTES,
   DEFAULT_GIT_DIFF_TIMEOUT_MS,
   DEFAULT_GIT_OUTPUT_BYTES,
@@ -43,6 +45,7 @@ import {
 } from "./gitPullHelpers.js";
 import {
   createGitCommandProvider,
+  type GitCommandExecutionResult,
   type GitCommandProvider,
 } from "../providers/gitCommandProvider.js";
 import {
@@ -128,6 +131,43 @@ const GIT_OPERATION_MARKERS = [
 ] as const;
 
 const log = createServiceLogger("git-repo");
+
+// 临时 index 目录清理是 best-effort：只对「文件仍被占用」这类瞬时错误做短暂重试。
+// 清理失败绝不能向上抛，否则会覆盖提交本身的结果或错误
+// （事故里 finally 的 EBUSY 覆盖了真实提交结果，见 specs/git-commit-timeout-recovery.md）。
+const TEMP_INDEX_CLEANUP_RETRY_DELAYS_MS = [50, 100, 200, 400, 800, 1600] as const;
+
+function getErrorCode(error: unknown): string | undefined {
+  return typeof error === "object" && error !== null
+    ? (error as NodeJS.ErrnoException).code
+    : undefined;
+}
+
+function isRetryableTempIndexCleanupError(error: unknown): boolean {
+  const code = getErrorCode(error);
+  return code === "EBUSY" || code === "EPERM" || code === "EACCES" || code === "ENOTEMPTY";
+}
+
+async function removeTempIndexDir(dir: string): Promise<void> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await rm(dir, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      const retryDelay = TEMP_INDEX_CLEANUP_RETRY_DELAYS_MS[attempt];
+      if (!isRetryableTempIndexCleanupError(error) || retryDelay === undefined) {
+        // 清理失败只影响临时目录是否残留，不改变本次提交的结果或错误。
+        log.warn(
+          undefined,
+          `git temp index cleanup failed dir=${dir} code=${getErrorCode(error) ?? "unknown"}`,
+        );
+        return;
+      }
+
+      await sleep(retryDelay);
+    }
+  }
+}
 
 function normalizeWatchPath(path: string): string {
   const trimmed = path.trim();
@@ -624,6 +664,67 @@ export function createGitCliRepo(options?: { commandProvider?: GitCommandProvide
 
     const oid = result.stdout.trim();
     return oid.length > 0 ? oid : null;
+  }
+
+  /**
+   * `git commit` 超时不等于失败：命令可能在超时之后才真正落库。
+   * Windows 上强杀并不一定可靠，helper / filter 进程可能拖住句柄，git 仍继续执行；
+   * 此时若把超时直接报成失败，用户会重试并撞上真实仓库里残留的 `index.lock`。
+   * 因此以 HEAD 是否前移作为「是否落库」的唯一事实来源：在有限窗口内轮询，
+   * 一旦 HEAD 变化就视为本次提交成功；窗口结束仍无变化才抛原始超时错误。
+   */
+  async function ensureCommitCommandSucceeded(
+    label: string,
+    result: GitCommandExecutionResult,
+    resolution: GitResolvedRepository,
+    headBefore: string | null,
+  ): Promise<void> {
+    if (!result.timedOut) {
+      ensureGitCommandSucceeded(label, result);
+      return;
+    }
+
+    const pollWindowMs = 30_000;
+    const pollIntervalMs = 1_000;
+    const deadline = Date.now() + pollWindowMs;
+
+    for (;;) {
+      const headAfter = await readVerifiedHeadOid(resolution);
+      // 旧 HEAD 为 null（unborn HEAD / 首次提交）时，能读到任意 oid 就说明提交已落库。
+      if (headAfter !== null && headAfter !== headBefore) {
+        const timeoutMs = result.timeoutMs ?? result.durationMs;
+        const details = [`elapsed=${result.durationMs}ms`];
+        if (result.timeoutElapsedMs !== undefined) {
+          details.push(`killAt=${result.timeoutElapsedMs}ms`);
+        }
+        if (result.timeoutCloseDelayMs !== undefined) {
+          details.push(`cleanup=${result.timeoutCloseDelayMs}ms`);
+        }
+        if (result.forceKillAttempted) {
+          details.push("forceKill=true");
+        }
+        if (result.orphaned) {
+          details.push("orphaned=true");
+        }
+
+        // 保留原始超时遥测，便于区分「超时后成功」与正常完成的提交。
+        log.warn(
+          undefined,
+          `${label} timed out after ${timeoutMs}ms (${details.join(", ")}) but HEAD advanced before=${
+            headBefore ?? "<none>"
+          } after=${headAfter}; treating commit as succeeded`,
+        );
+        return;
+      }
+
+      if (Date.now() >= deadline) {
+        break;
+      }
+
+      await sleep(pollIntervalMs);
+    }
+
+    ensureGitCommandSucceeded(label, result);
   }
 
   /** 拉取量只是展示信息：统计失败时返回 null，绝不能把已经成功的拉取报成失败。 */
@@ -1516,10 +1617,17 @@ export function createGitCliRepo(options?: { commandProvider?: GitCommandProvide
             cwd: resolution.repoRoot,
             args: ["commit", "-m", trimmedMessage],
             env: tempIndexEnv,
-            timeoutMs: DEFAULT_GIT_COMMAND_TIMEOUT_MS,
+            // 提交是显式用户动作，可能被 hook / 杀软 / 大仓库对象写入拖长；
+            // 沿用通用 15s 会把仍在正常执行的提交误判为失败并留下 index.lock。
+            timeoutMs: DEFAULT_GIT_COMMIT_TIMEOUT_MS,
             maxOutputBytes: DEFAULT_GIT_OUTPUT_BYTES,
           });
-          ensureGitCommandSucceeded("git commit selected staged paths", scopedCommitResult);
+          await ensureCommitCommandSucceeded(
+            "git commit selected staged paths",
+            scopedCommitResult,
+            resolution,
+            parentHash,
+          );
 
           const hashResult = await commandProvider.run({
             cwd: resolution.repoRoot,
@@ -1540,20 +1648,23 @@ export function createGitCliRepo(options?: { commandProvider?: GitCommandProvide
           invalidate(workspacePath);
           return { commitHash };
         } finally {
-          await rm(tempIndexDir, { recursive: true, force: true });
+          await removeTempIndexDir(tempIndexDir);
         }
       }
 
+      const headBefore = await readVerifiedHeadOid(resolution);
       const commitResult = await commandProvider.run({
         cwd: resolution.repoRoot,
         args:
           repoPaths.length > 0
             ? ["commit", "-m", trimmedMessage, "--", ...repoPaths]
             : ["commit", "-m", trimmedMessage],
-        timeoutMs: DEFAULT_GIT_COMMAND_TIMEOUT_MS,
+        // 提交是显式用户动作，可能被 hook / 杀软 / 大仓库对象写入拖长；
+        // 沿用通用 15s 会把仍在正常执行的提交误判为失败并留下 index.lock。
+        timeoutMs: DEFAULT_GIT_COMMIT_TIMEOUT_MS,
         maxOutputBytes: DEFAULT_GIT_OUTPUT_BYTES,
       });
-      ensureGitCommandSucceeded("git commit", commitResult);
+      await ensureCommitCommandSucceeded("git commit", commitResult, resolution, headBefore);
       invalidate(workspacePath);
 
       const hashResult = await commandProvider.run({

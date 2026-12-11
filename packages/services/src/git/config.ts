@@ -2,6 +2,10 @@ import { join } from "node:path";
 
 export const DEFAULT_GIT_DISCOVERY_TIMEOUT_MS = 3_000;
 export const DEFAULT_GIT_COMMAND_TIMEOUT_MS = 15_000;
+// `git commit` 是显式用户动作，可能被仓库 hook、杀软扫描或大仓库对象写入拖长；
+// 通用 15s 超时会把仍在正常执行的提交误判为失败，并在 Windows 上留下 index.lock。
+// 与 push/pull 保持一致，单独放宽到 10 分钟。
+export const DEFAULT_GIT_COMMIT_TIMEOUT_MS = 10 * 60_000;
 // `git push` 可能会被仓库的 pre-push hook 阻塞较长时间（例如执行 `pnpm test`）。
 // 继续沿用普通 Git 命令的 15s 超时会把显式 push 误判成失败，因此单独放宽 push 超时。
 export const DEFAULT_GIT_PUSH_TIMEOUT_MS = 10 * 60_000;
