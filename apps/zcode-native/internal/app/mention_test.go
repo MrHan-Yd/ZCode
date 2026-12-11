@@ -224,3 +224,44 @@ func TestWorkbenchMentionCatalogCommandsAndSessions(t *testing.T) {
 		t.Fatalf("未接入目录应返回空候选: %v %v %+v", err, loading, unsupported)
 	}
 }
+
+func TestMentionControllerInvalidateAllRefetches(t *testing.T) {
+	catalog := &fakeMentionCatalog{items: map[contracts.MentionCategory][]contracts.MentionCandidate{
+		contracts.MentionCategorySessions: {contracts.CandidateFromTask(contracts.TaskListItem{
+			TaskMeta: contracts.TaskMeta{TaskID: "sess_1", Title: "修复登录", WorkspacePath: "/tmp/demo"},
+		})},
+	}}
+	controller := NewMentionController(nil, catalog, nil)
+	defer controller.Close()
+	query := MentionQuery{Scope: mentionTestScope("/tmp/demo", ""), Trigger: contracts.MentionTriggerSession}
+	controller.QueryAsync(query)
+	waitMentionView(t, controller, query, func(view MentionView) bool { return view.HasResult })
+
+	catalog.mu.Lock()
+	before := catalog.calls
+	catalog.mu.Unlock()
+	controller.InvalidateAll()
+	controller.QueryAsync(query)
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		catalog.mu.Lock()
+		calls := catalog.calls
+		catalog.mu.Unlock()
+		if calls > before {
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
+	t.Fatalf("InvalidateAll 后应重新查询: before=%d", before)
+}
+
+func TestMentionControllerInvalidateAllWithoutEntries(t *testing.T) {
+	var nilController *MentionController
+	nilController.InvalidateAll()
+	controller := NewMentionController(nil, nil, nil)
+	defer controller.Close()
+	controller.InvalidateAll()
+	// 关闭后调用也必须安全。
+	controller.Close()
+	controller.InvalidateAll()
+}

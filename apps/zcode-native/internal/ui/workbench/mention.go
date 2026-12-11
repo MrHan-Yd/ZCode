@@ -28,6 +28,12 @@ type mentionViewState struct {
 	focusDraft bool
 	menuOpen   bool
 	pending    *pendingMention
+	// promptPending 是 ND37 提示词候选的异步正文插入；只替换 token，不发送。
+	promptPending *pendingPromptInsert
+	// promptError 是正文 Fetch 失败时下帧展示的 composer 提示。
+	promptError string
+	// promptReady 跟踪提示词摘要是否已由控制器加载，用于让首次空缓存重新发现。
+	promptReady bool
 }
 
 type pendingMention struct {
@@ -67,6 +73,18 @@ func (v *View) refreshMention(scope contracts.DraftScope, text string, caret int
 		return
 	}
 	query := app.MentionQuery{Scope: scope, Trigger: token.Trigger, Query: token.Query}
+	if token.Trigger == contracts.MentionTriggerPrompt && v.deps.Prompts != nil {
+		// prompts 分组依赖摘要缓存；若首次查询发生在列表加载前，加载完成后再发现一次。
+		v.deps.Prompts.EnsureLoaded(false)
+		snapshot := v.deps.Prompts.Snapshot()
+		ready := snapshot.Loaded && !snapshot.Loading
+		if ready && !state.promptReady {
+			state.promptReady = true
+			v.deps.Mentions.Refresh(query)
+		} else if !ready {
+			state.promptReady = false
+		}
+	}
 	signature := query.Key()
 	if signature != state.signature {
 		state.signature = signature
@@ -124,12 +142,19 @@ func (v *View) mentionKey(key ui.TextKey) bool {
 }
 
 // acceptMention 只替换当前 token 与匹配尾部，并记录结构化引用；实际写入由下一帧 pending 应用。
+// 提示词候选不调用 InsertionText：正文由 PromptLibraryController.Fetch(insert) 异步补齐。
 func (v *View) acceptMention(candidate contracts.MentionCandidate) {
 	state := &v.state.mention
 	if state.token == nil {
 		return
 	}
+	// 新选择会取代尚未返回的提示词插入，避免迟到的正文覆盖新 token。
+	state.promptPending = nil
 	text := v.state.mention.lastText
+	if candidate.Category == contracts.MentionCategoryPrompts {
+		v.acceptPromptMention(candidate, text)
+		return
+	}
 	end := contracts.MentionReplacementEnd(text, *state.token, []string{
 		candidate.Label, candidate.Value, candidate.Markdown,
 	})
@@ -141,13 +166,7 @@ func (v *View) acceptMention(candidate contracts.MentionCandidate) {
 	if end > len(runes) {
 		end = len(runes)
 	}
-	if candidate.Category == contracts.MentionCategoryPrompts {
-		if state.token.TokenStart > 0 && !isMentionSpace(runes[state.token.TokenStart-1]) {
-			replacement = " " + replacement
-		}
-	} else {
-		replacement += " "
-	}
+	replacement += " "
 	pending := &pendingMention{
 		scope:       state.scope,
 		start:       state.token.TokenStart,
@@ -156,53 +175,13 @@ func (v *View) acceptMention(candidate contracts.MentionCandidate) {
 		replacement: replacement,
 		caret:       state.token.TokenStart + len([]rune(replacement)),
 	}
-	if candidate.Category != contracts.MentionCategoryPrompts {
-		reference := contracts.ReferenceFromCandidate(candidate)
-		pending.reference = &reference
-	}
+	reference := contracts.ReferenceFromCandidate(candidate)
+	pending.reference = &reference
 	v.state.mention.pending = pending
 	v.state.mention.dismissed = state.token.Signature()
 	v.state.mention.panelOpen = false
 }
 
-func isMentionSpace(r rune) bool {
-	return r == ' ' || r == '\t' || r == '\n' || r == '\r' || r == 0x3000
-}
-
-// applyMentionPending 在编辑器仍有效时应用一次替换；失败（正文已变）则丢弃。
-func (v *View) applyMentionPending(element ui.Element, buffer *ui.TextBuffer, scope contracts.DraftScope) {
-	pending := v.state.mention.pending
-	if pending == nil {
-		return
-	}
-	v.state.mention.pending = nil
-	if pending.scope.Validate() == nil && pending.scope.Key() != scope.Key() {
-		return
-	}
-	runes := []rune(buffer.String())
-	if pending.start < 0 || pending.end > len(runes) || pending.start > pending.end ||
-		string(runes[pending.start:pending.end]) != pending.tokenText {
-		return
-	}
-	newText := string(runes[:pending.start]) + pending.replacement +
-		string(runes[pending.end:])
-	element.ReplaceText(pending.start, pending.end, pending.replacement)
-	element.SetTextSelection(pending.caret, pending.caret)
-	// 候选/触发符可能来自按钮点击：下一帧把焦点交还编辑器，后续键盘继续编辑草稿。
-	v.state.mention.focusDraft = true
-	if v.deps.Drafts == nil {
-		return
-	}
-	v.deps.Drafts.Update(scope, func(draft contracts.ComposerDraft) contracts.ComposerDraft {
-		draft.Text = newText
-		return draft
-	})
-	if pending.reference != nil {
-		v.deps.Drafts.AddReference(scope, *pending.reference)
-	}
-}
-
-// mentionPanel 渲染内联候选列表；点击与键盘共享 acceptMention。
 func (v *View) mentionPanel(c *ui.Context, palette theme.Palette, scope contracts.DraftScope) {
 	state := &v.state.mention
 	if state.token == nil || !state.panelOpen || v.deps.Mentions == nil {

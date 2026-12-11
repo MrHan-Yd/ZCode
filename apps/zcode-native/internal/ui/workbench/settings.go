@@ -38,6 +38,9 @@ type settingsViewState struct {
 	mcp       mcpUIState
 	// ND36：Hooks 与 workspace 信任分区的局部状态。
 	hooks hooksUIState
+	// ND37：记忆与提示词库分区的局部状态（搜索、选择、对话框、编辑器草稿）。
+	memory        memoryUIState
+	promptLibrary promptLibraryUIState
 }
 type settingsDraft struct {
 	value    string
@@ -53,15 +56,17 @@ type settingsFolderResult struct {
 
 func newSettingsViewState() settingsViewState {
 	return settingsViewState{
-		section:   "general",
-		drafts:    map[string]*settingsDraft{},
-		sync:      newSyncConfigUIState(),
-		plugins:   newPluginStoreUIState(),
-		skills:    newSkillsUIState(),
-		subagents: newSubagentsUIState(),
-		commands:  newCommandsUIState(),
-		mcp:       newMCPUIState(),
-		hooks:     newHooksUIState(),
+		section:       "general",
+		drafts:        map[string]*settingsDraft{},
+		sync:          newSyncConfigUIState(),
+		plugins:       newPluginStoreUIState(),
+		skills:        newSkillsUIState(),
+		subagents:     newSubagentsUIState(),
+		commands:      newCommandsUIState(),
+		mcp:           newMCPUIState(),
+		hooks:         newHooksUIState(),
+		memory:        newMemoryUIState(),
+		promptLibrary: newPromptLibraryUIState(),
 	}
 }
 func (v *View) settingsSnapshot() app.SettingsSnapshot {
@@ -101,6 +106,8 @@ func (v *View) closeSettings() {
 	v.state.settings.commands.reset()
 	v.state.settings.mcp.reset()
 	v.state.settings.hooks.reset()
+	v.state.settings.memory.reset()
+	v.state.settings.promptLibrary.reset()
 	v.state.settings.generation++
 	v.state.settings.picking = false
 }
@@ -118,6 +125,8 @@ func (v *View) selectSettingsSection(section string) {
 	s.commands.reset()
 	s.mcp.reset()
 	s.hooks.reset()
+	s.memory.reset()
+	s.promptLibrary.reset()
 	s.conflict = nil
 	s.resetAll = false
 	s.error = ""
@@ -237,6 +246,10 @@ func (v *View) settingsPage(c *ui.Context, p theme.Palette) {
 						v.mcpSettings(c, p)
 					case "hooks":
 						v.hooksSettings(c, p)
+					case "memory":
+						v.memorySettings(c, p)
+					case "promptLibrary":
+						v.promptLibrarySettings(c, p)
 					case "browser":
 						if v.deps.Browser != nil {
 							v.browserSettingsPanel(c, p, "nd31-settings")

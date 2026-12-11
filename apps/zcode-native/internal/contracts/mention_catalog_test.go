@@ -132,3 +132,41 @@ func TestMentionCandidateMappingKeepsIdentity(t *testing.T) {
 		t.Fatalf("提示词候选应直接插入正文: %+v", prompt)
 	}
 }
+
+func TestCandidateFromPrompt(t *testing.T) {
+	alias := "review"
+	summary := PromptTemplateSummary{
+		ID:             "pl_1",
+		Title:          "代码审查",
+		ContentPreview: "请审查这段代码",
+		Tags:           []string{"review", "quality"},
+		Alias:          &alias,
+		CreatedAt:      1,
+		UpdatedAt:      1,
+	}
+	candidate := CandidateFromPrompt(summary)
+	if candidate.ID != "prompt:pl_1" || candidate.Category != MentionCategoryPrompts {
+		t.Fatalf("prompt 候选身份错误: %+v", candidate)
+	}
+	if candidate.Label != "代码审查" || candidate.Description != "请审查这段代码" || candidate.Value != "pl_1" {
+		t.Fatalf("prompt 候选字段错误: %+v", candidate)
+	}
+	if candidate.Markdown != "" {
+		t.Fatalf("prompt 候选正文必须留空待异步 fetch: %q", candidate.Markdown)
+	}
+	if candidate.Source != "prompt-library" {
+		t.Fatalf("prompt 候选来源错误: %q", candidate.Source)
+	}
+	if len(candidate.Keywords) != 4 || candidate.Keywords[0] != "代码审查" ||
+		candidate.Keywords[1] != "review" || candidate.Keywords[2] != "review" ||
+		candidate.Keywords[3] != "quality" {
+		t.Fatalf("prompt 候选关键词错误: %#v", candidate.Keywords)
+	}
+	if err := candidate.Validate(); err != nil {
+		t.Fatalf("prompt 候选应合法: %v", err)
+	}
+	noAlias := CandidateFromPrompt(PromptTemplateSummary{ID: "pl_2", Title: "T", CreatedAt: 1, UpdatedAt: 1})
+	if len(noAlias.Keywords) != 1 || noAlias.Keywords[0] != "T" {
+		t.Fatalf("无别名时关键词只保留标题: %#v", noAlias.Keywords)
+	}
+}

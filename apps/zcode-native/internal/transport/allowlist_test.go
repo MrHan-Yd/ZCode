@@ -26,6 +26,23 @@ func TestDefaultAllowlistIncludesNd33Channels(t *testing.T) {
 	}
 }
 
+func TestDefaultAllowlistIncludesNd37ServiceChannels(t *testing.T) {
+	if ChannelMemory != "memory" || ChannelPromptLibrary != "prompt-library" || ChannelOnboardingRecord != "onboarding-record" {
+		t.Fatalf("ND37 channel 名与协议表不一致: %s / %s / %s", ChannelMemory, ChannelPromptLibrary, ChannelOnboardingRecord)
+	}
+	allowlist := DefaultAllowlist()
+	for _, channel := range []string{ChannelMemory, ChannelPromptLibrary, ChannelOnboardingRecord} {
+		if !allowlist.Allows(channel) {
+			t.Fatalf("默认 allowlist 缺少 %s", channel)
+		}
+	}
+	for _, denied := range []string{"memory ", "memories", "prompt_library", "prompt-library ", "onboarding-record ", "onboarding-records"} {
+		if allowlist.Allows(denied) {
+			t.Fatalf("不应扩大公开边界: %s", denied)
+		}
+	}
+}
+
 func TestChannelAllowsNd33ChannelAndRejectsUnknown(t *testing.T) {
 	channel, peer, cleanup := newReadyChannel(t)
 	defer cleanup()

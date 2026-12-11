@@ -36,6 +36,12 @@ const (
 	ChannelMcpSync   = "mcp-sync"
 	// ND36 Hooks 设置与 workspace 信任服务：文件事实在 Host，信任由 Agent authority 写入。
 	ChannelHooks = "hooks"
+	// ChannelMemory 是 ND37 项目记忆目录/正文/根探测服务；文件事实归 Host。
+	ChannelMemory = "memory"
+	// ChannelPromptLibrary 是 ND37 提示词库 JSON、损坏恢复与同步服务。
+	ChannelPromptLibrary = "prompt-library"
+	// ChannelOnboardingRecord 是 ND37 偏好 best-effort 镜像服务。
+	ChannelOnboardingRecord = "onboarding-record"
 )
 
 // Allowlist 是原生桥允许调用的服务 channel 集合。
@@ -76,6 +82,9 @@ func DefaultAllowlist() *Allowlist {
 		ChannelCommands,
 		ChannelMcpSync,
 		ChannelHooks,
+		ChannelMemory,
+		ChannelPromptLibrary,
+		ChannelOnboardingRecord,
 	)
 }
 

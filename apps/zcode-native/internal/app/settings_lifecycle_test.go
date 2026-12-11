@@ -30,6 +30,39 @@ func TestSettingsControllerSingleWriteAdmissionAndCloseCancellation(t *testing.T
 		t.Fatal("closed write changed projection", v)
 	}
 }
+func TestSettingsControllerAppliedListenerDoesNotFireAfterClose(t *testing.T) {
+	g := &settingsTestGateway{value: contracts.DefaultAppSettings()}
+	c := NewSettingsController(g, &settingsTestStore{value: contracts.DefaultClientPreferences()}, nil)
+	defer c.Close()
+	c.Load()
+	settingsWait(t, c, func(v SettingsSnapshot) bool { return v.Loaded && !v.Loading })
+	c.Close()
+	called := 0
+	c.AddSettingsAppliedListener(func(contracts.AppSettings) { called++ })
+	if called != 0 {
+		t.Fatalf("Close 后注册仍触发监听器: %d", called)
+	}
+}
+
+func TestSettingsControllerAppliedListenerNotCalledForCanceledLoad(t *testing.T) {
+	entered, release := make(chan struct{}), make(chan struct{})
+	g := &settingsTestGateway{value: contracts.DefaultAppSettings(), entered: entered, release: release}
+	c := NewSettingsController(g, &settingsTestStore{value: contracts.DefaultClientPreferences()}, nil)
+	defer c.Close()
+	var mu sync.Mutex
+	calls := 0
+	c.AddSettingsAppliedListener(func(contracts.AppSettings) { mu.Lock(); calls++; mu.Unlock() })
+	c.Load()
+	<-entered
+	c.Close()
+	close(release)
+	mu.Lock()
+	defer mu.Unlock()
+	if calls != 0 {
+		t.Fatalf("Close 后仍触发监听器: %d", calls)
+	}
+}
+
 func TestSettingsControllerSavedReadFailureKeepsKnownProjection(t *testing.T) {
 	g := &settingsTestGateway{value: contracts.DefaultAppSettings()}
 	c := NewSettingsController(g, &settingsTestStore{value: contracts.DefaultClientPreferences()}, nil)

@@ -35,7 +35,9 @@ type AppSettings struct {
 	GitCommitMessageModelSelection             *SettingsModelSelection `json:"gitCommitMessageModelSelection,omitempty"`
 	TaskAutoArchiveEnabled                     bool                    `json:"taskAutoArchiveEnabled"`
 	TaskAutoArchiveOlderThanDays               int                     `json:"taskAutoArchiveOlderThanDays"`
-	DataBaseDir                                string                  `json:"dataBaseDir,omitempty"`
+	// MemoryEnabled 是 ND37 记忆注入总开关；唯一权威在 Host Setting service，默认关闭。
+	MemoryEnabled bool   `json:"memoryEnabled"`
+	DataBaseDir   string `json:"dataBaseDir,omitempty"`
 }
 
 type SettingsTerminalShell struct {

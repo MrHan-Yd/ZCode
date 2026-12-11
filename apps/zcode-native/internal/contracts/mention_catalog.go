@@ -225,6 +225,33 @@ func CandidateFromCommand(command Command) MentionCandidate {
 	}
 }
 
+// CandidateFromPrompt 把提示词摘要映射为 prompts 候选。
+//
+// Markdown 留空：正文由 composer 选择后的异步 Fetch 补全，避免候选列表加载全文。
+func CandidateFromPrompt(summary PromptTemplateSummary) MentionCandidate {
+	id := strings.TrimSpace(summary.ID)
+	keywords := make([]string, 0, 2+len(summary.Tags))
+	if title := strings.TrimSpace(summary.Title); title != "" {
+		keywords = append(keywords, title)
+	}
+	if summary.Alias != nil {
+		if alias := strings.TrimSpace(*summary.Alias); alias != "" {
+			keywords = append(keywords, alias)
+		}
+	}
+	keywords = append(keywords, summary.Tags...)
+	return MentionCandidate{
+		ID:          "prompt:" + id,
+		Category:    MentionCategoryPrompts,
+		Label:       summary.Title,
+		Description: summary.ContentPreview,
+		Value:       id,
+		Markdown:    "",
+		Keywords:    keywords,
+		Source:      "prompt-library",
+	}
+}
+
 // CandidateFromTask 把任务行映射为会话候选；label 只用于展示，destination 是 taskId。
 func CandidateFromTask(item TaskListItem) MentionCandidate {
 	return MentionCandidate{

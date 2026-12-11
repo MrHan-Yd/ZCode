@@ -7,20 +7,29 @@ import (
 	"zcode-native/internal/contracts"
 )
 
-// WorkbenchMentionCatalog 组合当前可用的公开目录：内置命令与任务列表会话。
+// WorkbenchMentionCatalog 组合当前可用的公开目录：内置命令、任务列表会话与提示词库。
 //
-// plugins/skills/subagents/whiteboards/mcp/prompts 尚无本地数据源，返回空候选，
+// plugins/skills/subagents/whiteboards/mcp 尚无本地数据源，返回空候选，
 // 由各自功能任务（ND29–ND34/ND43）接入；这里不伪造条目。
 type WorkbenchMentionCatalog struct {
-	tasks      *TaskListController
-	workspaces *WorkspaceController
-	commands   []contracts.Command
-	limit      int
+	tasks         *TaskListController
+	workspaces    *WorkspaceController
+	commands      []contracts.Command
+	promptLibrary *PromptLibraryController
+	limit         int
 }
 
 // NewWorkbenchMentionCatalog 构造公开目录适配器。
 func NewWorkbenchMentionCatalog(tasks *TaskListController, workspaces *WorkspaceController, commands []contracts.Command) *WorkbenchMentionCatalog {
 	return &WorkbenchMentionCatalog{tasks: tasks, workspaces: workspaces, commands: commands, limit: 50}
+}
+
+// SetPromptLibrary 注入提示词库控制器；未注入时 prompts 分组返回空候选。
+func (c *WorkbenchMentionCatalog) SetPromptLibrary(promptLibrary *PromptLibraryController) {
+	if c == nil {
+		return
+	}
+	c.promptLibrary = promptLibrary
 }
 
 // ListMentionCandidates 返回一个分组的当前候选；会话分组会触发 ND09 任务查询。
@@ -39,6 +48,11 @@ func (c *WorkbenchMentionCatalog) ListMentionCandidates(
 		return c.commandCandidates(), false, nil
 	case contracts.MentionCategorySessions:
 		return c.sessionCandidates(scope, query, limit)
+	case contracts.MentionCategoryPrompts:
+		if c.promptLibrary == nil {
+			return nil, false, nil
+		}
+		return c.promptLibrary.MentionCandidates(query, limit)
 	default:
 		return nil, false, nil
 	}

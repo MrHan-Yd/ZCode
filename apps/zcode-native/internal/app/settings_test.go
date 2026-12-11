@@ -58,6 +58,9 @@ func (f *settingsTestGateway) Update(ctx context.Context, p contracts.SettingsPa
 	if v, ok := p["localePreference"].(string); ok {
 		f.value.LocalePreference = v
 	}
+	if v, ok := p["memoryEnabled"].(bool); ok {
+		f.value.MemoryEnabled = v
+	}
 	return nil
 }
 func (f *settingsTestGateway) UpdateDataBaseDir(context.Context, string) error { return nil }
@@ -186,6 +189,81 @@ func TestSettingsControllerHostPersistedSyncFailure(t *testing.T) {
 		t.Fatal(v)
 	}
 }
+func TestSettingsControllerAppliedListenersLoadAndUpdateOrder(t *testing.T) {
+	g := &settingsTestGateway{value: contracts.DefaultAppSettings()}
+	c := NewSettingsController(g, &settingsTestStore{value: contracts.DefaultClientPreferences()}, nil)
+	defer c.Close()
+	var mu sync.Mutex
+	var order []string
+	var memory []bool
+	c.SetSettingsHook(func(contracts.AppSettings) { mu.Lock(); order = append(order, "hook"); mu.Unlock() })
+	c.AddSettingsAppliedListener(func(v contracts.AppSettings) {
+		mu.Lock()
+		order = append(order, "listener-1")
+		memory = append(memory, v.MemoryEnabled)
+		mu.Unlock()
+	})
+	c.AddSettingsAppliedListener(func(contracts.AppSettings) { mu.Lock(); order = append(order, "listener-2"); mu.Unlock() })
+	waitOrder := func(want int) {
+		t.Helper()
+		deadline := time.Now().Add(3 * time.Second)
+		for time.Now().Before(deadline) {
+			mu.Lock()
+			got := len(order)
+			mu.Unlock()
+			if got >= want {
+				return
+			}
+			time.Sleep(time.Millisecond)
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		t.Fatalf("监听器未按预期调用: %v", order)
+	}
+	if !c.Load() {
+		t.Fatal("load refused")
+	}
+	settingsWait(t, c, func(v SettingsSnapshot) bool { return v.Loaded && v.PreferencesLoaded && !v.Loading })
+	waitOrder(3)
+	mu.Lock()
+	if order[0] != "hook" || order[1] != "listener-1" || order[2] != "listener-2" {
+		mu.Unlock()
+		t.Fatalf("Load 调用顺序 = %v，要求 settingsHook 先于 listeners", order)
+	}
+	mu.Unlock()
+
+	g.mu.Lock()
+	g.value.MemoryEnabled = true
+	g.mu.Unlock()
+	if !c.Update(contracts.SettingsPatch{"memoryEnabled": true}) {
+		t.Fatal("update refused")
+	}
+	settingsWait(t, c, func(v SettingsSnapshot) bool { return !v.Saving })
+	waitOrder(6)
+	mu.Lock()
+	defer mu.Unlock()
+	if order[3] != "hook" || order[4] != "listener-1" || order[5] != "listener-2" {
+		t.Fatalf("Update 调用顺序 = %v", order)
+	}
+	if len(memory) != 2 || memory[0] || !memory[1] {
+		t.Fatalf("listener 未收到重读快照: %v", memory)
+	}
+}
+
+func TestSettingsControllerAppliedListenerRegisteredAfterLoadReceivesCurrentSnapshot(t *testing.T) {
+	g := &settingsTestGateway{value: contracts.DefaultAppSettings()}
+	c := NewSettingsController(g, &settingsTestStore{value: contracts.DefaultClientPreferences()}, nil)
+	defer c.Close()
+	c.Load()
+	settingsWait(t, c, func(v SettingsSnapshot) bool { return v.Loaded && !v.Loading })
+	got := contracts.AppSettings{}
+	called := 0
+	c.AddSettingsAppliedListener(func(v contracts.AppSettings) { called++; got = v })
+	if called != 1 || got.Locale != contracts.DefaultAppSettings().Locale {
+		t.Fatalf("已加载后注册未补发当前快照: called=%d value=%+v", called, got)
+	}
+}
+
 func TestSettingsControllerLateLoadAndClose(t *testing.T) {
 	entered, release := make(chan struct{}), make(chan struct{})
 	g := &settingsTestGateway{value: contracts.DefaultAppSettings(), entered: entered, release: release}

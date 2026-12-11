@@ -293,6 +293,25 @@ func (c *MentionController) Invalidate(workspaceKey string) {
 	c.mu.Unlock()
 }
 
+// InvalidateAll 把所有已有结果（含在途）的查询标记 stale 并换代。
+//
+// 提示词 recordUsage 后 lastUsedAt 变化，prompts 分组需要按新顺序重新发现；
+// 这里不按 workspace 过滤，下一次 QueryAsync 统一重拉。
+func (c *MentionController) InvalidateAll() {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	for _, state := range c.entries {
+		if state.hasResult || state.inflight {
+			state.stale = true
+			state.failed = false
+		}
+	}
+	c.version++
+	c.mu.Unlock()
+}
+
 // Close 取消在途查询并标记关闭。
 func (c *MentionController) Close() {
 	if c == nil {

@@ -50,6 +50,8 @@ type workbenchRuntime struct {
 	commandsConfig *app.CommandsSettingsController
 	mcp            *app.MCPSettingsController
 	hooks          *app.HooksSettingsController
+	memory         *app.MemorySettingsController
+	prompts        *app.PromptLibraryController
 	settingsMenu   *settingsMenu
 	settingsCtx    context.Context
 	settingsCancel context.CancelFunc
@@ -227,8 +229,9 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 	}
 	menu := newSettingsMenu(shortcuts)
 	settingsCtx, settingsCancel := context.WithCancel(context.Background())
-	// ND13 候选发现：@ 走 Host 有界文件搜索，# 走任务列表，/ 走内置命令；其余目录待接入。
-	mentions := app.NewMentionController(source, app.NewWorkbenchMentionCatalog(tasks, workspaces, app.DefaultCommands()), notify)
+	// ND37：记忆、提示词库与 prompts 候选源固定走窗口 base Host；无 Host 时不注入视图。
+	memoryPrompts := newMemoryPromptControllers(hostManager, settings, source, tasks, workspaces, notify)
+	mentions := memoryPrompts.mentions
 	plugins, viewPlugins := newPluginStoreControllers(hostManager, notify)
 	// ND35/ND36：Skills/Subagents/Commands/MCP 与 Hooks 设置分区的投影与写操作 owner。
 	capabilities := newCapabilityControllers(hostManager, notify, mentions)
@@ -311,6 +314,8 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 		CommandsSettings: capabilities.viewCommands,
 		MCPSettings:      capabilities.viewMCP,
 		Hooks:            capabilities.viewHooks,
+		Memory:           memoryPrompts.viewMemory,
+		Prompts:          memoryPrompts.viewPrompts,
 		SystemLocale: func() string {
 			if languages := mygo.App.PreferredLanguages(); len(languages) > 0 {
 				return languages[0]
@@ -365,7 +370,8 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 		plugins: plugins,
 		skills:  capabilities.skills, subagents: capabilities.subagents,
 		commandsConfig: capabilities.commands, mcp: capabilities.mcp,
-		hooks: capabilities.hooks,
+		hooks:  capabilities.hooks,
+		memory: memoryPrompts.memory, prompts: memoryPrompts.prompts,
 	}
 }
 

@@ -131,11 +131,18 @@ func (v *View) draftInput(c *ui.Context, palette theme.Palette, paneID, sessionI
 		v.state.draft.composing = input.Composing()
 
 		v.applyMentionPending(input, buffer, scope)
+		v.applyPromptInsertPending(input, buffer, scope)
 		start, end := input.TextSelection()
 		v.refreshMention(scope, buffer.String(), start, start == end)
 		v.mentionPanel(c, palette, scope)
 		// 面板点击在本帧产生 pending：在编辑器仍有效时立即应用。
 		v.applyMentionPending(input, buffer, scope)
+		v.applyPromptInsertPending(input, buffer, scope)
+		// 提示词正文 Fetch 失败只提示，不发送、不改动草稿。
+		if v.state.mention.promptError != "" {
+			v.hint(c, palette, v.state.mention.promptError)
+			v.state.mention.promptError = ""
+		}
 
 		if v.state.attachment.dragOver {
 			v.hint(c, palette, "松开以添加附件")

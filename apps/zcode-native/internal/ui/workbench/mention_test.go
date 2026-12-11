@@ -151,23 +151,87 @@ func TestDraftMentionEscapeClosesAndDoesNotSend(t *testing.T) {
 	}
 }
 
-func TestDraftMentionTailReplacementAndPromptInsert(t *testing.T) {
-	prompts := &mentionTestCatalog{items: map[contracts.MentionCategory][]contracts.MentionCandidate{
-		contracts.MentionCategoryPrompts: {{
-			ID: "prompt:goal", Category: contracts.MentionCategoryPrompts,
-			Label: "Goal", Value: "goal", Markdown: "把目标写清楚",
-		}},
-	}}
-	_, tester, _ := setupDraftView(t, func(deps *Deps) {
-		deps.Mentions = newMentionTestController(nil, prompts)
+// newPromptMentionDeps 构造提示词库 + prompts 候选源；正文由 Fetch(insert) 异步返回。
+func newPromptMentionDeps(t *testing.T, api *wbPromptFake) (*app.PromptLibraryController, *app.MentionController) {
+	t.Helper()
+	prompts := app.NewPromptLibraryController(api, nil)
+	catalog := app.NewWorkbenchMentionCatalog(nil, nil, nil)
+	catalog.SetPromptLibrary(prompts)
+	mentions := app.NewMentionController(nil, catalog, nil)
+	t.Cleanup(func() {
+		mentions.Close()
+		prompts.Close()
 	})
-	tester.Type("x ;go")
+	return prompts, mentions
+}
+
+func TestDraftMentionPromptInsertFetchesContentAndRecordsUsage(t *testing.T) {
+	api := promptFakeFixture()
+	submits := 0
+	view, tester, scopeView := setupDraftView(t, func(deps *Deps) {
+		prompts, mentions := newPromptMentionDeps(t, api)
+		deps.Prompts = prompts
+		deps.Mentions = mentions
+		deps.SubmitDraft = func(contracts.ComposerDraft) error {
+			submits++
+			return nil
+		}
+	})
+	tester.Type("x ;al")
 	tester.Frame()
-	waitWorkbenchText(t, tester, "Goal")
+	waitWorkbenchText(t, tester, "Alpha")
+	tester.Key(0, ui.KeyEnter)
+	waitWorkbenchCondition(t, tester, func() bool { return draftInputValue(t, tester) == "x alpha body" })
+	if got := draftInputValue(t, tester); got != "x alpha body" {
+		t.Fatalf("提示词应替换 token 并插入正文: %q", got)
+	}
+	if submits != 0 {
+		t.Fatalf("提示词插入不得发送消息，实际 %d", submits)
+	}
+	scope := contracts.NewDraftScope(contracts.PaneWorkspaceScope{WorkspacePath: scopeView.WorkspacePath}, "")
+	if references := view.deps.Drafts.Snapshot(scope).References; len(references) != 0 {
+		t.Fatalf("提示词插入不得新增引用 chip: %+v", references)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		api.mu.Lock()
+		used := len(api.usages)
+		api.mu.Unlock()
+		if used == 1 {
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
+	t.Fatal("插入成功后应调用 RecordUsage")
+}
+
+func TestDraftMentionPromptInsertDroppedWhenTokenChanges(t *testing.T) {
+	api := promptFakeFixture()
+	api.getBlock = make(chan struct{})
+	_, tester, _ := setupDraftView(t, func(deps *Deps) {
+		prompts, mentions := newPromptMentionDeps(t, api)
+		deps.Prompts = prompts
+		deps.Mentions = mentions
+	})
+	tester.Type("x ;al")
+	tester.Frame()
+	waitWorkbenchText(t, tester, "Alpha")
 	tester.Key(0, ui.KeyEnter)
 	tester.Frame()
-	if got := draftInputValue(t, tester); got != "x 把目标写清楚" {
-		t.Fatalf("提示词应替换 token 并直接插入正文: %q", got)
+	// 正文在正文返回前变化：删除一个字符使 token 不再匹配。
+	tester.Key(0, ui.KeyBackspace)
+	tester.Frame()
+	close(api.getBlock)
+	tester.Frame()
+	tester.Frame()
+	if got := draftInputValue(t, tester); got != "x ;a" {
+		t.Fatalf("token 已变化时不得覆盖新输入: %q", got)
+	}
+	api.mu.Lock()
+	used := len(api.usages)
+	api.mu.Unlock()
+	if used != 0 {
+		t.Fatalf("丢弃插入后不得记录使用，实际 %d", used)
 	}
 }
 

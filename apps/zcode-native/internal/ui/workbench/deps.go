@@ -31,6 +31,10 @@ type Deps struct {
 	MCPSettings      *app.MCPSettingsController
 	// Hooks 是 ND36 Hooks 设置与 workspace 信任的唯一投影 owner；nil 时显示不可用。
 	Hooks *app.HooksSettingsController
+	// Memory 是 ND37 记忆分区 catalog/roots/预览/删除的唯一投影 owner；nil 时分区显示不可用。
+	Memory *app.MemorySettingsController
+	// Prompts 是 ND37 提示词库与同步的唯一投影 owner；nil 时分区显示不可用。
+	Prompts *app.PromptLibraryController
 	// SystemLocale 返回宿主原始语言，不使用已被应用覆盖后的窗口 Locale。
 	SystemLocale func() string
 	// OpenSettingsFolder 复用原生目录选择器，仅产生设置页草稿。

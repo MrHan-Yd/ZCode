@@ -16,6 +16,8 @@ type ClientPreferences struct {
 	NotificationSoundEnabled bool                `json:"notificationSoundEnabled"`
 	CodePreviewSettings      CodePreviewSettings `json:"codePreviewSettings"`
 	LastSettingsSection      string              `json:"lastSettingsSection"`
+	// PromptLibrarySortMode 是 ND37 提示词库列表排序偏好；只接受三个枚举值。
+	PromptLibrarySortMode string `json:"promptLibrarySortMode"`
 }
 type CodePreviewSettings struct {
 	LightTheme      string `json:"lightTheme"`
@@ -26,7 +28,7 @@ type CodePreviewSettings struct {
 }
 
 func DefaultClientPreferences() ClientPreferences {
-	return ClientPreferences{Theme: "system", UIFontSizePx: 14, InterfaceMode: InterfaceModeCoding, LocalePreference: "system", NotificationEnabled: true, NotificationSoundEnabled: true, CodePreviewSettings: CodePreviewSettings{LightTheme: "github-light", DarkTheme: "github-dark", ShowLineNumbers: true, FontSizePx: 12}, LastSettingsSection: "general"}
+	return ClientPreferences{Theme: "system", UIFontSizePx: 14, InterfaceMode: InterfaceModeCoding, LocalePreference: "system", NotificationEnabled: true, NotificationSoundEnabled: true, CodePreviewSettings: CodePreviewSettings{LightTheme: "github-light", DarkTheme: "github-dark", ShowLineNumbers: true, FontSizePx: 12}, LastSettingsSection: "general", PromptLibrarySortMode: "recentUsed"}
 }
 func (p *ClientPreferences) UnmarshalJSON(raw []byte) error {
 	type plain ClientPreferences
@@ -39,6 +41,8 @@ func (p *ClientPreferences) UnmarshalJSON(raw []byte) error {
 	}
 	value := ClientPreferences(next)
 	value.LastSettingsSection = ResolveSettingsSection(value.LastSettingsSection, "general")
+	// 旧偏好文件没有该字段时归一为默认值；显式非法值仍交给 Validate 拒绝。
+	value.PromptLibrarySortMode = ResolvePromptLibrarySortMode(value.PromptLibrarySortMode)
 	if err := value.Validate(); err != nil {
 		return err
 	}
@@ -69,7 +73,20 @@ func (p ClientPreferences) Validate() error {
 	if p.LastSettingsSection != ResolveSettingsSection(p.LastSettingsSection, "general") {
 		return fmt.Errorf("设置分区不可见或未知")
 	}
+	if !settingsOneOf(p.PromptLibrarySortMode, "recentUsed", "recentUpdated", "name") {
+		return fmt.Errorf("提示词排序偏好必须为 recentUsed/recentUpdated/name")
+	}
 	return nil
+}
+
+// ResolvePromptLibrarySortMode 只把已知枚举原样保留，其余（含空串/旧文件缺失）回落 recentUsed。
+func ResolvePromptLibrarySortMode(raw string) string {
+	switch raw {
+	case "recentUsed", "recentUpdated", "name":
+		return raw
+	default:
+		return "recentUsed"
+	}
 }
 
 // ResolveSettingsLocale 保留 system 偏好，实际语言只投影到当前支持的中文/英文。

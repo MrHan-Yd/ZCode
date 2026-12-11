@@ -25,6 +25,8 @@ type SettingsController struct {
 	closed             bool
 	snapshot           SettingsSnapshot
 	settingsHook       func(contracts.AppSettings)
+	appliedListeners   []func(contracts.AppSettings)        // 成功重读快照的多消费者；effects 保护，回调在 c.mu 之外
+	writeListeners     []func(contracts.AppSettings, error) // 每次写入落定（成功或失败）的观察者，回调在 c.mu 之外
 	syncHook           func(context.Context, contracts.AppSettings) error
 	modelCatalogSource ports.SettingsModelCatalogSource
 	shellCatalogSource ports.SettingsShellCatalogSource
@@ -70,6 +72,26 @@ func (c *SettingsController) SetSettingsHook(hook func(contracts.AppSettings)) {
 	c.mu.Unlock()
 	if loaded && !closed && hook != nil {
 		hook(value)
+	}
+}
+
+// AddSettingsAppliedListener 注册成功重读快照的只读消费者，与 SetSettingsHook 并存。
+//
+// 触发点与 SetSettingsHook 一致：Load 成功与写入后重读成功。settingsHook 先执行，
+// listeners 按注册顺序随后执行；回调都在 c.mu 之外，由 effects 串行化。
+// Close 之后不再触发；若注册时已加载成功则立即补发当前快照。
+func (c *SettingsController) AddSettingsAppliedListener(listener func(contracts.AppSettings)) {
+	if c == nil || listener == nil {
+		return
+	}
+	c.effects.Lock()
+	defer c.effects.Unlock()
+	c.mu.Lock()
+	c.appliedListeners = append(c.appliedListeners, listener)
+	loaded, closed, value := c.snapshot.Loaded, c.closed, c.snapshot.Settings.Clone()
+	c.mu.Unlock()
+	if loaded && !closed {
+		listener(value)
 	}
 }
 func (c *SettingsController) SetSyncHook(hook func(context.Context, contracts.AppSettings) error) {
@@ -141,9 +163,17 @@ func (c *SettingsController) loadSettings(generation uint64) {
 		c.snapshot.PreferencesLoaded = true
 	}
 	hook := c.settingsHook
+	listeners := append([]func(contracts.AppSettings){}, c.appliedListeners...)
 	c.mu.Unlock()
-	if err == nil && hook != nil {
-		hook(value.Clone())
+	if err == nil {
+		if hook != nil {
+			hook(value.Clone())
+		}
+		for _, listener := range listeners {
+			if listener != nil {
+				listener(value.Clone())
+			}
+		}
 	}
 	c.effects.Unlock()
 	c.fireSettingsNotify()
@@ -280,9 +310,17 @@ func (c *SettingsController) saveSettings(generation uint64, write func(context.
 		c.snapshot.Loaded = true
 	}
 	hook, syncHook := c.settingsHook, c.syncHook
+	listeners := append([]func(contracts.AppSettings){}, c.appliedListeners...)
 	c.mu.Unlock()
-	if readErr == nil && hook != nil {
-		hook(value.Clone())
+	if readErr == nil {
+		if hook != nil {
+			hook(value.Clone())
+		}
+		for _, listener := range listeners {
+			if listener != nil {
+				listener(value.Clone())
+			}
+		}
 	}
 	c.effects.Unlock()
 	var syncErr error
@@ -304,7 +342,14 @@ func (c *SettingsController) finishSettingsWrite(generation uint64, persisted bo
 	c.snapshot.OperationError = settingsError(operationErr)
 	c.snapshot.SyncError = settingsError(syncErr)
 	c.snapshot.RestartRequired = c.snapshot.RestartRequired || (persisted && restart)
+	listeners := append([]func(contracts.AppSettings, error){}, c.writeListeners...)
+	value := c.snapshot.Settings.Clone()
 	c.mu.Unlock()
+	for _, listener := range listeners {
+		if listener != nil {
+			listener(value, operationErr)
+		}
+	}
 	c.fireSettingsNotify()
 }
 func (c *SettingsController) currentSettingsLocked(generation uint64) bool {

@@ -41,6 +41,13 @@ func (r *workbenchRuntime) Close() {
 	if r.hooks != nil {
 		r.hooks.Close()
 	}
+	// ND37：在 ND36 之后释放记忆与提示词库控制器。
+	if r.memory != nil {
+		r.memory.Close()
+	}
+	if r.prompts != nil {
+		r.prompts.Close()
+	}
 	if r.power != nil {
 		if err := r.power.Close(); err != nil {
 			log.Printf("释放防休眠资源失败: %v", err)
