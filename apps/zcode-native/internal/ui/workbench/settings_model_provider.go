@@ -33,6 +33,16 @@ func (v *View) modelProviderSettings(c *ui.Context, p theme.Palette) {
 			s.notice = ""
 		}
 	})
+	// 模型供应商页顶部展示 Provider 配置同步入口。状态、busy 与弹窗全部来自
+	// 「同步配置」分区的同一 SyncConfigController；这里只做一次幂等补齐读取，
+	// 避免另建控制器或弹窗状态。已有错误时不逐帧重试，交由用户手动刷新。
+	if v.deps.SyncConfig != nil {
+		syncSnapshot := v.deps.SyncConfig.Snapshot().Provider
+		if !syncSnapshot.StatusLoaded && !syncSnapshot.Loading && syncSnapshot.Error == "" {
+			v.deps.SyncConfig.EnsureLoaded()
+		}
+	}
+	v.providerConfigSyncCard(c, p)
 	if snapshot.Loading {
 		v.settingsLabel(c, p, v.settingsText("正在加载模型供应商…", "Loading model providers…"), tokens.UIFontSM)
 	}

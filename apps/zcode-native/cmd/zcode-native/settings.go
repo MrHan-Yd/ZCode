@@ -70,17 +70,26 @@ func buildSettingsController(host *app.HostManager, userDataRoot string, shortcu
 }
 
 // newModelProviderController 只接窗口 base Host 的 provider-settings 服务。
-func newModelProviderController(host *app.HostManager, notify func()) *app.ProviderSettingsController {
-	var gateway ports.ModelProviderGateway
+//
+// 同时返回同一个 transport client：ND33 的 ProviderConfigSyncGateway 与
+// ModelProviderGateway 共用 provider-settings channel，client 本身无状态，
+// 复用同一实例可避免重复装配连接来源和分裂的事实入口。
+func newModelProviderController(host *app.HostManager, notify func()) (*app.ProviderSettingsController, *transport.ProviderSettingsClient) {
+	var client *transport.ProviderSettingsClient
 	if host != nil {
-		client, err := transport.NewProviderSettingsClientFrom(host)
+		created, err := transport.NewProviderSettingsClientFrom(host)
 		if err != nil {
 			log.Printf("模型供应商服务不可用: %v", err)
 		} else {
-			gateway = client
+			client = created
 		}
 	}
-	return app.NewProviderSettingsController(gateway, notify)
+	// 显式 nil 判定：不能把 nil *ProviderSettingsClient 装进非空接口。
+	var gateway ports.ModelProviderGateway
+	if client != nil {
+		gateway = client
+	}
+	return app.NewProviderSettingsController(gateway, notify), client
 }
 
 type completionNotification struct {

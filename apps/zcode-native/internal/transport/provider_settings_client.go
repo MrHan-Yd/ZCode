@@ -243,7 +243,124 @@ func (c *ProviderSettingsClient) TestConnectivity(ctx context.Context, input con
 	return result, nil
 }
 
+func (c *ProviderSettingsClient) decodeConfigSyncStatus(raw json.RawMessage) (contracts.ConfigSyncStatus, error) {
+	var status contracts.ConfigSyncStatus
+	if err := json.Unmarshal(raw, &status); err != nil {
+		return contracts.ConfigSyncStatus{}, fmt.Errorf("%w: 同步状态无效: %v", contracts.ErrProtocol, err)
+	}
+	if err := status.Validate(); err != nil {
+		return contracts.ConfigSyncStatus{}, fmt.Errorf("%w: %v", contracts.ErrProtocol, err)
+	}
+	return status, nil
+}
+
+func (c *ProviderSettingsClient) ConfigSyncStatus(ctx context.Context) (contracts.ConfigSyncStatus, error) {
+	raw, err := c.call(ctx, "getConfigSyncStatus", []any{})
+	if err != nil {
+		return contracts.ConfigSyncStatus{}, err
+	}
+	return c.decodeConfigSyncStatus(raw)
+}
+
+func (c *ProviderSettingsClient) ListConfigSyncBackups(ctx context.Context) (contracts.ConfigSyncBackupList, error) {
+	raw, err := c.call(ctx, "listConfigSyncBackups", []any{})
+	if err != nil {
+		return contracts.ConfigSyncBackupList{}, err
+	}
+	var list contracts.ConfigSyncBackupList
+	if err = json.Unmarshal(raw, &list); err != nil {
+		return contracts.ConfigSyncBackupList{}, fmt.Errorf("%w: 同步备份列表无效: %v", contracts.ErrProtocol, err)
+	}
+	if err = list.Validate(); err != nil {
+		return contracts.ConfigSyncBackupList{}, fmt.Errorf("%w: %v", contracts.ErrProtocol, err)
+	}
+	return list, nil
+}
+
+func (c *ProviderSettingsClient) RestoreConfigSyncBackup(ctx context.Context, backupDir string) (contracts.ConfigSyncRestoreOutcome, error) {
+	backupDir = strings.TrimSpace(backupDir)
+	if backupDir == "" {
+		return contracts.ConfigSyncRestoreOutcome{}, fmt.Errorf("还原备份缺少 backupDir")
+	}
+	raw, err := c.call(ctx, "restoreConfigSyncBackup", []any{map[string]any{"backupDir": backupDir}})
+	if err != nil {
+		return contracts.ConfigSyncRestoreOutcome{}, err
+	}
+	var outcome contracts.ConfigSyncRestoreOutcome
+	if err = json.Unmarshal(raw, &outcome); err != nil {
+		return contracts.ConfigSyncRestoreOutcome{}, fmt.Errorf("%w: 还原结果无效: %v", contracts.ErrProtocol, err)
+	}
+	if err = outcome.Validate(); err != nil {
+		return contracts.ConfigSyncRestoreOutcome{}, fmt.Errorf("%w: %v", contracts.ErrProtocol, err)
+	}
+	return outcome, nil
+}
+
+func (c *ProviderSettingsClient) SyncConfigToGist(ctx context.Context, confirmSecretUpload bool) (contracts.ConfigSyncUploadOutcome, error) {
+	args := []any{}
+	if confirmSecretUpload {
+		args = []any{map[string]any{"confirmSecretUpload": true}}
+	}
+	raw, err := c.call(ctx, "syncConfigToGist", args)
+	if err != nil {
+		return contracts.ConfigSyncUploadOutcome{}, err
+	}
+	var outcome contracts.ConfigSyncUploadOutcome
+	if err = json.Unmarshal(raw, &outcome); err != nil {
+		return contracts.ConfigSyncUploadOutcome{}, fmt.Errorf("%w: 上传结果无效: %v", contracts.ErrProtocol, err)
+	}
+	if err = outcome.Validate(); err != nil {
+		return contracts.ConfigSyncUploadOutcome{}, fmt.Errorf("%w: %v", contracts.ErrProtocol, err)
+	}
+	return outcome, nil
+}
+
+func (c *ProviderSettingsClient) PreviewConfigFromGist(ctx context.Context) (contracts.ConfigSyncPreviewOutcome, error) {
+	raw, err := c.call(ctx, "previewConfigFromGist", []any{})
+	if err != nil {
+		return contracts.ConfigSyncPreviewOutcome{}, err
+	}
+	var outcome contracts.ConfigSyncPreviewOutcome
+	if err = json.Unmarshal(raw, &outcome); err != nil {
+		return contracts.ConfigSyncPreviewOutcome{}, fmt.Errorf("%w: 下载预览结果无效: %v", contracts.ErrProtocol, err)
+	}
+	if err = outcome.Validate(); err != nil {
+		return contracts.ConfigSyncPreviewOutcome{}, fmt.Errorf("%w: %v", contracts.ErrProtocol, err)
+	}
+	return outcome, nil
+}
+
+func (c *ProviderSettingsClient) ApplyConfigFromGist(ctx context.Context, strategy string, expectedRemoteRevision int, confirmReplace bool) (contracts.ConfigSyncApplyOutcome, error) {
+	strategy = strings.TrimSpace(strategy)
+	switch strategy {
+	case contracts.ConfigSyncStrategyMerge, contracts.ConfigSyncStrategyReplace:
+	default:
+		return contracts.ConfigSyncApplyOutcome{}, fmt.Errorf("下载应用策略无效: %s", strategy)
+	}
+	if expectedRemoteRevision < 0 {
+		return contracts.ConfigSyncApplyOutcome{}, fmt.Errorf("下载应用缺少有效的 expectedRemoteRevision")
+	}
+	payload := map[string]any{
+		"strategy":               strategy,
+		"expectedRemoteRevision": expectedRemoteRevision,
+		"confirmReplace":         confirmReplace,
+	}
+	raw, err := c.call(ctx, "applyConfigFromGist", []any{payload})
+	if err != nil {
+		return contracts.ConfigSyncApplyOutcome{}, err
+	}
+	var outcome contracts.ConfigSyncApplyOutcome
+	if err = json.Unmarshal(raw, &outcome); err != nil {
+		return contracts.ConfigSyncApplyOutcome{}, fmt.Errorf("%w: 下载应用结果无效: %v", contracts.ErrProtocol, err)
+	}
+	if err = outcome.Validate(); err != nil {
+		return contracts.ConfigSyncApplyOutcome{}, fmt.Errorf("%w: %v", contracts.ErrProtocol, err)
+	}
+	return outcome, nil
+}
+
 var _ ports.ModelProviderGateway = (*ProviderSettingsClient)(nil)
+var _ ports.ProviderConfigSyncGateway = (*ProviderSettingsClient)(nil)
 
 // mergeModelConfig 保留已有稀疏个人覆盖，并叠加本次显式编辑的叶子。
 func mergeModelConfig(base *contracts.ModelConfig, patch map[string]any) map[string]any {

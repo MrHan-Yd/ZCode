@@ -19,6 +19,11 @@ type Deps struct {
 	Settings *app.SettingsController
 	// ModelProvider 是 ND32 模型供应商设置投影与单写 owner；nil 时分区显示不可用。
 	ModelProvider *app.ProviderSettingsController
+	// SyncConfig 是 ND33 同步配置（GitHub 账号、模型智能配置、Provider 配置同步）
+	// 的唯一投影 owner；nil 时同步配置分区显示不可用。
+	SyncConfig *app.SyncConfigController
+	// Plugins 是 ND34 插件商店概览与生命周期的唯一投影 owner；nil 时插件分区显示不可用。
+	Plugins *app.PluginStoreController
 	// SystemLocale 返回宿主原始语言，不使用已被应用覆盖后的窗口 Locale。
 	SystemLocale func() string
 	// OpenSettingsFolder 复用原生目录选择器，仅产生设置页草稿。

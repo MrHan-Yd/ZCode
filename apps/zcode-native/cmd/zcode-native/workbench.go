@@ -44,6 +44,8 @@ type workbenchRuntime struct {
 	workflow       *app.WorkflowController
 	settings       *app.SettingsController
 	modelProvider  *app.ProviderSettingsController
+	syncConfig     *app.SyncConfigController
+	plugins        *app.PluginStoreController
 	settingsMenu   *settingsMenu
 	settingsCtx    context.Context
 	settingsCancel context.CancelFunc
@@ -181,14 +183,49 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 	center := app.NewCommandCenterController(source, tasks, workspaces, historyStore, app.DefaultCommands(), notify)
 	shortcuts := app.NewShortcutController(nil)
 	settings := buildSettingsController(hostManager, layout.UserDataRoot, shortcuts, notify)
-	modelProvider := newModelProviderController(hostManager, notify)
+	modelProvider, providerSettingsClient := newModelProviderController(hostManager, notify)
 	if modelProvider != nil {
 		modelProvider.SetCatalogRefreshHook(func() { settings.LoadCatalog() })
+	}
+	// ND33 同步配置：Host 是 token、本地文件与同步元数据的唯一所有者。
+	// 无 Host 时仍构造控制器，但网关为 nil：UI 不会伪造已登录或已同步状态。
+	var githubGateway ports.GithubAuthGateway
+	var smartConfigGateway ports.ModelSmartConfigGateway
+	var providerSyncGateway ports.ProviderConfigSyncGateway
+	if providerSettingsClient != nil {
+		providerSyncGateway = providerSettingsClient
+	}
+	if hostManager != nil {
+		if client, err := transport.NewGithubAuthClientFrom(hostManager); err != nil {
+			log.Printf("GitHub 授权服务不可用（同步配置降级）: %v", err)
+		} else {
+			githubGateway = client
+		}
+		if client, err := transport.NewModelSmartConfigClientFrom(hostManager); err != nil {
+			log.Printf("模型智能配置服务不可用（同步配置降级）: %v", err)
+		} else {
+			smartConfigGateway = client
+		}
+	}
+	syncConfig := app.NewSyncConfigController(githubGateway, smartConfigGateway, providerSyncGateway, notify)
+	// 模型智能配置同步/Provider 同步成功后，让 Provider Registry 重新读取本地规则。
+	syncConfig.SetProviderRefreshHook(func() {
+		if modelProvider != nil {
+			modelProvider.Refresh("config-sync:applied")
+		}
+	})
+	// 无 Host 时视图不注入控制器：UI 走既有「同步配置不可用」分支，
+	// 而不是渲染一组点击后无响应的登录/同步按钮。控制器本身仍保留，
+	// 以便统一 Close 生命周期与后续 Host 恢复。
+	var viewSyncConfig *app.SyncConfigController
+	if hostManager != nil {
+		viewSyncConfig = syncConfig
 	}
 	menu := newSettingsMenu(shortcuts)
 	settingsCtx, settingsCancel := context.WithCancel(context.Background())
 	// ND13 候选发现：@ 走 Host 有界文件搜索，# 走任务列表，/ 走内置命令；其余目录待接入。
 	mentions := app.NewMentionController(source, app.NewWorkbenchMentionCatalog(tasks, workspaces, app.DefaultCommands()), notify)
+	plugins, viewPlugins := newPluginStoreControllers(hostManager, notify, mentions)
 	// ND14 附件：本地路径零拷贝，无路径走 Host begin/chunk/commit；会话由 ND15 提供。
 	attachments := newAttachmentController(hostManager, layout.UserDataRoot, notify)
 	// ND15 命令：create/send/队列/对账与待对账账本。
@@ -255,6 +292,8 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 		Shortcuts:     shortcuts,
 		Settings:      settings,
 		ModelProvider: modelProvider,
+		SyncConfig:    viewSyncConfig,
+		Plugins:       viewPlugins,
 		SystemLocale: func() string {
 			if languages := mygo.App.PreferredLanguages(); len(languages) > 0 {
 				return languages[0]
@@ -305,7 +344,8 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 		terminal: terminal, background: background, office: officeEngine,
 		browser: browserController, browserBridge: browserBridge, workflow: workflow,
 		settings: settings, settingsMenu: menu, settingsCtx: settingsCtx, settingsCancel: settingsCancel, notify: notify,
-		modelProvider: modelProvider,
+		modelProvider: modelProvider, syncConfig: syncConfig,
+		plugins: plugins,
 	}
 }
 

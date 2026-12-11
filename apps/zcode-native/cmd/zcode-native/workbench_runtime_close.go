@@ -16,6 +16,14 @@ func (r *workbenchRuntime) Close() {
 	if r.modelProvider != nil {
 		r.modelProvider.Close()
 	}
+	// ND33：先取消设备码轮询与在途同步并等待 worker 退出，再释放控制器。
+	if r.syncConfig != nil {
+		r.syncConfig.Close()
+	}
+	// ND34：取消在途插件生命周期 RPC 并等待 worker 退出。
+	if r.plugins != nil {
+		r.plugins.Close()
+	}
 	if r.power != nil {
 		if err := r.power.Close(); err != nil {
 			log.Printf("释放防休眠资源失败: %v", err)

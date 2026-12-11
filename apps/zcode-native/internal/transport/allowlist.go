@@ -21,6 +21,14 @@ const (
 	ChannelMediaPreview = "media-preview"
 	// ChannelProviderSettings 是本地 base Host 的模型供应商设置服务。
 	ChannelProviderSettings = "provider-settings"
+	// ChannelGithubAuth 是 GitHub Device Flow 授权与账号态服务。
+	// token 的唯一所有者是 Host 凭据服务；该 channel 只传设备码与状态投影，不经过 native 持久化。
+	ChannelGithubAuth = "github-auth"
+	// ChannelModelSmartConfig 是模型智能配置的本地读取与手动远端同步服务。
+	ChannelModelSmartConfig = "model-smart-config"
+	// ChannelPluginManagement 是插件商店/安装/启停/配置的 Host 服务。
+	// 插件目录与运行时事实归 Host；原生只读取概览并发送生命周期命令。
+	ChannelPluginManagement = "plugin-management"
 )
 
 // Allowlist 是原生桥允许调用的服务 channel 集合。
@@ -53,6 +61,9 @@ func DefaultAllowlist() *Allowlist {
 		ChannelTerminal,
 		ChannelMediaPreview,
 		ChannelProviderSettings,
+		ChannelGithubAuth,
+		ChannelModelSmartConfig,
+		ChannelPluginManagement,
 	)
 }
 

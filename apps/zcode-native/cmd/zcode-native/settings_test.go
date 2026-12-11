@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -9,6 +10,7 @@ import (
 
 	"zcode-native/internal/app"
 	"zcode-native/internal/contracts"
+	"zcode-native/internal/ports"
 )
 
 func TestNativeContentEnvironmentUsesOnlyBootstrapSettings(t *testing.T) {
@@ -121,4 +123,54 @@ func TestSettingsRuntimeLoadsPersistedShortcutOverrides(t *testing.T) {
 	if len(got) != 1 || got[0] != "CmdOrCtrl+Shift+s" {
 		t.Fatalf("shortcut not restored: %v", got)
 	}
+}
+
+// TestBuildWorkbenchRuntimeAssemblesSyncConfig 确认 ND33 控制器进入运行时就绪，
+// 且无 Host 时不会伪造登录态或同步状态。
+func TestBuildWorkbenchRuntimeAssemblesSyncConfig(t *testing.T) {
+	layout := contracts.RootPaths{HomeDir: t.TempDir(), UserDataRoot: t.TempDir()}
+	runtime := buildWorkbenchRuntime(nil, layout, nil, nil, nil, nil, func() {})
+	if runtime == nil || runtime.view == nil {
+		t.Fatal("workbench runtime not built")
+	}
+	if runtime.syncConfig == nil {
+		t.Fatal("runtime.syncConfig not assembled")
+	}
+	snapshot := runtime.syncConfig.Snapshot()
+	if snapshot.Github.Connected || snapshot.Github.Phase != contracts.GithubAuthPhaseIdle {
+		t.Fatalf("no host must not fake GitHub login: %+v", snapshot.Github)
+	}
+	if snapshot.Provider.StatusLoaded || snapshot.Provider.Status.Connected {
+		t.Fatalf("no host must not fake provider sync status: %+v", snapshot.Provider)
+	}
+	// nil 网关不应发起 RPC，也不应把「无 Host」投影成已加载。
+	if runtime.syncConfig.EnsureLoaded() {
+		t.Fatal("nil gateways must not start sync RPC")
+	}
+	runtime.Close()
+	// Close 必须幂等：退出路径可能被多次触发。
+	runtime.Close()
+}
+
+// TestBuildWorkbenchRuntimeWiresSyncConfigWithHost 覆盖有 Host 的装配分支：
+// 三个 channel 的 client 都能构造，控制器仍可安全关闭。
+func TestBuildWorkbenchRuntimeWiresSyncConfigWithHost(t *testing.T) {
+	layout := contracts.RootPaths{HomeDir: t.TempDir(), UserDataRoot: t.TempDir()}
+	host := app.NewHostManager(hostRefusingLauncher{}, "0.0.0-test", "zcode-native")
+	runtime := buildWorkbenchRuntime(host, layout, nil, nil, nil, nil, func() {})
+	if runtime == nil {
+		t.Fatal("workbench runtime not built")
+	}
+	if runtime.syncConfig == nil {
+		t.Fatal("runtime.syncConfig (Deps.SyncConfig) not assembled with host")
+	}
+	runtime.Close()
+	runtime.Close()
+}
+
+// hostRefusingLauncher 只满足 HostLauncher 端口；测试不启动 Host。
+type hostRefusingLauncher struct{}
+
+func (hostRefusingLauncher) Launch(context.Context) (ports.HostProcess, error) {
+	return nil, errors.New("test host not launchable")
 }

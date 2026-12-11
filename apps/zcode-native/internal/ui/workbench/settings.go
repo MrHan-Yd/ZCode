@@ -29,6 +29,8 @@ type settingsViewState struct {
 	followup        map[string]settingsFollowupSync
 	followupResults chan settingsFollowupResult
 	providers       providerSettingsUIState
+	sync            syncConfigUIState
+	plugins         pluginStoreUIState
 }
 type settingsDraft struct {
 	value    string
@@ -43,7 +45,7 @@ type settingsFolderResult struct {
 }
 
 func newSettingsViewState() settingsViewState {
-	return settingsViewState{section: "general", drafts: map[string]*settingsDraft{}}
+	return settingsViewState{section: "general", drafts: map[string]*settingsDraft{}, sync: newSyncConfigUIState(), plugins: newPluginStoreUIState()}
 }
 func (v *View) settingsSnapshot() app.SettingsSnapshot {
 	if v.deps.Settings != nil {
@@ -75,6 +77,8 @@ func (v *View) closeSettings() {
 	v.state.settings.open = false
 	v.state.settings.drafts = map[string]*settingsDraft{}
 	v.state.settings.providers = providerSettingsUIState{}
+	v.state.settings.sync.reset()
+	v.state.settings.plugins.reset()
 	v.state.settings.generation++
 	v.state.settings.picking = false
 }
@@ -84,11 +88,18 @@ func (v *View) selectSettingsSection(section string) {
 	s.section = contracts.ResolveSettingsSection(section, s.section)
 	s.drafts = map[string]*settingsDraft{}
 	s.providers = providerSettingsUIState{}
+	// 切换分区即丢弃上一分区的局部弹窗/展开状态；Host 已发生的同步事实不受影响。
+	s.sync.reset()
+	s.plugins.reset()
 	s.conflict = nil
 	s.resetAll = false
 	s.error = ""
 	s.generation++
 	s.picking = false
+	if s.section == "modelSmartConfig" && v.deps.SyncConfig != nil {
+		// 分区首次进入（或重新进入）只补齐尚未加载的投影；控制器自身保证单飞。
+		v.deps.SyncConfig.EnsureLoaded()
+	}
 	if v.deps.Settings != nil {
 		snapshot := v.settingsSnapshot()
 		if snapshot.PreferencesLoaded && snapshot.Preferences.LastSettingsSection != s.section {
@@ -185,6 +196,10 @@ func (v *View) settingsPage(c *ui.Context, p theme.Palette) {
 						v.settingsShortcuts(c, p)
 					case "modelProvider":
 						v.modelProviderSettings(c, p)
+					case "modelSmartConfig":
+						v.syncConfigSettings(c, p)
+					case "plugin":
+						v.pluginStoreSettings(c, p)
 					case "browser":
 						if v.deps.Browser != nil {
 							v.browserSettingsPanel(c, p, "nd31-settings")
