@@ -29,6 +29,8 @@ type Deps struct {
 	Subagents        *app.SubagentsSettingsController
 	CommandsSettings *app.CommandsSettingsController
 	MCPSettings      *app.MCPSettingsController
+	// Hooks 是 ND36 Hooks 设置与 workspace 信任的唯一投影 owner；nil 时显示不可用。
+	Hooks *app.HooksSettingsController
 	// SystemLocale 返回宿主原始语言，不使用已被应用覆盖后的窗口 Locale。
 	SystemLocale func() string
 	// OpenSettingsFolder 复用原生目录选择器，仅产生设置页草稿。

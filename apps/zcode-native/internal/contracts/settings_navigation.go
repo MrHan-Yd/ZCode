@@ -23,7 +23,7 @@ func SettingsSections() []SettingsSection {
 		{"skill", "agentCapabilities", "settings.skills.title", true},
 		{"commands", "agentCapabilities", "settings.commands.title", true},
 		{"promptLibrary", "agentCapabilities", "settings.promptLibrary.title", false},
-		{"hooks", "agentCapabilities", "settings.hooks.title", false},
+		{"hooks", "agentCapabilities", "settings.hooks.title", true},
 		{"browser", "basics", "settings.browser.title", true},
 		{"shortcuts", "basics", "settings.shortcuts.title", true},
 		{"usage", "dataAndStats", "settings.usageTitle", false},

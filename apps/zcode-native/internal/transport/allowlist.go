@@ -34,6 +34,8 @@ const (
 	ChannelSubagents = "subagents"
 	ChannelCommands  = "commands"
 	ChannelMcpSync   = "mcp-sync"
+	// ND36 Hooks 设置与 workspace 信任服务：文件事实在 Host，信任由 Agent authority 写入。
+	ChannelHooks = "hooks"
 )
 
 // Allowlist 是原生桥允许调用的服务 channel 集合。
@@ -73,6 +75,7 @@ func DefaultAllowlist() *Allowlist {
 		ChannelSubagents,
 		ChannelCommands,
 		ChannelMcpSync,
+		ChannelHooks,
 	)
 }
 

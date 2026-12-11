@@ -36,6 +36,8 @@ type settingsViewState struct {
 	subagents subagentsUIState
 	commands  commandsUIState
 	mcp       mcpUIState
+	// ND36：Hooks 与 workspace 信任分区的局部状态。
+	hooks hooksUIState
 }
 type settingsDraft struct {
 	value    string
@@ -59,6 +61,7 @@ func newSettingsViewState() settingsViewState {
 		subagents: newSubagentsUIState(),
 		commands:  newCommandsUIState(),
 		mcp:       newMCPUIState(),
+		hooks:     newHooksUIState(),
 	}
 }
 func (v *View) settingsSnapshot() app.SettingsSnapshot {
@@ -97,6 +100,7 @@ func (v *View) closeSettings() {
 	v.state.settings.subagents.reset()
 	v.state.settings.commands.reset()
 	v.state.settings.mcp.reset()
+	v.state.settings.hooks.reset()
 	v.state.settings.generation++
 	v.state.settings.picking = false
 }
@@ -113,6 +117,7 @@ func (v *View) selectSettingsSection(section string) {
 	s.subagents.reset()
 	s.commands.reset()
 	s.mcp.reset()
+	s.hooks.reset()
 	s.conflict = nil
 	s.resetAll = false
 	s.error = ""
@@ -230,6 +235,8 @@ func (v *View) settingsPage(c *ui.Context, p theme.Palette) {
 						v.commandsSettings(c, p)
 					case "mcp":
 						v.mcpSettings(c, p)
+					case "hooks":
+						v.hooksSettings(c, p)
 					case "browser":
 						if v.deps.Browser != nil {
 							v.browserSettingsPanel(c, p, "nd31-settings")

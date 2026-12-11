@@ -37,6 +37,10 @@ func (r *workbenchRuntime) Close() {
 	if r.mcp != nil {
 		r.mcp.Close()
 	}
+	// ND36：取消 Hooks 分区在途读取/写入/授权并等待 worker 退出。
+	if r.hooks != nil {
+		r.hooks.Close()
+	}
 	if r.power != nil {
 		if err := r.power.Close(); err != nil {
 			log.Printf("释放防休眠资源失败: %v", err)

@@ -49,6 +49,7 @@ type workbenchRuntime struct {
 	subagents      *app.SubagentsSettingsController
 	commandsConfig *app.CommandsSettingsController
 	mcp            *app.MCPSettingsController
+	hooks          *app.HooksSettingsController
 	settingsMenu   *settingsMenu
 	settingsCtx    context.Context
 	settingsCancel context.CancelFunc
@@ -228,9 +229,15 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 	settingsCtx, settingsCancel := context.WithCancel(context.Background())
 	// ND13 候选发现：@ 走 Host 有界文件搜索，# 走任务列表，/ 走内置命令；其余目录待接入。
 	mentions := app.NewMentionController(source, app.NewWorkbenchMentionCatalog(tasks, workspaces, app.DefaultCommands()), notify)
-	plugins, viewPlugins := newPluginStoreControllers(hostManager, notify, mentions)
-	// ND35：Skills/Subagents/Commands/MCP 四个设置分区的投影与写操作 owner。
+	plugins, viewPlugins := newPluginStoreControllers(hostManager, notify)
+	// ND35/ND36：Skills/Subagents/Commands/MCP 与 Hooks 设置分区的投影与写操作 owner。
 	capabilities := newCapabilityControllers(hostManager, notify, mentions)
+	// 插件安装/更新/启停会改变插件提供的命令、技能、子代理与 Hook 声明：
+	// mention 目录重新发现；Hook 列表重新读取以拿到新 bundle digest，旧信任不会复用。
+	plugins.SetChangeHook(func(target contracts.PluginStoreTarget) {
+		mentions.Invalidate(target.Key())
+		capabilities.hooks.RefreshWorkspace(target.Key())
+	})
 	// ND14 附件：本地路径零拷贝，无路径走 Host begin/chunk/commit；会话由 ND15 提供。
 	attachments := newAttachmentController(hostManager, layout.UserDataRoot, notify)
 	// ND15 命令：create/send/队列/对账与待对账账本。
@@ -303,6 +310,7 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 		Subagents:        capabilities.viewSubagents,
 		CommandsSettings: capabilities.viewCommands,
 		MCPSettings:      capabilities.viewMCP,
+		Hooks:            capabilities.viewHooks,
 		SystemLocale: func() string {
 			if languages := mygo.App.PreferredLanguages(); len(languages) > 0 {
 				return languages[0]
@@ -357,6 +365,7 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 		plugins: plugins,
 		skills:  capabilities.skills, subagents: capabilities.subagents,
 		commandsConfig: capabilities.commands, mcp: capabilities.mcp,
+		hooks: capabilities.hooks,
 	}
 }
 
