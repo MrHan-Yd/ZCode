@@ -31,6 +31,11 @@ type settingsViewState struct {
 	providers       providerSettingsUIState
 	sync            syncConfigUIState
 	plugins         pluginStoreUIState
+	// ND35：四个 capability 设置分区的局部状态。
+	skills    skillsUIState
+	subagents subagentsUIState
+	commands  commandsUIState
+	mcp       mcpUIState
 }
 type settingsDraft struct {
 	value    string
@@ -45,7 +50,16 @@ type settingsFolderResult struct {
 }
 
 func newSettingsViewState() settingsViewState {
-	return settingsViewState{section: "general", drafts: map[string]*settingsDraft{}, sync: newSyncConfigUIState(), plugins: newPluginStoreUIState()}
+	return settingsViewState{
+		section:   "general",
+		drafts:    map[string]*settingsDraft{},
+		sync:      newSyncConfigUIState(),
+		plugins:   newPluginStoreUIState(),
+		skills:    newSkillsUIState(),
+		subagents: newSubagentsUIState(),
+		commands:  newCommandsUIState(),
+		mcp:       newMCPUIState(),
+	}
 }
 func (v *View) settingsSnapshot() app.SettingsSnapshot {
 	if v.deps.Settings != nil {
@@ -79,6 +93,10 @@ func (v *View) closeSettings() {
 	v.state.settings.providers = providerSettingsUIState{}
 	v.state.settings.sync.reset()
 	v.state.settings.plugins.reset()
+	v.state.settings.skills.reset()
+	v.state.settings.subagents.reset()
+	v.state.settings.commands.reset()
+	v.state.settings.mcp.reset()
 	v.state.settings.generation++
 	v.state.settings.picking = false
 }
@@ -91,6 +109,10 @@ func (v *View) selectSettingsSection(section string) {
 	// 切换分区即丢弃上一分区的局部弹窗/展开状态；Host 已发生的同步事实不受影响。
 	s.sync.reset()
 	s.plugins.reset()
+	s.skills.reset()
+	s.subagents.reset()
+	s.commands.reset()
+	s.mcp.reset()
 	s.conflict = nil
 	s.resetAll = false
 	s.error = ""
@@ -200,6 +222,14 @@ func (v *View) settingsPage(c *ui.Context, p theme.Palette) {
 						v.syncConfigSettings(c, p)
 					case "plugin":
 						v.pluginStoreSettings(c, p)
+					case "skill":
+						v.skillsSettings(c, p)
+					case "subagents":
+						v.subagentsSettings(c, p)
+					case "commands":
+						v.commandsSettings(c, p)
+					case "mcp":
+						v.mcpSettings(c, p)
 					case "browser":
 						if v.deps.Browser != nil {
 							v.browserSettingsPanel(c, p, "nd31-settings")

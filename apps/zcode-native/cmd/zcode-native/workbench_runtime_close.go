@@ -24,6 +24,19 @@ func (r *workbenchRuntime) Close() {
 	if r.plugins != nil {
 		r.plugins.Close()
 	}
+	// ND35：取消四个 capability 分区的在途读取/写入并等待 worker 退出。
+	if r.skills != nil {
+		r.skills.Close()
+	}
+	if r.subagents != nil {
+		r.subagents.Close()
+	}
+	if r.commandsConfig != nil {
+		r.commandsConfig.Close()
+	}
+	if r.mcp != nil {
+		r.mcp.Close()
+	}
 	if r.power != nil {
 		if err := r.power.Close(); err != nil {
 			log.Printf("释放防休眠资源失败: %v", err)

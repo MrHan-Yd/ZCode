@@ -5,7 +5,6 @@ import (
 	"log"
 
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 
 	"zcode-native/internal/app"
@@ -46,6 +45,10 @@ type workbenchRuntime struct {
 	modelProvider  *app.ProviderSettingsController
 	syncConfig     *app.SyncConfigController
 	plugins        *app.PluginStoreController
+	skills         *app.SkillsSettingsController
+	subagents      *app.SubagentsSettingsController
+	commandsConfig *app.CommandsSettingsController
+	mcp            *app.MCPSettingsController
 	settingsMenu   *settingsMenu
 	settingsCtx    context.Context
 	settingsCancel context.CancelFunc
@@ -226,6 +229,8 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 	// ND13 候选发现：@ 走 Host 有界文件搜索，# 走任务列表，/ 走内置命令；其余目录待接入。
 	mentions := app.NewMentionController(source, app.NewWorkbenchMentionCatalog(tasks, workspaces, app.DefaultCommands()), notify)
 	plugins, viewPlugins := newPluginStoreControllers(hostManager, notify, mentions)
+	// ND35：Skills/Subagents/Commands/MCP 四个设置分区的投影与写操作 owner。
+	capabilities := newCapabilityControllers(hostManager, notify, mentions)
 	// ND14 附件：本地路径零拷贝，无路径走 Host begin/chunk/commit；会话由 ND15 提供。
 	attachments := newAttachmentController(hostManager, layout.UserDataRoot, notify)
 	// ND15 命令：create/send/队列/对账与待对账账本。
@@ -283,17 +288,21 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 	}
 
 	view := workbench.New(workbench.Deps{
-		Workspaces:    workspaces,
-		Tasks:         tasks,
-		Navigation:    navigation,
-		Center:        center,
-		Layout:        layoutController,
-		Drafts:        draftController,
-		Shortcuts:     shortcuts,
-		Settings:      settings,
-		ModelProvider: modelProvider,
-		SyncConfig:    viewSyncConfig,
-		Plugins:       viewPlugins,
+		Workspaces:       workspaces,
+		Tasks:            tasks,
+		Navigation:       navigation,
+		Center:           center,
+		Layout:           layoutController,
+		Drafts:           draftController,
+		Shortcuts:        shortcuts,
+		Settings:         settings,
+		ModelProvider:    modelProvider,
+		SyncConfig:       viewSyncConfig,
+		Plugins:          viewPlugins,
+		Skills:           capabilities.viewSkills,
+		Subagents:        capabilities.viewSubagents,
+		CommandsSettings: capabilities.viewCommands,
+		MCPSettings:      capabilities.viewMCP,
 		SystemLocale: func() string {
 			if languages := mygo.App.PreferredLanguages(); len(languages) > 0 {
 				return languages[0]
@@ -346,27 +355,12 @@ func buildWorkbenchRuntime(hostManager *app.HostManager, layout contracts.RootPa
 		settings: settings, settingsMenu: menu, settingsCtx: settingsCtx, settingsCancel: settingsCancel, notify: notify,
 		modelProvider: modelProvider, syncConfig: syncConfig,
 		plugins: plugins,
+		skills:  capabilities.skills, subagents: capabilities.subagents,
+		commandsConfig: capabilities.commands, mcp: capabilities.mcp,
 	}
 }
 
 // readClipboardAttachments 读取剪贴板文件列表；无文件时尝试 PNG。
-func readClipboardAttachments() workbench.ClipboardPayload {
-	if paths, err := mygo.Clipboard.ReadFiles(); err == nil && len(paths) > 0 {
-		return workbench.ClipboardPayload{Paths: paths}
-	}
-	for _, format := range mygo.Clipboard.Formats() {
-		if format != transfer.PNG {
-			continue
-		}
-		data, err := mygo.Clipboard.ReadFormat(transfer.PNG)
-		if err == nil && len(data) > 0 {
-			return workbench.ClipboardPayload{Image: data, ImageMIME: "image/png"}
-		}
-		break
-	}
-	return workbench.ClipboardPayload{}
-}
-
 // renderSplash 在 Host 连接前显示占位内容。
 func renderSplash(c *ui.Context, title string) {
 	ui.Column(c).Fill().Children(func() {

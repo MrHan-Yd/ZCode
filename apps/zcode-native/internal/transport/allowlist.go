@@ -29,6 +29,11 @@ const (
 	// ChannelPluginManagement 是插件商店/安装/启停/配置的 Host 服务。
 	// 插件目录与运行时事实归 Host；原生只读取概览并发送生命周期命令。
 	ChannelPluginManagement = "plugin-management"
+	// ND35 capability 设置服务：skills / subagents / commands 与 MCP 目录同步。
+	ChannelSkills    = "skills"
+	ChannelSubagents = "subagents"
+	ChannelCommands  = "commands"
+	ChannelMcpSync   = "mcp-sync"
 )
 
 // Allowlist 是原生桥允许调用的服务 channel 集合。
@@ -64,6 +69,10 @@ func DefaultAllowlist() *Allowlist {
 		ChannelGithubAuth,
 		ChannelModelSmartConfig,
 		ChannelPluginManagement,
+		ChannelSkills,
+		ChannelSubagents,
+		ChannelCommands,
+		ChannelMcpSync,
 	)
 }
 
