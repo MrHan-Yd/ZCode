@@ -479,7 +479,7 @@ pnpm architecture:check --changed
 
 - `ports/memory.go`：`MemoryGateway`（四个方法；base Host，无 workspace target）。
 - `ports/prompt_library.go`：`PromptLibraryGateway`（八个核心方法 + 六个同步方法；同步缺失以 RPC 错误表达）。
-- `ports/onboarding_record.go`：`OnboardingRecordGateway.UpdateRecordPreferences(ctx, patch)`。
+- `ports/onboarding_record.go`：`OnboardingRecordGateway.UpdateRecordPreferences(ctx, memoryEnabled bool)`。
 
 **transport**
 

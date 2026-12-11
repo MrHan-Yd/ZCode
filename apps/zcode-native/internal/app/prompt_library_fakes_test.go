@@ -332,10 +332,20 @@ func waitPromptSnapshot(t *testing.T, controller *PromptLibraryController, condi
 	return PromptLibrarySnapshot{}
 }
 
+// waitPromptIdle 等待控制器进入真正空闲态。
+//
+// load() 首次 list 成功后会在返回前异步触发 CheckSync，由 beginSync 占用
+// snapshot.Busy（"sync:status"）。规格要求 busy 期间写/同步操作静默忽略
+// 且不排队，所以如果只等 Loaded && !Loading && Busy==""，可能在 CheckSync
+// 置忙之前提前返回，导致紧随其后的 RestoreSyncBackup/Upload/Create 等被
+// 丢弃（例如 RestoreOnlyKnownBackup 偶发失败）。这里额外要求
+// Sync.Available == true：探测成功分支会先清空 Busy 再置 Available=true，
+// 因此该条件成立即表示首次同步能力探测已经结束。本文件中的 fake 均未
+// 设置 statusErr，探测一定成功。
 func waitPromptIdle(t *testing.T, controller *PromptLibraryController) PromptLibrarySnapshot {
 	t.Helper()
 	return waitPromptSnapshot(t, controller, func(snapshot PromptLibrarySnapshot) bool {
-		return snapshot.Loaded && !snapshot.Loading && snapshot.Busy == ""
+		return snapshot.Loaded && !snapshot.Loading && snapshot.Busy == "" && snapshot.Sync.Available
 	})
 }
 
