@@ -1,5 +1,30 @@
 # Changelog
 
+## [4.1.5](https://github.com/MrHan-Yd/ZCode/compare/v4.1.4...v4.1.5) (2026-12-14)
+
+### Features
+
+* 新增项目用量排行与 performance 编排角色 ([a8f4bea](https://github.com/MrHan-Yd/ZCode/commit/a8f4beaff6027308f6241682d9b124ff43e56361))
+  * 使用统计「应用用量」在模型用量下方新增项目用量排行，展示项目名、路径、会话数、Token 用量与占比，跟随 7 天/30 天范围切换
+  * 项目排行按 session.directory 聚合 model_usage，新增迁移 0026 覆盖索引；旧版 CLI 缺少 projects 字段时回退为空数组
+  * 排行最多展示 6 行，超出部分合并为「其他项目」，避免图表调色板颜色重复
+  * 编排团队新增内置 performance 性能优化角色，要求先测量基线、定位真实热点、在所有者层修复并同条件复测
+  * 全栈预设自动包含 performance，默认精简团队保持不变；团队硬上限由 9 提升到 10
+  * 补充系统提示词、角色目录、身份色、回归测试与对应 spec
+
+
+### Bug Fixes
+
+* **git:** 修复提交超时误报并增强临时索引清理 ([2cd5c81](https://github.com/MrHan-Yd/ZCode/commit/2cd5c814c5c56a6b60430d3091ae7eda1a3e3db5))
+
+
+### Documentation
+
+* 补充 4.1.5 更新日志 ([acd59e2](https://github.com/MrHan-Yd/ZCode/commit/acd59e2e551e5ec5e2f559c38a1213d59725b1ca))
+  * 补充项目用量排行、performance 编排角色与 Git 提交超时修复的用户可见说明（中英文）
+
+* 补充 4.1.x 更新日志 ([93936ec](https://github.com/MrHan-Yd/ZCode/commit/93936ec455d93d3771371ce3e53c8436bcdb8159))
+
 ## [4.1.4](https://github.com/MrHan-Yd/ZCode/compare/v4.1.3...v4.1.4) (2026-12-08)
 
 ### Features
