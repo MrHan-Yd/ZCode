@@ -24,13 +24,14 @@ test("旧团队补齐通用角色、去空去重，保持专业角色选择", ()
   ]);
 });
 
-test("全专业团队最多九个生效角色，归一化幂等", () => {
+test("全专业团队最多十个生效角色，归一化幂等", () => {
   const team = normalizeOrchestrationTeamSelection([
     "architect",
     "frontend",
     "backend",
     "ui-designer",
     "tester",
+    "performance",
     "reviewer",
     "bug-fixer",
     "extra",
@@ -42,6 +43,7 @@ test("全专业团队最多九个生效角色，归一化幂等", () => {
     "backend",
     "ui-designer",
     "tester",
+    "performance",
     "reviewer",
     "bug-fixer",
   ]);

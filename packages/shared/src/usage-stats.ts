@@ -238,6 +238,15 @@ export const appUsageToolUsageSchema = z.object({
   avgDurationMs: z.number().nullable(),
 });
 
+export const appUsageProjectUsageSchema = z.object({
+  projectId: z.string(),
+  projectPath: z.string(),
+  sessionCount: z.number(),
+  totalTokens: z.number(),
+  requestCount: z.number(),
+  share: z.number(),
+});
+
 export const appUsageSnapshotSchema = z.object({
   range: z.enum(APP_USAGE_RANGES),
   generatedAt: z.number(),
@@ -248,6 +257,8 @@ export const appUsageSnapshotSchema = z.object({
   dailyModelUsage: z.array(appUsageDailyModelUsageSchema),
   models: z.array(appUsageModelUsageSchema),
   tools: z.array(appUsageToolUsageSchema),
+  // 旧版远端 CLI 不返回该字段；默认空数组保证新旧版本互相兼容。
+  projects: z.array(appUsageProjectUsageSchema).default([]),
 });
 
 export type AppUsageSummary = z.infer<typeof appUsageSummarySchema>;
@@ -258,6 +269,7 @@ export type AppUsageDailyModelItem = z.infer<typeof appUsageDailyModelItemSchema
 export type AppUsageDailyModelUsage = z.infer<typeof appUsageDailyModelUsageSchema>;
 export type AppUsageModelUsage = z.infer<typeof appUsageModelUsageSchema>;
 export type AppUsageToolUsage = z.infer<typeof appUsageToolUsageSchema>;
+export type AppUsageProjectUsage = z.infer<typeof appUsageProjectUsageSchema>;
 export type AppUsageFavoriteModel = z.infer<typeof appUsageFavoriteModelSchema>;
 export type AppUsageSnapshot = z.infer<typeof appUsageSnapshotSchema>;
 

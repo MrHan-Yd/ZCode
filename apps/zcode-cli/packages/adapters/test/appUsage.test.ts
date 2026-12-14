@@ -204,10 +204,67 @@ test("queryAppUsage 单遍聚合保持 totals/models/days/dayModels/tools 口径
     avgTurnDurationMs: 3_500 / 3,
     longestSessionMs: 3_000,
   });
+  assert.deepEqual(result.projects, [
+    {
+      projectId: "project",
+      projectPath: "D:/workspace",
+      sessionCount: 2,
+      totalTokens: 55,
+      requestCount: 3,
+    },
+  ]);
   db.close();
 });
 
-test("迁移 0023 创建 App Usage 覆盖索引", () => {
+test("queryAppUsage 项目排行按 session.directory 分组", async () => {
+  const db = createDb();
+  db.prepare(
+    `insert into session (id, project_id, slug, directory, title, version, time_created, time_updated)
+     values ('s3', 'project-b', 'slug', 'E:/other-project', 'title', '0.0.0', 0, 0)`,
+  ).run();
+  insertModelRow(db, {
+    id: "r1",
+    sessionID: "s1",
+    modelID: "model-a",
+    startedAt: DAY0,
+    ttftMs: null,
+    inputTokens: 10,
+    outputTokens: 5,
+    computedTotalTokens: 15,
+  });
+  insertModelRow(db, {
+    id: "r2",
+    sessionID: "s3",
+    modelID: "model-b",
+    startedAt: DAY1,
+    ttftMs: null,
+    inputTokens: 40,
+    outputTokens: 20,
+    computedTotalTokens: 60,
+  });
+
+  const result = await queryAppUsage(db, { since: 0, until: DAY1 + 1_000, tzOffsetMs: 0 });
+
+  assert.deepEqual(result.projects, [
+    {
+      projectId: "project-b",
+      projectPath: "E:/other-project",
+      sessionCount: 1,
+      totalTokens: 60,
+      requestCount: 1,
+    },
+    {
+      projectId: "project",
+      projectPath: "D:/workspace",
+      sessionCount: 1,
+      totalTokens: 15,
+      requestCount: 1,
+    },
+  ]);
+  db.close();
+});
+
+test("迁移创建 App Usage 覆盖索引", () => {
   const db = createDb();
   const indexes = db
     .prepare("select name from sqlite_master where type = 'index'")
@@ -215,5 +272,6 @@ test("迁移 0023 创建 App Usage 覆盖索引", () => {
     .map((row) => (row as { name: string }).name);
   assert.ok(indexes.includes("model_usage_started_agg_idx"));
   assert.ok(indexes.includes("tool_usage_started_agg_idx"));
+  assert.ok(indexes.includes("model_usage_project_agg_idx"));
   db.close();
 });

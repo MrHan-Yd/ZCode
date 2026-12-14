@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button.js";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { useAppUsageStats } from "@/hooks/useUsageStats.js";
+import { AppUsageProjectRanking } from "@/settings/usage-stats/AppUsageProjectRanking.js";
 import { buildAppUsageSummaryStripItems } from "@/settings/usage-stats/appUsageSummaryStripViewModel.js";
 import { UsageChartLoadBoundary } from "@/settings/usage-stats/UsageChartLoadBoundary.js";
 import { UsageHeatmap } from "@/settings/usage-stats/UsageHeatmap.js";
@@ -110,6 +111,8 @@ export function AppUsagePanel() {
       >
         <AppUsageModelUsagePieChart snapshot={snapshot} />
       </UsageChartLoadBoundary>
+
+      <AppUsageProjectRanking snapshot={snapshot} />
 
       <div className="flex justify-end">
         <Button

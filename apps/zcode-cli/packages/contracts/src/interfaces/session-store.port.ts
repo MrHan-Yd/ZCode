@@ -1046,6 +1046,14 @@ export interface AppUsageDayModelRow {
   totalTokens: number;
 }
 
+export interface AppUsageProjectRow {
+  projectId: string;
+  projectPath: string;
+  sessionCount: number;
+  totalTokens: number;
+  requestCount: number;
+}
+
 export interface AppUsageQueryResult {
   totals: AppUsageTotalsRow;
   turnTotals: AppUsageTurnTotalsRow;
@@ -1054,6 +1062,7 @@ export interface AppUsageQueryResult {
   tools: AppUsageToolRow[];
   days: AppUsageDayRow[];
   dayModels: AppUsageDayModelRow[];
+  projects: AppUsageProjectRow[];
 }
 
 export interface TaskUsageQueryInput {

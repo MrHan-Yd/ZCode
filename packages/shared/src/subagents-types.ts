@@ -17,6 +17,7 @@ export const BUILT_IN_SUBAGENT_NAMES = [
   "backend",
   "ui-designer",
   "tester",
+  "performance",
   "reviewer",
   "bug-fixer",
 ] as const;

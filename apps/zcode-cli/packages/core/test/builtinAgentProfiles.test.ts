@@ -39,9 +39,9 @@ test("Agent 工具描述包含通用子代理与选中专业角色，其他专�
   assert.equal(description?.includes("- frontend:"), false);
 });
 
-test("9 个内置 profile 的工具面与只读约束符合目录", () => {
+test("10 个内置 profile 的工具面与只读约束符合目录", () => {
   const profiles = createBuiltInAgentProfiles();
-  assert.equal(profiles.length, 9);
+  assert.equal(profiles.length, 10);
 
   const byName = new Map(profiles.map((profile) => [profile.name, profile]));
   assert.equal(byName.get("general-purpose")?.tools?.join(","), "*");
@@ -59,6 +59,15 @@ test("9 个内置 profile 的工具面与只读约束符合目录", () => {
   assert.equal(byName.get("backend")?.tools?.join(","), "*");
   assert.equal(byName.get("tester")?.tools?.join(","), "*");
   assert.equal(byName.get("tester")?.maxTurns, 40);
+
+  const performance = byName.get("performance");
+  assert.ok(performance, "缺少内置角色: performance");
+  assert.equal(performance.tools?.join(","), "*", "performance 必须可写");
+  assert.equal(performance.maxTurns, 40);
+  assert.ok(
+    performance.systemPrompt.includes("Measure before changing code"),
+    "performance 提示词必须要求先建立基线",
+  );
 
   const bugFixer = byName.get("bug-fixer");
   assert.ok(bugFixer, "缺少内置角色: bug-fixer");

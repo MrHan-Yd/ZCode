@@ -64,7 +64,7 @@ test("受限高度下只收缩角色列表，角色行保留内容高度", () =>
     for (const token of ["flex-1", "min-h-0", "overflow-x-hidden"]) {
       assert.ok(list.has(token), `role list must use ${token}`);
     }
-    assert.equal(roles.length, 7);
+    assert.equal(roles.length, 8);
     for (const role of roles) {
       const row = classNames(openingTag(html, testId(TID_V4_ORCHESTRATION_TEAM_ROLE, role.name)));
       assert.ok(row.has("shrink-0"), `${role.name} must not compress below its text`);
@@ -110,7 +110,7 @@ test("通用子代理不出现也不计数，专业团队提供独立全选", ()
   const html = renderPicker("zh-CN");
   assert.equal(html.includes(testId(TID_V4_ORCHESTRATION_TEAM_ROLE, "general-purpose")), false);
   assert.equal(html.includes(testId(TID_V4_ORCHESTRATION_TEAM_ROLE, "Explore")), false);
-  assert.ok(html.includes("1/7"));
+  assert.ok(html.includes("1/8"));
   assert.ok(html.includes("全选"));
 });
 
@@ -140,7 +140,7 @@ test("面板说明通用执行与检索默认可用，专业角色独立计数",
     ?.filter((tag) => tag.includes('role="checkbox"') && tag.includes('aria-checked="true"'));
   assert.equal(selected?.length, 1);
   assert.ok(selected?.[0]?.includes('aria-label="reviewer"'));
-  assert.ok(html.includes("1/7"));
+  assert.ok(html.includes("1/8"));
 });
 
 test("全部可选角色已选时，全选按钮切换为取消全选", () => {

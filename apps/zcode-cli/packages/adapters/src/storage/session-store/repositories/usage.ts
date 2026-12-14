@@ -3,6 +3,7 @@ import type {
   AppUsageDayModelRow,
   AppUsageDayRow,
   AppUsageModelRow,
+  AppUsageProjectRow,
   AppUsageQueryInput,
   AppUsageQueryResult,
   AppUsageToolRow,
@@ -623,6 +624,38 @@ export async function queryAppUsage(
     }))
     .sort((left, right) => right.callCount - left.callCount);
 
+  // 项目维度按 session.directory 分组，而不是按可碰撞的 project_id：
+  // project_id 由路径 slug 生成，特殊字符会被折叠（如 F:\a-b\c 与 F:\a\b\c）。
+  // usage 行随 session 外键级联删除，join 只统计仍然存在的会话。
+  const projectGroups = db
+    .prepare(
+      `select
+         s.directory as projectPath,
+         min(s.project_id) as projectId,
+         count(distinct m.session_id) as sessionCount,
+         sum(m.computed_total_tokens) as totalTokens,
+         count(*) as requestCount
+       from model_usage m
+       join session s on s.id = m.session_id
+       where m.started_at >= ? and m.started_at <= ?
+       group by s.directory
+       order by totalTokens desc, projectPath asc`,
+    )
+    .all(since, until) as Array<{
+    projectPath: string;
+    projectId: string;
+    sessionCount: number;
+    totalTokens: number | null;
+    requestCount: number;
+  }>;
+  const projects: AppUsageProjectRow[] = projectGroups.map((row) => ({
+    projectId: row.projectId,
+    projectPath: row.projectPath,
+    sessionCount: Number(row.sessionCount ?? 0),
+    totalTokens: Number(row.totalTokens ?? 0),
+    requestCount: Number(row.requestCount ?? 0),
+  }));
+
   return {
     totals: {
       totalTokens: totals.totalTokens,
@@ -651,6 +684,7 @@ export async function queryAppUsage(
     tools,
     days: [...dayMap.values()].sort((a, b) => a.dayIndex - b.dayIndex),
     dayModels,
+    projects,
   };
 }
 

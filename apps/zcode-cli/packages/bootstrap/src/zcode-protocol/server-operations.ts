@@ -1943,6 +1943,7 @@ export async function getUsageStats(context: ZCodeProtocolAgentServerContext, ra
         tools: [],
         days: [],
         dayModels: [],
+        projects: [],
       },
       buildOptions,
     );

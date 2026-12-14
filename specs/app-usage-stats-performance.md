@@ -22,13 +22,16 @@ AppUsagePanel（两个 hook：range=7d 与 range=all 并行）
 ## 产品规则
 
 1. 快照内容与口径完全不变：`buildAppUsageSnapshot`、协议字段、UI 展示、range 语义都不改。
-2. 首次打开只做必要的一次查询：`model_usage` 单遍聚合、`tool_usage` 单遍聚合，
-   totals / models / days / dayModels（以及 tool 的 totals / tools / toolDays）由同一批分组结果在内存里派生。
-3. 新增覆盖索引，使上面两条聚合成为 index-only scan，避免回表：
+2. 首次打开只做必要的少量查询：`model_usage` 单遍聚合（totals / models / days / dayModels）、
+   `tool_usage` 单遍聚合，以及一条 `model_usage join session` 的项目排行聚合；
+   前三类视图由同一批分组结果在内存里派生。
+3. 新增覆盖索引，使聚合成为 index-only scan，避免回表：
    - `model_usage_started_agg_idx (started_at, model_id, computed_total_tokens, input_tokens,
      output_tokens, reasoning_tokens, cache_creation_input_tokens, cache_read_input_tokens, status,
      time_to_first_token_ms)`
    - `tool_usage_started_agg_idx (started_at, tool_name, status, duration_ms)`
+   - `model_usage_project_agg_idx (started_at, session_id, computed_total_tokens)`（迁移 0026，
+     服务项目排行，不含 `model_id`，与上面的索引互补）
 4. UI 侧缓存：同一次 renderer 生命周期内，`useAppUsageStats(range)` 的结果按
    `range + timeZone` 缓存 30s；同一 scope 的并发挂载共享同一个 in-flight promise；
    「刷新」按钮强制跳过缓存。缓存条目数有上限（8），不做无限增长。
@@ -73,11 +76,12 @@ group by dayIndex, tool_name;
 
 ## 验收场景
 
-1. `range=all` 的 `model_usage` 只执行 1 条聚合 SQL、`tool_usage` 只执行 1 条（可用查询计数或 EXPLAIN 验证）。
+1. `range=all` 的 `model_usage` 执行 2 条聚合 SQL（用量明细 / 项目排行）、`tool_usage` 只执行 1 条
+   （可用查询计数或 EXPLAIN 验证）。
 2. `EXPLAIN QUERY PLAN` 显示 `USING COVERING INDEX model_usage_started_agg_idx` /
-   `tool_usage_started_agg_idx`。
+   `model_usage_project_agg_idx` / `tool_usage_started_agg_idx`。
 3. 同一份数据下，新实现产出的 `AppUsageSnapshot` 与旧实现逐字段相等（summary、heatmap、
-   dailyModelUsage、models、tools）。
+   dailyModelUsage、models、tools；`projects` 为新增字段）。
 4. 首次打开同一 range 的耗时相对旧实现明显下降（本机 `all` 由约 144ms 降到约 28ms）。
 5. 30s 内关闭再打开设置页：直接命中 UI 缓存，不再发协议请求；点「刷新」仍会重新请求。
 6. 切换 7d / 30d 各自独立缓存，互不串数据。
@@ -85,5 +89,5 @@ group by dayIndex, tool_name;
 
 ## 非目标
 
-改变统计口径、增加新的统计维度、把 App Usage 改回本地 session JSON 估算、
+改变既有统计口径、除项目排行外增加新的统计维度、把 App Usage 改回本地 session JSON 估算、
 为 `turn_usage` 做额外索引、跨 renderer / 跨进程共享缓存。

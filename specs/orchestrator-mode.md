@@ -82,7 +82,7 @@ interface OrchestrationStep {
 
 ### 2.3 团队与模型
 
-内置 8 个角色：
+内置 10 个角色：
 
 | 角色              | 只读 | 职责                                      |
 | ----------------- | ---- | ----------------------------------------- |
@@ -93,12 +93,14 @@ interface OrchestrationStep {
 | `backend`         | 否   | Node/Python/Java/Go/Rust/C#/PHP，栈自适应 |
 | `ui-designer`     | 是   | 设计 token、布局、状态、动效规范          |
 | `tester`          | 否   | 单测、集成、E2E、契约、性能               |
+| `performance`     | 否   | 性能基线、热点定位、优化与前后对比        |
 | `reviewer`        | 是   | 逻辑、安全、性能审查                      |
+| `bug-fixer`       | 否   | 复现失败、根因修复、回归覆盖              |
 
 规则：
 
 - 通用子代理 `general-purpose`、`Explore` 默认可按需调度，不参与手动团队选择，不在团队面板中展示。设置页的通用子代理配置与经典模式保留不变。
-- 专业团队只展示 `architect`、`frontend`、`backend`、`ui-designer`、`tester`、`reviewer`、`bug-fixer` 七个角色。仅保留两个预设：**全栈**选择七个专业角色，**精简**选择 `bug-fixer` 与 `reviewer`；移除“推荐”按钮、预设 ID、专属图标及中英文文案。测试角色仍可手动勾选，也包含在全栈中。
+- 专业团队只展示 `architect`、`frontend`、`backend`、`ui-designer`、`tester`、`performance`、`reviewer`、`bug-fixer` 八个角色。仅保留两个预设：**全栈**选择八个专业角色，**精简**选择 `bug-fixer` 与 `reviewer`；移除“推荐”按钮、预设 ID、专属图标及中英文文案。测试角色仍可手动勾选，也包含在全栈中。
 - “全选/取消全选”保持切换语义：未全选时选择全部可用专业角色，已全选时清空专业角色并按“开启必须至少有一个专业角色”关闭编排。搜索词不缩小全选范围，不勾选不可用角色。
 - 生效团队统一由两名通用子代理和用户选中的专业角色组成。共享归一化、CLI 权威校验与 profile 解析均补齐通用子代理；旧草稿/会话配置兼容补齐，不修改在飞 run 或历史 journal。默认生效团队与精简统一为 `general-purpose + Explore + bug-fixer + reviewer`，共享 `ORCHESTRATION_DEFAULT_TEAM` 是缺省团队的唯一来源，不根据预设数组顺序决定默认。团队面板说明通用执行与检索默认可用，勾选的是额外专业角色。
 - **兼容边界**：只修改没有专业选择时的新默认；已有草稿/会话的显式团队（包括原测试与审阅组合、仅测试组合）、运行期配置和已冻结 run 保持不变。原组合不再匹配快捷预设，但仍可手动选择。移除的是快捷预设，不删除任何专业角色，不新增协议字段或持久化版本。
@@ -106,7 +108,7 @@ interface OrchestrationStep {
 - 每个角色模型默认“继承默认”（不写 `modelSelection`）；设置页按角色覆盖；团队选择器只显示“继承默认/模型名”，不编辑模型。
 - 首次开启、或开启时没有任何专业角色（例如上一次已清空）时自动打开选择器一次；之后不再自动弹。
 - **开启必须至少有一个专业角色**：取消最后一个专业角色或应用预设后没有任何专业角色时，草稿与运行期 `enabled` 同步置为 `false`，`setOrchestration({ enabled: false })` 立即下发；不允许出现“编排开着但面板里一个角色都没勾”。首次开启或重新开启时若团队只剩通用子代理，先补精简团队再开启；审阅角色明确不可用时保持关闭并打开选择器，不擅自扩大为测试或全栈团队。旧草稿/旧 entry 里“enabled + 仅通用角色”的状态按关闭处理。
-- 团队按会话隔离；面板计数只含专业角色（最多 6 名），通用子代理不占面板名额。协议与运行期仍使用最多 8 名的扁平 `team`，不新增字段或持久化版本；生效团队软上限 6、硬上限 8 继续用于计划规模提示与校验。
+- 团队按会话隔离；面板计数只含专业角色（最多 8 名），通用子代理不占面板名额。协议与运行期仍使用最多 10 名的扁平 `team`，不新增字段或持久化版本；生效团队软上限 6、硬上限 10 继续用于计划规模提示与校验。
 - profile 描述与派发解析包含通用子代理和选中的专业角色；未选专业角色仍不可派发。勾选角色只授权模型按需使用，不保证每个角色都执行，也不强制每次添加审阅步骤。
 - 编排主会话仍只通过 DAG 派发（Agent/Task 仍拒绝），子代理继续禁止递归派发；本次移除通用角色勾选不改变工具权限与递归深度。
 
@@ -382,7 +384,7 @@ Phase 5 设计（实现前先固定所有权与接线）：
 - **配置命令**：新增 v4 `setOrchestration`（`{ enabled, team, maxConcurrency? }`）与 `cancelOrchestrationRun`（`{ runId }`）。`createSession.config.orchestration` 走与 `setOrchestration` 完全相同的 app 入口，不新增第二条应用路径。命令只更新 runtime 配置并重注册工具面；活动 run 不受影响，下一轮 turn 生效。
 - **状态读取**：新增只读查询 `v4/conversation/orchestrationState`，返回 `{ config, runs }`，`runs` 含活动 run 与最近终态 run（上限 8），步骤投影含 `status / dependsOn / attempts / childSessionId / artifactUri`。Host capability `orchestrationState` 用于旧端 fail-closed 隐藏入口。不把 runs 放进 snapshot 投影，避免第二份可变状态与增量帧复杂度；UI 在会话打开和发送 ACK 后读取，活动 run 期间低频轮询。
 - **执行中插入**：`sendText.orchestrationInput`（`guide` 默认 / `queue` / `interrupt`）由 UI 状态条写入；Core 的 `decideOrchestrationInput` 继续是唯一裁决者。无活动 run 时字段被忽略。
-- **团队选择**：面板只展示七个专业角色，通用子代理默认可用且不展示、不计数；快捷预设只保留全栈与精简，全栈包含全部专业角色，精简选修复与审阅，另提供独立“全选/取消全选”切换。点击预设、勾选和全选切换均复用 `SessionPane` 的单一配置写入路径；有效载荷补齐两名通用子代理，仍受运行期软上限 6/硬上限 9 约束。首次开启或清空后重开显示精简团队；停用时保留专业选择，已有显式团队不被新默认覆盖。开启状态下取消最后一个专业角色或取消全选会跟手关闭编排。
+- **团队选择**：面板只展示八个专业角色，通用子代理默认可用且不展示、不计数；快捷预设只保留全栈与精简，全栈包含全部专业角色，精简选修复与审阅，另提供独立“全选/取消全选”切换。点击预设、勾选和全选切换均复用 `SessionPane` 的单一配置写入路径；有效载荷补齐两名通用子代理，仍受运行期软上限 6/硬上限 10 约束。首次开启或清空后重开显示精简团队；停用时保留专业选择，已有显式团队不被新默认覆盖。开启状态下取消最后一个专业角色或取消全选会跟手关闭编排。
 - **角色模型与设置入口**：选择器只展示“继承默认 / 具体模型名”，读取 `SubagentsService.list()` 的 `modelSelectionOverride`；角色设置只在面板**右上角保留一个入口**，跳转设置页 `subagents`，行内不再逐角色放按钮（移动端 bottom sheet 给它留出关闭按钮的空间），此处不写模型。角色的「不可用」事实只读 `AgentSummary.enabled`；停用的同名用户 profile 不得遮住内置角色（见 `specs/subagent-catalog-precedence.md`）。
 - **组件边界**：`OrchestrationTrigger` 与选择器/时间线拆成 `packages/ui/src/v4/composer/` 的纯展示件；选择/上限/预设/搜索逻辑放 `orchestrationTeamModel.ts` 纯函数，直接测试。运行时间线只读查询结果，停止走 `cancelOrchestrationRun`，重排只把输入语义切到 `interrupt` 并聚焦输入框，不伪造用户消息。
 

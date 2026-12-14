@@ -148,6 +148,17 @@ export const BUILT_IN_SUBAGENT_DEFINITIONS: readonly BuiltInSubagentDefinition[]
     tags: ["单测", "集成", "E2E", "契约", "性能"],
   },
   {
+    name: "performance",
+    description:
+      "Performance optimization agent for profiling hot paths, reducing latency, memory, and bundle size, and proving gains with benchmarks.",
+    color: "indigo",
+    canWrite: true,
+    tools: ["*"],
+    maxTurns: 40,
+    injectAgentsMd: true,
+    tags: ["性能", "Profiler", "Benchmark", "内存", "延迟"],
+  },
+  {
     name: "reviewer",
     description:
       "Read-only review agent for correctness, security, compatibility, performance, and maintainability. Returns severity-ranked findings with file references.",

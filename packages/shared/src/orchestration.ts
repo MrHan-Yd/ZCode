@@ -26,9 +26,9 @@ export const ORCHESTRATION_DEFAULT_TEAM: readonly string[] = [
 ];
 /** 软上限只用于 UI 提示；硬上限由 CLI 校验并拒绝超限团队。 */
 export const ORCHESTRATION_SOFT_TEAM_SIZE = 6;
-// 2 个通用角色 + 全部 7 个专业角色（full-stack 预设）= 9。上限若停在 8，
+// 2 个通用角色 + 全部 8 个专业角色（full-stack 预设）= 10。上限若停在 9，
 // 归一化会静默截断最后一个专业角色，让「全选」与 preset 不一致。
-export const ORCHESTRATION_MAX_TEAM_SIZE = 9;
+export const ORCHESTRATION_MAX_TEAM_SIZE = 10;
 export const ORCHESTRATION_DEFAULT_MAX_CONCURRENCY = 3;
 export const ORCHESTRATION_MAX_CONCURRENCY = 8;
 

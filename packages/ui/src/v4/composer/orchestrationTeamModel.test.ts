@@ -28,6 +28,7 @@ const specialistNames = [
   "backend",
   "ui-designer",
   "tester",
+  "performance",
   "reviewer",
   "bug-fixer",
 ];
@@ -108,7 +109,7 @@ test("预设仅保留全栈与精简，精简包含修复与审阅且与共享�
   assert.deepEqual(leanTeam, [...generic, "bug-fixer", "reviewer"]);
   assert.deepEqual(leanTeam, ORCHESTRATION_DEFAULT_TEAM);
   const allTeam = applyOrchestrationPreset(fullStack, roles);
-  assert.equal(allTeam.length, 9);
+  assert.equal(allTeam.length, 10);
   assert.deepEqual(new Set(allTeam), new Set([...generic, ...specialistNames]));
   assert.equal(matchOrchestrationPreset(allTeam), "full-stack");
   assert.equal(matchOrchestrationPreset(["general-purpose", "reviewer"]), null);
@@ -188,8 +189,8 @@ test("默认专业角色按可用性进入精简团队，全部不可用才保�
   assert.equal(hasSelectedOrchestrationRole(team), false);
 });
 
-test("面板人数上限只计七个专业角色，运行规模提示按生效团队计算", () => {
-  assert.deepEqual(getOrchestrationTeamLimits(), { soft: 4, hard: 7 });
+test("面板人数上限只计八个专业角色，运行规模提示按生效团队计算", () => {
+  assert.deepEqual(getOrchestrationTeamLimits(), { soft: 4, hard: 8 });
   assert.equal(orchestrationTeamSizeNotice(generic), null);
   assert.equal(orchestrationTeamSizeNotice([...generic, ...specialistNames.slice(0, 5)]), "soft");
   assert.equal(orchestrationTeamSizeNotice([...generic, ...specialistNames]), "hard");

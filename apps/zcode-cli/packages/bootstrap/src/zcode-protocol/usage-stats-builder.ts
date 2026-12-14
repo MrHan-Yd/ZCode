@@ -198,6 +198,18 @@ export function buildAppUsageSnapshot(
       ? { modelId: models[0].modelId, totalTokens: models[0].totalTokens, share: models[0].share }
       : null;
 
+  // 项目排行只在有 Token 的项目内归一化；0 Token 项目（仅有失败请求）不占一行。
+  const positiveProjects = result.projects.filter((project) => project.totalTokens > 0);
+  const totalProjectTokens = positiveProjects.reduce((sum, project) => sum + project.totalTokens, 0);
+  const projects = positiveProjects.map((project) => ({
+    projectId: project.projectId,
+    projectPath: project.projectPath,
+    sessionCount: project.sessionCount,
+    totalTokens: project.totalTokens,
+    requestCount: project.requestCount,
+    share: totalProjectTokens > 0 ? project.totalTokens / totalProjectTokens : 0,
+  }));
+
   const tools = result.tools.map((t) => ({
     toolName: t.toolName,
     callCount: t.callCount,
@@ -237,5 +249,6 @@ export function buildAppUsageSnapshot(
     dailyModelUsage,
     models,
     tools,
+    projects,
   };
 }

@@ -3851,6 +3851,10 @@ const enUS: Record<string, string> = {
   "settings.usage.dailyChart.max": "Max",
   "settings.usage.modelChartTitle": "Model usage",
   "settings.usage.modelUsageTitle": "Model usage",
+  "settings.usage.projectRankingTitle": "Project usage",
+  "settings.usage.projectRanking.sessions": "{count} sessions",
+  "settings.usage.projectRanking.other": "Other projects",
+  "settings.usage.projectRanking.unknownProject": "Unknown project",
   "settings.usage.toolUsageTitle": "Tool usage",
   "settings.usage.tokenTotal": "Total token usage",
   "settings.usage.timesUnit": " times",
@@ -7233,7 +7237,7 @@ const enUS: Record<string, string> = {
   "chat.orchestration.picker.limit.hard": "Maximum team size reached.",
   "chat.orchestration.preset.fullStack": "Full stack",
   "chat.orchestration.preset.fullStack.description":
-    "Architecture, design, frontend, backend, tests, bug fixing, and review.",
+    "Architecture, design, frontend, backend, tests, performance, bug fixing, and review.",
   "chat.orchestration.preset.solo": "Lean",
   "chat.orchestration.preset.solo.description":
     "Add bug fixing and review; generic execution and search are always available.",
