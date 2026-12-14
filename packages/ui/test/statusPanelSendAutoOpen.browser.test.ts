@@ -24,7 +24,9 @@ const resolveTool = (name: string) => {
 };
 const scenarios = [...statusPanelContentScenarios, ...statusPanelLifecycleScenarios];
 
-test("真实 SessionPane 发送后状态面板正式浏览器回归", { timeout: 300_000 }, async (t) => {
+// 48 个场景串行复用同一浏览器；单场景上限 45s、正常约 6s，加上 Vite/Chrome 冷启动
+// 会接近 5 分钟。父级预算必须覆盖整条队列，否则末尾场景会被父级取消而不是自身失败。
+test("真实 SessionPane 发送后状态面板正式浏览器回归", { timeout: 600_000 }, async (t) => {
   const temporary = await mkdtemp(join(tmpdir(), "zcode-status-send-browser-"));
   let server: ViteDevServer | undefined;
   let browser: Browser | undefined;
