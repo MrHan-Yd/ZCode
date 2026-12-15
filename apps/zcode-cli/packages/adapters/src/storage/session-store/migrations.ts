@@ -945,6 +945,11 @@ export const SQLITE_MIGRATIONS: readonly SqliteMigration[] = [
     id: "0026_usage_project_index",
     sql: USAGE_PROJECT_RANKING_INDEX_MIGRATION_SQL,
   },
+  {
+    appVersion: "0.16.5",
+    id: "0027_usage_project_model_index",
+    sql: USAGE_PROJECT_MODEL_INDEX_MIGRATION_SQL,
+  },
 ];
 import { OFFICIAL_GLM_SELECTION_MIGRATION_SQL } from "./migrations/0021-official-glm-selection.js";
 import { BACKFILLED_SESSION_REASONING_MIGRATION_SQL } from "./migrations/0022-backfilled-session-reasoning.js";
@@ -952,3 +957,4 @@ import { USAGE_STATS_COVERING_INDEX_MIGRATION_SQL } from "./migrations/0023-usag
 import { MODEL_REQUEST_LOGS_MIGRATION_SQL } from "./migrations/0024-model-request-logs.js";
 import { PART_INDEX_CLEANUP_MIGRATION_SQL } from "./migrations/0025-part-index-cleanup.js";
 import { USAGE_PROJECT_RANKING_INDEX_MIGRATION_SQL } from "./migrations/0026-usage-project-index.js";
+import { USAGE_PROJECT_MODEL_INDEX_MIGRATION_SQL } from "./migrations/0027-usage-project-model-index.js";

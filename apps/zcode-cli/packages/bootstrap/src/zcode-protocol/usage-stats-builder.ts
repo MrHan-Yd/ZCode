@@ -208,6 +208,14 @@ export function buildAppUsageSnapshot(
     totalTokens: project.totalTokens,
     requestCount: project.requestCount,
     share: totalProjectTokens > 0 ? project.totalTokens / totalProjectTokens : 0,
+    models: project.models
+      .filter((model) => model.totalTokens > 0)
+      .map((model) => ({
+        modelId: model.modelId,
+        totalTokens: model.totalTokens,
+        share: project.totalTokens > 0 ? model.totalTokens / project.totalTokens : 0,
+      }))
+      .sort((left, right) => right.totalTokens - left.totalTokens),
   }));
 
   const tools = result.tools.map((t) => ({

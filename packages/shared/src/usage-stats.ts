@@ -238,6 +238,12 @@ export const appUsageToolUsageSchema = z.object({
   avgDurationMs: z.number().nullable(),
 });
 
+export const appUsageProjectModelUsageSchema = z.object({
+  modelId: z.string().nullable(),
+  totalTokens: z.number(),
+  share: z.number(),
+});
+
 export const appUsageProjectUsageSchema = z.object({
   projectId: z.string(),
   projectPath: z.string(),
@@ -245,6 +251,8 @@ export const appUsageProjectUsageSchema = z.object({
   totalTokens: z.number(),
   requestCount: z.number(),
   share: z.number(),
+  // 旧版 CLI 的项目数据没有模型拆分；默认空数组让 UI 回退为单色整条。
+  models: z.array(appUsageProjectModelUsageSchema).default([]),
 });
 
 export const appUsageSnapshotSchema = z.object({
@@ -269,6 +277,7 @@ export type AppUsageDailyModelItem = z.infer<typeof appUsageDailyModelItemSchema
 export type AppUsageDailyModelUsage = z.infer<typeof appUsageDailyModelUsageSchema>;
 export type AppUsageModelUsage = z.infer<typeof appUsageModelUsageSchema>;
 export type AppUsageToolUsage = z.infer<typeof appUsageToolUsageSchema>;
+export type AppUsageProjectModelUsage = z.infer<typeof appUsageProjectModelUsageSchema>;
 export type AppUsageProjectUsage = z.infer<typeof appUsageProjectUsageSchema>;
 export type AppUsageFavoriteModel = z.infer<typeof appUsageFavoriteModelSchema>;
 export type AppUsageSnapshot = z.infer<typeof appUsageSnapshotSchema>;

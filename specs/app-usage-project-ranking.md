@@ -20,11 +20,17 @@ Token 花在哪些项目（工作区）上，因此在「模型用量」下方�
      占比按项目 Token 总量归一化。
 3. 排序按 Token 用量降序；0 Token 的项目不展示。
 4. 最多展示 6 行；超过 6 个项目时，保留前 5 个并其余合并为一行「其他项目」，会话数与会话 Token
-   求和、占比继续参与归一化，进度条使用第 6 个图表色（调色板只有 6 色，6 行可保证颜色不重复）。
+   求和、占比继续参与归一化。
 5. 空态复用 `settings.usage.emptyTitle` / `settings.usage.emptyDescription`，与同页其他
    图表一致。
-6. 进度条颜色复用 `getAppUsageModelChartColor(index)`，与模型饼图保持同一套主题色；
-   轨道使用 `bg-border/60`，暗色/亮色主题自动适配。
+6. 进度条按模型拆成堆叠段：
+   - 最多展示 6 个模型：全局取 Token 最多的 6 个模型各用固定图表色；超过 6 个时取前 5 个，
+     其余模型在每个项目内合并为「其他模型」段，使用第 6 个图表色。同一模型在所有项目使用同一颜色。
+   - 每段宽度按「段 Token / 项目 Token」分配，整条填充宽度仍为项目占比；0 Token 段不渲染。
+   - 悬停某段显示「模型名 + Token + 项目内占比」；条形使用 `role="img"` 与完整明细
+     `aria-label`，读屏可获取全部模型用量。
+   - 排行下方显示模型色图例（含「其他模型」）；旧版 CLI 没有 `models` 字段时回退为中性色
+     整条并隐藏模型图例，不丢项目总量，也不把总量误标成某个模型。
 
 ## 状态所有者
 
@@ -47,37 +53,53 @@ projects: Array<{
   totalTokens: number;
   requestCount: number;
   share: number; // 0..1，按 projects 的 Token 总量归一化
+  models: Array<{
+    modelId: string | null;
+    totalTokens: number;
+    share: number; // 0..1，按该项目 Token 总量归一化
+  }>;
 }>;
 ```
 
-`AppUsageQueryResult` 增加 `projects: AppUsageProjectRow[]`，由 `queryAppUsage` 额外执行
-一条聚合 SQL：
+`AppUsageQueryResult` 增加 `projects: AppUsageProjectRow[]`，由 `queryAppUsage` 执行两条聚合 SQL：
 
 ```sql
+-- 项目会话数（Token 与请求数从下面的模型拆分结果求和，保证项目总量等于各模型段之和）
 select
   s.directory as projectPath,
   min(s.project_id) as projectId,
-  count(distinct m.session_id) as sessionCount,
+  count(distinct m.session_id) as sessionCount
+from model_usage m
+join session s on s.id = m.session_id
+where m.started_at >= ? and m.started_at <= ?
+group by s.directory;
+
+-- 项目内模型拆分
+select
+  s.directory as projectPath,
+  m.model_id as modelId,
   sum(m.computed_total_tokens) as totalTokens,
   count(*) as requestCount
 from model_usage m
 join session s on s.id = m.session_id
 where m.started_at >= ? and m.started_at <= ?
-group by s.directory
-order by totalTokens desc;
+group by s.directory, m.model_id;
 ```
 
 会话删除时 usage 行随外键级联删除，因此 `join` 不会产生无法归属项目的 orphan 行；
-占比在项目 Token 总量内归一化，每行占比之和仍为 100%。
+项目占比在项目 Token 总量内归一化，每行占比之和仍为 100%；模型段占比在项目内归一化。
 
-为保持查询 index-only，新增迁移 0026：
+为保持查询 index-only，迁移 0026 曾新增项目总量索引；迁移 0027 用更宽的列集同时覆盖
+项目会话数与项目内模型拆分，并删除已被覆盖的 0026 索引：
 
 ```sql
-create index if not exists model_usage_project_agg_idx
-  on model_usage(started_at, session_id, computed_total_tokens);
+create index if not exists model_usage_project_model_agg_idx
+  on model_usage(started_at, session_id, model_id, computed_total_tokens);
+
+drop index if exists model_usage_project_agg_idx;
 ```
 
-`schema` 中 `projects` 使用 `.default([])`，兼容尚未升级的远端 CLI。
+`schema` 中 `projects` 与 `projects[].models` 都使用 `.default([])`，兼容尚未升级的远端 CLI。
 
 i18n 新增 `settings.usage.projectRankingTitle`、`settings.usage.projectRanking.sessions`、
 `settings.usage.projectRanking.other`、`settings.usage.projectRanking.unknownProject`
@@ -92,7 +114,8 @@ i18n 新增 `settings.usage.projectRankingTitle`、`settings.usage.projectRankin
 5. 没有任何项目用量时显示同一套空态文案。
 6. 超过 6 个项目时，保留前 5 个，其余合并为「其他项目」，其会话数与 Token 为剩余项目之和。
 7. 窄屏下路径隐藏，项目名与右侧指标不横向溢出。
-8. 旧版远端 CLI 不返回 `projects` 时，快照解析为 `[]`，页面显示空态而不是报错。
+8. 旧版远端 CLI 不返回 `projects` 或 `projects[].models` 时，快照解析为 `[]`，页面显示空态或中性色整条（不展示模型图例）而不是报错。
+9. 同一项目使用多个模型时，进度条按模型分段：同一模型跨项目同色，段宽符合项目内 Token 占比；图例列出模型名，悬停/读屏可获取每段 Token 与项目内占比。
 
 ## 已知限制
 

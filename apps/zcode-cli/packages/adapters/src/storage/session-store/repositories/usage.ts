@@ -3,6 +3,7 @@ import type {
   AppUsageDayModelRow,
   AppUsageDayRow,
   AppUsageModelRow,
+  AppUsageProjectModelRow,
   AppUsageProjectRow,
   AppUsageQueryInput,
   AppUsageQueryResult,
@@ -627,34 +628,96 @@ export async function queryAppUsage(
   // 项目维度按 session.directory 分组，而不是按可碰撞的 project_id：
   // project_id 由路径 slug 生成，特殊字符会被折叠（如 F:\a-b\c 与 F:\a\b\c）。
   // usage 行随 session 外键级联删除，join 只统计仍然存在的会话。
-  const projectGroups = db
+  // 会话数必须按项目去重，单独聚合；Token 与请求数从下面的模型拆分结果派生，
+  // 保证项目总量恒等于各模型段之和，即使两条查询之间发生并发写入也不会让段宽超出 100%。
+  const projectSessionGroups = db
     .prepare(
       `select
          s.directory as projectPath,
          min(s.project_id) as projectId,
-         count(distinct m.session_id) as sessionCount,
-         sum(m.computed_total_tokens) as totalTokens,
-         count(*) as requestCount
+         count(distinct m.session_id) as sessionCount
        from model_usage m
        join session s on s.id = m.session_id
        where m.started_at >= ? and m.started_at <= ?
-       group by s.directory
-       order by totalTokens desc, projectPath asc`,
+       group by s.directory`,
     )
     .all(since, until) as Array<{
     projectPath: string;
     projectId: string;
     sessionCount: number;
+  }>;
+  const projectMetaByPath = new Map<
+    string,
+    { projectId: string; sessionCount: number }
+  >();
+  for (const row of projectSessionGroups) {
+    projectMetaByPath.set(row.projectPath, {
+      projectId: row.projectId,
+      sessionCount: Number(row.sessionCount ?? 0),
+    });
+  }
+
+  const projectModelGroups = db
+    .prepare(
+      `select
+         s.directory as projectPath,
+         m.model_id as modelId,
+         sum(m.computed_total_tokens) as totalTokens,
+         count(*) as requestCount
+       from model_usage m
+       join session s on s.id = m.session_id
+       where m.started_at >= ? and m.started_at <= ?
+       group by s.directory, m.model_id`,
+    )
+    .all(since, until) as Array<{
+    projectPath: string;
+    modelId: string | null;
     totalTokens: number | null;
     requestCount: number;
   }>;
-  const projects: AppUsageProjectRow[] = projectGroups.map((row) => ({
-    projectId: row.projectId,
-    projectPath: row.projectPath,
-    sessionCount: Number(row.sessionCount ?? 0),
-    totalTokens: Number(row.totalTokens ?? 0),
-    requestCount: Number(row.requestCount ?? 0),
-  }));
+  const projectsByPath = new Map<
+    string,
+    {
+      projectPath: string;
+      totalTokens: number;
+      requestCount: number;
+      models: AppUsageProjectModelRow[];
+    }
+  >();
+  for (const row of projectModelGroups) {
+    const entry = projectsByPath.get(row.projectPath) ?? {
+      projectPath: row.projectPath,
+      totalTokens: 0,
+      requestCount: 0,
+      models: [],
+    };
+    const totalTokens = Number(row.totalTokens ?? 0);
+    entry.totalTokens += totalTokens;
+    entry.requestCount += Number(row.requestCount ?? 0);
+    entry.models.push({ modelId: row.modelId, totalTokens });
+    projectsByPath.set(row.projectPath, entry);
+  }
+
+  const projects: AppUsageProjectRow[] = [...projectsByPath.values()]
+    .map((entry) => {
+      const meta = projectMetaByPath.get(entry.projectPath);
+      return {
+        // 并发写入可能让项目只出现在其中一条查询里；缺失时退回路径，保证行仍可展示。
+        projectId: meta?.projectId ?? entry.projectPath,
+        projectPath: entry.projectPath,
+        sessionCount: meta?.sessionCount ?? 0,
+        totalTokens: entry.totalTokens,
+        requestCount: entry.requestCount,
+        models: entry.models.sort(
+          (left, right) => right.totalTokens - left.totalTokens,
+        ),
+      };
+    })
+    .sort(
+      (left, right) =>
+        right.totalTokens - left.totalTokens ||
+        (left.projectPath < right.projectPath ? -1 : left.projectPath > right.projectPath ? 1 : 0),
+    );
 
   return {
     totals: {

@@ -1046,12 +1046,18 @@ export interface AppUsageDayModelRow {
   totalTokens: number;
 }
 
+export interface AppUsageProjectModelRow {
+  modelId: string | null;
+  totalTokens: number;
+}
+
 export interface AppUsageProjectRow {
   projectId: string;
   projectPath: string;
   sessionCount: number;
   totalTokens: number;
   requestCount: number;
+  models: AppUsageProjectModelRow[];
 }
 
 export interface AppUsageQueryResult {

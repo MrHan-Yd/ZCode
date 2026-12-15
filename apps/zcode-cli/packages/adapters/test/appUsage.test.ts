@@ -211,6 +211,10 @@ test("queryAppUsage 单遍聚合保持 totals/models/days/dayModels/tools 口径
       sessionCount: 2,
       totalTokens: 55,
       requestCount: 3,
+      models: [
+        { modelId: "model-b", totalTokens: 30 },
+        { modelId: "model-a", totalTokens: 25 },
+      ],
     },
   ]);
   db.close();
@@ -252,6 +256,7 @@ test("queryAppUsage 项目排行按 session.directory 分组", async () => {
       sessionCount: 1,
       totalTokens: 60,
       requestCount: 1,
+      models: [{ modelId: "model-b", totalTokens: 60 }],
     },
     {
       projectId: "project",
@@ -259,6 +264,7 @@ test("queryAppUsage 项目排行按 session.directory 分组", async () => {
       sessionCount: 1,
       totalTokens: 15,
       requestCount: 1,
+      models: [{ modelId: "model-a", totalTokens: 15 }],
     },
   ]);
   db.close();
@@ -272,6 +278,7 @@ test("迁移创建 App Usage 覆盖索引", () => {
     .map((row) => (row as { name: string }).name);
   assert.ok(indexes.includes("model_usage_started_agg_idx"));
   assert.ok(indexes.includes("tool_usage_started_agg_idx"));
-  assert.ok(indexes.includes("model_usage_project_agg_idx"));
+  assert.ok(indexes.includes("model_usage_project_model_agg_idx"));
+  assert.equal(indexes.includes("model_usage_project_agg_idx"), false);
   db.close();
 });

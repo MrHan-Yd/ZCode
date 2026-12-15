@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { appUsageSnapshotSchema } from "./usage-stats.js";
 
-test("旧版 CLI 缺少 projects 字段时解析为空数组", () => {
-  const parsed = appUsageSnapshotSchema.parse({
-    range: "7d",
+function baseSnapshot() {
+  return {
+    range: "7d" as const,
     generatedAt: 1,
     timeZone: "UTC",
-    source: "agent-db",
+    source: "agent-db" as const,
     summary: {
       totalTokens: 0,
       inputTokens: 0,
@@ -39,7 +39,27 @@ test("旧版 CLI 缺少 projects 字段时解析为空数组", () => {
     dailyModelUsage: [],
     models: [],
     tools: [],
-  });
+  };
+}
 
+test("旧版 CLI 缺少 projects 字段时解析为空数组", () => {
+  const parsed = appUsageSnapshotSchema.parse(baseSnapshot());
   assert.deepEqual(parsed.projects, []);
+});
+
+test("旧版项目数据缺少 models 字段时解析为空数组", () => {
+  const parsed = appUsageSnapshotSchema.parse({
+    ...baseSnapshot(),
+    projects: [
+      {
+        projectId: "project",
+        projectPath: "D:/workspace",
+        sessionCount: 1,
+        totalTokens: 100,
+        requestCount: 1,
+        share: 1,
+      },
+    ],
+  });
+  assert.deepEqual(parsed.projects[0]?.models, []);
 });
