@@ -613,9 +613,7 @@ export async function queryAppUsage(
     dayMap.set(dayIndex, existing);
   }
 
-  const models = [...modelAgg.values()].sort(
-    (left, right) => right.totalTokens - left.totalTokens,
-  );
+  const models = [...modelAgg.values()].sort(compareModelUsageByTokens);
   const tools: AppUsageToolRow[] = [...toolAgg.values()]
     .map((tool) => ({
       toolName: tool.toolName,
@@ -646,10 +644,7 @@ export async function queryAppUsage(
     projectId: string;
     sessionCount: number;
   }>;
-  const projectMetaByPath = new Map<
-    string,
-    { projectId: string; sessionCount: number }
-  >();
+  const projectMetaByPath = new Map<string, { projectId: string; sessionCount: number }>();
   for (const row of projectSessionGroups) {
     projectMetaByPath.set(row.projectPath, {
       projectId: row.projectId,
@@ -708,9 +703,7 @@ export async function queryAppUsage(
         sessionCount: meta?.sessionCount ?? 0,
         totalTokens: entry.totalTokens,
         requestCount: entry.requestCount,
-        models: entry.models.sort(
-          (left, right) => right.totalTokens - left.totalTokens,
-        ),
+        models: entry.models.sort(compareModelUsageByTokens),
       };
     })
     .sort(
@@ -895,6 +888,18 @@ export async function querySessionPerformance(
     tpsOutputTokens: Number(model.tpsOutputTokens),
     tpsDurationMs: Number(model.tpsDurationMs),
   };
+}
+
+function compareModelUsageByTokens(
+  left: { modelId: string | null; totalTokens: number },
+  right: { modelId: string | null; totalTokens: number },
+): number {
+  const byTokens = right.totalTokens - left.totalTokens;
+  if (byTokens !== 0) return byTokens;
+  // 同 Token 的模型按 id 稳定排序，避免 SQL 分组顺序决定前端第 5/6 名与配色。
+  const leftId = left.modelId ?? "";
+  const rightId = right.modelId ?? "";
+  return leftId < rightId ? -1 : leftId > rightId ? 1 : 0;
 }
 
 function inputSideTokensFromNormalizedUsage(
