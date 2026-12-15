@@ -1,5 +1,27 @@
 # Changelog
 
+## [4.1.6](https://github.com/MrHan-Yd/ZCode/compare/v4.1.5...v4.1.6) (2026-12-15)
+
+### Features
+
+* **usage:** 项目排行支持模型用量拆分 ([233db82](https://github.com/MrHan-Yd/ZCode/commit/233db82590c66ff335eddbdccd8e504231540e6d))
+
+
+### Bug Fixes
+
+* **git:** 提交消息沿用当前模型与推理档位 ([d409d01](https://github.com/MrHan-Yd/ZCode/commit/d409d01504c8178c81c0937e99dc42ccfb94989c))
+
+* **usage:** 稳定同 Token 模型的排序 ([fca9c58](https://github.com/MrHan-Yd/ZCode/commit/fca9c586512ecfb9b4b44baefb2705af34faa6d4))
+  * 项目内与全局模型按 Token 降序后按 modelId 稳定排序，避免 SQL 分组顺序影响前端第 5/6 名与配色
+  * 调整提交消息模型选项签名格式，保持 CLI 格式化检查一致
+
+
+### Documentation
+
+* 同步 4.1.6 规格、设置文案与更新日志 ([0eec2b9](https://github.com/MrHan-Yd/ZCode/commit/0eec2b9785c4e9ed42ad8e5e7173284c89439425))
+  * 说明提交消息跟随当前模型与推理档位，固定模型使用配置默认档
+  * 更新项目排行性能与辅助传输规格，补充 4.1.6 中英文更新说明
+
 ## [4.1.5](https://github.com/MrHan-Yd/ZCode/compare/v4.1.4...v4.1.5) (2026-12-14)
 
 ### Features
