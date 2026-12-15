@@ -13,6 +13,7 @@ const SKIPPED_SYNTHETIC_TEXT_SOURCES = new Set([
   "diagnostics",
   "goal_state_change",
   "hook_context",
+  "language",
   "model_anomaly",
   "queued_system_notification",
   "runtime_mode",

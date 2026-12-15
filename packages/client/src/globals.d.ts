@@ -22,6 +22,8 @@ import type {
   BrowserViewRestoreTabsRequest,
   BrowserViewportSize,
   ChromeBrowserDataImportResult,
+  CaptureBrowserGuestPageRequest,
+  CaptureBrowserGuestPageResult,
   DockerContainerInfo,
   EmbeddedBrowserOpenUrlRequest,
   EditorInfo,
@@ -98,6 +100,9 @@ declare global {
       ): Promise<import("@zcode/shared").SaveFileResult>;
       /** 将当前页面的 print 媒体版面导出为 PDF（Chromium 打印引擎，矢量文本） */
       printPageToPdf?(): Promise<import("@zcode/shared").PrintPageToPdfResult>;
+      captureBrowserGuestPage?(
+        payload: CaptureBrowserGuestPageRequest,
+      ): Promise<CaptureBrowserGuestPageResult>;
       /** 从系统拖拽/文件输入得到的 Web File 解析真实本地路径 */
       getPathForFile?(file: File): string | null;
       /** 订阅当前窗口内远程连接过程日志，返回 disposer */
@@ -170,6 +175,8 @@ declare global {
       onOpenWorkspace?(handler: () => void): () => void;
       /** 注册 main 进程通过 deep link 直接打开本地工作区目录的回调，返回 disposer */
       onOpenWorkspacePath?(handler: (path: string) => void): () => void;
+      /** 订阅系统「用 ZCode 打开」文件事件。 */
+      onOpenAttachmentPaths?(handler: (paths: string[]) => void): () => void;
       /** 注册主窗口内 About 展示请求，返回 disposer。 */
       onOpenAboutDialog?(handler: (payload: DesktopAboutDialogPayload) => void): () => void;
       /** 注册窗口全屏状态变化回调，返回 disposer */
@@ -317,8 +324,16 @@ declare global {
       ): Promise<{ success: boolean; error?: string }>;
       /** 执行桌面窗口级命令 */
       executeDesktopCommand(command: DesktopCommandId): Promise<void>;
+      /** 读取本窗口刚发生的渲染进程崩溃信息（用于崩溃后恢复提示）。 */
+      getRecoverableRendererCrash?(): Promise<RendererCrashInfo | null>;
+      /** 关闭恢复提示后清除 main 内存中的崩溃记录。 */
+      dismissRecoverableRendererCrash?(): Promise<void>;
+      /** 崩溃后一键紧急重启应用。 */
+      restartAppAfterCrash?(): Promise<void>;
       /** 同步应用菜单语言 */
       setApplicationLocale(locale: Locale): Promise<void>;
+      /** 保存 Agent 回复语言（空串清除） */
+      setReplyLanguage(language: string): Promise<void>;
       /** 读取宿主系统语言 */
       getSystemLocale?(): Promise<Locale>;
       /** 同步标题栏亮暗色 */

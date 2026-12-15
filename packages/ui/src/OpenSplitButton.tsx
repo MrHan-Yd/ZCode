@@ -1,5 +1,5 @@
 import type { EditorInfo } from "@zcode/shared";
-import { ChevronDownIcon, CopyIcon, ExternalLinkIcon } from "lucide-react";
+import { ChevronDownIcon, CopyIcon, ExternalLinkIcon, FolderOpenIcon } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button.js";
 import { toast } from "@/components/ui/toast.js";
@@ -18,6 +18,7 @@ import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { persistLastSelectedEditorId, readLastSelectedEditorId } from "@/lib/editorPreference.js";
 import type { CodeViewerSource } from "@/lib/codeViewer.js";
 import { getWorkspaceFileRelativePath } from "@/workspace-file-tree/model.js";
+import { getFileManagerLabel } from "@/workspace-file-tree/helpers.js";
 import { resolveWorkspaceEditorSelection } from "@/lib/workspaceEditorSelection.js";
 import { logger } from "@/logger.js";
 
@@ -55,7 +56,6 @@ export function OpenSplitButton({
 }: OpenSplitButtonProps) {
   const { intl } = useZCodeIntl();
   const platform = usePlatform();
-  const fileActions = useFileContextActions();
   const previewSource = target.type === "file" ? target.previewSource : undefined;
   const matchedOpenContext = useWorkspaceOpenInEditorTarget({
     workspacePath: previewSource?.workspacePath,
@@ -68,6 +68,12 @@ export function OpenSplitButton({
     previewSource?.workspaceRemoteSessionId ||
     matchedOpenContext.isRemoteWorkspace,
   );
+  const fileActions = useFileContextActions({
+    canOpenLocalFileManager: true,
+    isRemoteWorkspace: isRemoteSource,
+    remoteTarget: openInEditorRemoteTarget,
+    workspaceIdentity: previewSource?.workspaceIdentity,
+  });
   const [editors, setEditors] = useState<EditorInfo[]>([]);
   const [editorsLoaded, setEditorsLoaded] = useState(false);
   const [loadingEditors, setLoadingEditors] = useState(false);
@@ -296,6 +302,16 @@ export function OpenSplitButton({
               <CopyIcon className="size-4" />
               {intl.formatMessage({ id: "fileActions.copyRelativePath" })}
             </DropdownMenuItem>
+            {fileActions.canRevealInFileManager({ path: target.path, kind: "file" }) ? (
+              <DropdownMenuItem
+                onSelect={() =>
+                  void fileActions.revealInFileManager({ path: target.path, kind: "file" })
+                }
+              >
+                <FolderOpenIcon className="size-4" />
+                {getFileManagerLabel(intl)}
+              </DropdownMenuItem>
+            ) : null}
           </>
         )}
       </DropdownMenuContent>

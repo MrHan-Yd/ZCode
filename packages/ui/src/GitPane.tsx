@@ -29,6 +29,7 @@ import {
 } from "@/GitPane/helpers.js";
 import { resolveGitPaneFileActions } from "@/GitPane/fileActions.js";
 import { GitPaneChangeCard } from "@/GitPaneChangeCard.js";
+import { GitActionMenu } from "@/GitActionMenu.js";
 import { getFileChangeFindState } from "@/GitPane/fileChangeFindSearch.js";
 import { logger } from "@/logger.js";
 import { useZCodeStore } from "@/store/StoreProvider.js";
@@ -532,6 +533,19 @@ export function GitPane({
 
   return (
     <section data-testid={TID_GIT_PANE} className="flex h-full min-h-0 flex-col bg-background">
+      {gitState.summary.isRepository ? (
+        <div
+          data-testid="git-repository-actions"
+          className="flex items-center justify-end gap-2 border-b border-border p-2"
+        >
+          <GitActionMenu
+            workspacePath={workspacePath}
+            workspaceIdentity={workspaceIdentity}
+            gitSummary={gitState.summary}
+            onRefreshGit={onRefresh}
+          />
+        </div>
+      ) : null}
       <div className="flex items-center justify-between gap-3 p-3">
         <Select value={currentSourceOption.id} onValueChange={handleSelectSource}>
           <SelectTrigger className="max-w-full" size="lg">

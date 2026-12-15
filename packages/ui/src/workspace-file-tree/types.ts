@@ -12,6 +12,9 @@ export interface WorkspaceFileTreeProps {
   temporaryExternalDirectory?: boolean;
   canOpenLocalFileManager?: boolean;
   activePreviewPath?: string | null;
+  /** 与顶部 Git 工具面板同源的仓库状态，供文件树快捷提交/推送菜单使用。 */
+  gitSummary?: import("@zcode/shared").GitRepositorySummary;
+  onRefreshGit?: () => void;
   onClose: () => void;
   onOpenBrowserUrl?: (url: string) => void;
   onOpenPreview?: (source: CodeViewerSource) => void;

@@ -24,7 +24,7 @@ import {
 } from "@zcode/contracts";
 import { AgentRuntime } from "../src/runtime/agent-runtime.js";
 import type { AgentRuntimeInternal } from "../src/runtime/internal.js";
-import type { AgentRuntimeConfig } from "../src/runtime/types.js";
+import type { AgentRuntimeConfig, AgentRuntimeDeps } from "../src/runtime/types.js";
 import { PermissionService, defaultPermissionConfig } from "../src/permission/service.js";
 
 /** 只实现被测路径的存储端口；真正运行 runtime 的持久化和 resume，不模拟它们的结果。 */
@@ -155,6 +155,9 @@ export function fixtureRuntime(input: {
   model?: Model;
   permissionService?: PermissionService;
   store?: ReturnType<typeof permissionTestStore>;
+  resolveEffectiveModelSelection?: AgentRuntimeDeps["resolveEffectiveModelSelection"];
+  modelFactory?: AgentRuntimeDeps["modelFactory"];
+  readReplyLanguage?: AgentRuntimeDeps["readReplyLanguage"];
 }) {
   const store = input.store ?? permissionTestStore();
   const requests: PermissionBrokerRequest[] = [];
@@ -201,7 +204,11 @@ export function fixtureRuntime(input: {
     {
       eventStore: createInMemorySessionEventStore(),
       sessionStore: store.store,
-      modelFactory: () => model,
+      modelFactory: input.modelFactory ?? (() => model),
+      ...(input.resolveEffectiveModelSelection
+        ? { resolveEffectiveModelSelection: input.resolveEffectiveModelSelection }
+        : {}),
+      ...(input.readReplyLanguage ? { readReplyLanguage: input.readReplyLanguage } : {}),
       executionPort,
       permissionService: input.permissionService ?? new PermissionService(defaultPermissionConfig),
       permissionBroker: {

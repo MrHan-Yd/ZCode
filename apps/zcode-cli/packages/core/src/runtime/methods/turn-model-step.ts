@@ -61,6 +61,11 @@ import {
 } from "./streaming-recovery.js";
 import type { RegularTurnLoopState } from "./turn-loop-state.js";
 import {
+  completeRepetitionGuardStep,
+  createModelStepRepetitionGuard,
+  recordRepetitionLoopFailure,
+} from "./turn-repetition-guard.js";
+import {
   evaluateRapidRefill,
   MAX_CONSECUTIVE_RAPID_REFILLS,
   RAPID_REFILL_TOOL_TURN_THRESHOLD,
@@ -216,6 +221,8 @@ async function runModelBackedTurnStepImpl(
     model,
     traceContext: modelTraceContext,
   });
+  // model-anomaly-fallbacks §5：按请求创建；重发预算用完时为空实现。
+  const repetitionGuard = createModelStepRepetitionGuard(this, state);
   const networkEventStartIndex = state.events.length;
   let latestStreamSnapshot: RuntimeModelStreamSnapshot = { reasoning: [], text: "" };
   const streamRecoveryRequest = state.pendingStreamRecoveryRequest;
@@ -258,17 +265,36 @@ async function runModelBackedTurnStepImpl(
         latestStreamSnapshot = snapshot;
       },
       onModelNetworkStatus: recordModelNetworkStatus,
-      onStreamReasoningDelta: (text) => streamingToolCoordinator.recordReasoningDelta(text),
-      onStreamTextDelta: (text) => streamingToolCoordinator.recordTextDelta(text),
-      onStreamToolCall: (toolCall, providerContentIndex) =>
-        streamingToolCoordinator.accept(toolCall, providerContentIndex),
+      onStreamReasoningDelta: (text) => {
+        streamingToolCoordinator.recordReasoningDelta(text);
+        repetitionGuard.onReasoningDelta(text);
+      },
+      onStreamTextDelta: (text) => {
+        streamingToolCoordinator.recordTextDelta(text);
+        repetitionGuard.onTextDelta(text);
+      },
+      onStreamToolInputDelta: (toolCallId, delta) => {
+        repetitionGuard.onToolInputDelta(toolCallId, delta);
+      },
+      // 先检测再交给 coordinator：同一回复里第 5 个相同调用不应再被提前执行。
+      onStreamToolCall: (toolCall, providerContentIndex) => {
+        repetitionGuard.onToolCall(toolCall);
+        streamingToolCoordinator.accept(toolCall, providerContentIndex);
+      },
       streamRecovery: streamRecoveryRequest,
       tools: options.tools,
       traceContext: modelTraceContext,
     });
     throwIfTurnAborted(state.turnAbortSignal);
+    completeRepetitionGuardStep(state);
   } catch (error) {
     let finalError = error;
+    await recordRepetitionLoopFailure(
+      this,
+      state,
+      error,
+      modelTraceContext,
+    );
     await recordMainTurnModelUsage(this, state, {
       assistantMessageId,
       error: finalError,

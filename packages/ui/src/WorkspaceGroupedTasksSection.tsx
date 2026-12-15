@@ -35,6 +35,8 @@ import { selectWorkspaceZCodeState, useZCodeSessionStore } from "@/store/zcodeSe
 import { useRemoteWorkspaceSessionStore } from "@/store/remoteWorkspaceSessionStore.js";
 import { buildWorkspaceServiceLookup } from "@/lib/workspaceServiceResolver.js";
 import { applyTaskQueryCacheMutation } from "@/store/taskQueryCacheStore.js";
+import { offerTaskMembershipUndo } from "@/lib/taskActionUndo.js";
+import { filterGroupedViewToUnread } from "@/lib/taskListUnreadFilter.js";
 import { useRemotePinnedTaskStore } from "@/store/remotePinnedTaskStore.js";
 import { useRemoteTimelineTaskStore } from "@/store/remoteTimelineTaskStore.js";
 import { bumpTaskListMembershipVersion } from "@/v4/taskListMembershipVersion.js";
@@ -523,6 +525,7 @@ export function WorkspaceGroupedTasksSection({
   activeWorkspacePath,
   activeWorkspaceIdentity,
   activeTaskId,
+  unreadOnly = false,
   onSelectTask,
   onCreateTask,
   onOpenFileTree,
@@ -538,6 +541,7 @@ export function WorkspaceGroupedTasksSection({
   activeWorkspacePath: string;
   activeWorkspaceIdentity?: string;
   activeTaskId: string | null;
+  unreadOnly?: boolean;
   onSelectTask: (workspacePath: string, taskId: string, workspaceIdentity?: string) => void;
   onCreateTask: (request?: CreateTaskRequest) => void;
   onOpenFileTree?: (target: {
@@ -607,10 +611,10 @@ export function WorkspaceGroupedTasksSection({
     workspaceTabs,
   });
   const [archivingTaskKeys, setArchivingTaskKeys] = useState<ReadonlySet<string>>(() => new Set());
-  const view = useMemo(
-    () => filterGroupedViewByTaskKeys(authoritativeView, archivingTaskKeys),
-    [archivingTaskKeys, authoritativeView],
-  );
+  const view = useMemo(() => {
+    const filtered = filterGroupedViewByTaskKeys(authoritativeView, archivingTaskKeys);
+    return unreadOnly ? filterGroupedViewToUnread(filtered) : filtered;
+  }, [archivingTaskKeys, authoritativeView, unreadOnly]);
 
   useEffect(() => {
     if (archivingTaskKeys.size === 0) {
@@ -1111,6 +1115,15 @@ export function WorkspaceGroupedTasksSection({
             nextTask: meta,
             previousState: { pinned: false, archived: false },
             nextState: { pinned: false, archived: true },
+          });
+          offerTaskMembershipUndo({
+            target: {
+              task: meta,
+              taskService: workspaceServices.services.zcodeTaskService,
+              formatMessage: (id) => intl.formatMessage({ id }),
+            },
+            previous: { pinned: false, archived: false },
+            next: { pinned: false, archived: true },
           });
         })
         .catch(() => {
@@ -1729,7 +1742,9 @@ export function WorkspaceGroupedTasksSection({
           />
           {view.nodes.length === 0 && !groupedDraftTask && !loading ? (
             <div className="px-3 py-2 text-ui-base text-foreground-subtle">
-              {intl.formatMessage({ id: "taskList.noTasks" })}
+              {intl.formatMessage({
+                id: unreadOnly ? "taskList.noUnreadTasks" : "taskList.noTasks",
+              })}
             </div>
           ) : null}
         </div>

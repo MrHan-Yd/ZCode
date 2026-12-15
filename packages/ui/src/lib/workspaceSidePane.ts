@@ -85,6 +85,25 @@ export interface DeveloperToolsSidePaneTab {
   openedAt?: number;
 }
 
+/** 右侧面板 Search：快速搜索/打开工作区文件与功能入口，状态复用既有 side pane owner。 */
+export interface SearchSidePaneTab {
+  id: "search";
+  type: "search";
+  ownerTaskId?: string | null;
+  workspaceKey?: string | null;
+  openedAt?: number;
+}
+
+/** 右侧面板 Access：快速打开浏览器 URL 与常用访问入口。 */
+export interface AccessSidePaneTab {
+  id: "access";
+  type: "access";
+  ownerTaskId?: string | null;
+  workspaceKey?: string | null;
+  remoteSessionId?: string | null;
+  openedAt?: number;
+}
+
 export interface TerminalSidePaneTab {
   id: string;
   type: "terminal";
@@ -522,6 +541,8 @@ export type WorkspaceSidePaneTab =
   | WhiteboardSidePaneTab
   | ModelTrajectorySidePaneTab
   | DeveloperToolsSidePaneTab
+  | SearchSidePaneTab
+  | AccessSidePaneTab
   | TerminalSidePaneTab
   | BrowserUseSidePaneTab
   | SubagentSessionSidePaneTab
@@ -1584,6 +1605,24 @@ export function activateDeveloperToolsSidePane(
   current: WorkspaceSidePaneState | null,
 ): WorkspaceSidePaneState {
   return activateSidePaneTab(current, createDeveloperToolsSidePaneTab());
+}
+
+export function activateSearchSidePane(
+  current: WorkspaceSidePaneState | null,
+): WorkspaceSidePaneState {
+  return activateSidePaneTab(current, { id: "search", type: "search", openedAt: Date.now() });
+}
+
+export function activateAccessSidePane(
+  current: WorkspaceSidePaneState | null,
+  options?: { remoteSessionId?: string | null },
+): WorkspaceSidePaneState {
+  return activateSidePaneTab(current, {
+    id: "access",
+    type: "access",
+    openedAt: Date.now(),
+    ...(options?.remoteSessionId ? { remoteSessionId: options.remoteSessionId } : {}),
+  });
 }
 
 export function openTerminalSidePane(

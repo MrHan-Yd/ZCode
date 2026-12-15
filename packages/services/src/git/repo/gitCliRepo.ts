@@ -55,6 +55,7 @@ import {
   validateGitGraphOptionsRequest,
 } from "./gitCommitGraphLimits.js";
 import { queryGitCommitGraph, queryGitCommitGraphFilterOptions } from "./gitCommitGraphQuery.js";
+import { runGitCommandWithPathspecs, splitGitPathBatches } from "./gitPathspec.js";
 import {
   buildUntrackedTextDiffResult,
   buildUntrackedStats,
@@ -169,12 +170,16 @@ async function readConflictedStats(
   }
 
   // 只统计冲突路径：整仓 numstat 在工作区改动很大时会超过输出上限，冲突文件又退回 0/0。
+  // 同时按 Windows 命令行长度上限分批，避免长路径冲突文件触发 spawn ENAMETOOLONG。
   const stats = new Map<string, GitLineStat>();
-  for (let start = 0; start < conflictedPaths.length; start += CONFLICTED_STATS_BATCH_SIZE) {
-    const batch = conflictedPaths.slice(start, start + CONFLICTED_STATS_BATCH_SIZE);
+  for (const batch of splitGitPathBatches(
+    ["diff", "HEAD", "--numstat", "-z", "--"],
+    conflictedPaths.map(toLiteralPathspec),
+    { maxPathsPerBatch: CONFLICTED_STATS_BATCH_SIZE },
+  )) {
     const result = await commandProvider.run({
       cwd: repoRoot,
-      args: ["diff", "HEAD", "--numstat", "-z", "--", ...batch.map(toLiteralPathspec)],
+      args: ["diff", "HEAD", "--numstat", "-z", "--", ...batch],
       timeoutMs: DEFAULT_GIT_COMMAND_TIMEOUT_MS,
       maxOutputBytes: DEFAULT_GIT_OUTPUT_BYTES,
     });
@@ -1085,27 +1090,33 @@ export function createGitCliRepo(options?: { commandProvider?: GitCommandProvide
         return [];
       }
 
-      const ignoredResult = await commandProvider.run({
-        cwd: resolution.repoRoot,
-        args: ["check-ignore", "--", ...validInputPairs.map((pair) => pair.repoRelativePath)],
-        timeoutMs: DEFAULT_GIT_COMMAND_TIMEOUT_MS,
-        maxOutputBytes: DEFAULT_GIT_OUTPUT_BYTES,
-      });
+      const ignoredRepoRelativePaths = new Set<string>();
+      for (const batch of splitGitPathBatches(
+        ["check-ignore", "--"],
+        validInputPairs.map((pair) => pair.repoRelativePath),
+      )) {
+        const ignoredResult = await commandProvider.run({
+          cwd: resolution.repoRoot,
+          args: ["check-ignore", "--", ...batch],
+          timeoutMs: DEFAULT_GIT_COMMAND_TIMEOUT_MS,
+          maxOutputBytes: DEFAULT_GIT_OUTPUT_BYTES,
+        });
 
-      if (ignoredResult.exitCode === 1) {
-        return [];
+        if (ignoredResult.exitCode === 1) {
+          if (ignoredResult.timedOut || ignoredResult.outputTruncated) {
+            ensureGitCommandSucceeded("git check-ignore", ignoredResult);
+          }
+          continue;
+        }
+
+        ensureGitCommandSucceeded("git check-ignore", ignoredResult);
+
+        // 修复：`git check-ignore -z` 只能和 `--stdin` 一起使用；这里通过 argv 传路径，
+        // 所以必须解析普通换行输出，否则命令会直接失败，文件树永远拿不到 ignored 状态。
+        for (const path of ignoredResult.stdout.split(/\r?\n/).filter(Boolean)) {
+          ignoredRepoRelativePaths.add(path.replace(/\\/g, "/"));
+        }
       }
-
-      ensureGitCommandSucceeded("git check-ignore", ignoredResult);
-
-      const ignoredRepoRelativePaths = new Set(
-        ignoredResult.stdout
-          // 修复：`git check-ignore -z` 只能和 `--stdin` 一起使用；这里通过 argv 传路径，
-          // 所以必须解析普通换行输出，否则命令会直接失败，文件树永远拿不到 ignored 状态。
-          .split(/\r?\n/)
-          .filter(Boolean)
-          .map((path) => path.replace(/\\/g, "/")),
-      );
 
       return validInputPairs
         .filter((pair) => ignoredRepoRelativePaths.has(pair.repoRelativePath))
@@ -1564,9 +1575,10 @@ export function createGitCliRepo(options?: { commandProvider?: GitCommandProvide
         return;
       }
 
-      const result = await commandProvider.run({
+      const result = await runGitCommandWithPathspecs(commandProvider, {
         cwd: resolution.repoRoot,
-        args: ["add", "--", ...repoPaths],
+        baseArgs: ["add"],
+        paths: repoPaths,
         timeoutMs: DEFAULT_GIT_COMMAND_TIMEOUT_MS,
       });
       ensureGitCommandSucceeded("git add", result);
@@ -1585,9 +1597,10 @@ export function createGitCliRepo(options?: { commandProvider?: GitCommandProvide
         return;
       }
 
-      const result = await commandProvider.run({
+      const result = await runGitCommandWithPathspecs(commandProvider, {
         cwd: resolution.repoRoot,
-        args: ["restore", "--staged", "--", ...repoPaths],
+        baseArgs: ["restore", "--staged"],
+        paths: repoPaths,
         timeoutMs: DEFAULT_GIT_COMMAND_TIMEOUT_MS,
       });
       ensureGitCommandSucceeded("git restore --staged", result);
@@ -1606,11 +1619,12 @@ export function createGitCliRepo(options?: { commandProvider?: GitCommandProvide
         return;
       }
 
-      const result = await commandProvider.run({
+      const result = await runGitCommandWithPathspecs(commandProvider, {
         cwd: resolution.repoRoot,
-        args: staged
-          ? ["restore", "--source=HEAD", "--staged", "--worktree", "--", ...repoPaths]
-          : ["restore", "--worktree", "--", ...repoPaths],
+        baseArgs: staged
+          ? ["restore", "--source=HEAD", "--staged", "--worktree"]
+          : ["restore", "--worktree"],
+        paths: repoPaths,
         timeoutMs: DEFAULT_GIT_COMMAND_TIMEOUT_MS,
       });
       ensureGitCommandSucceeded("git restore", result);
@@ -1639,31 +1653,43 @@ export function createGitCliRepo(options?: { commandProvider?: GitCommandProvide
           : [];
 
       if (options?.stagedOnly && repoPaths.length > 0) {
-        const scopedStatusResult = await commandProvider.run({
-          cwd: resolution.repoRoot,
-          args: ["status", "--porcelain=v2", "-z", "--", ...repoPaths],
-          timeoutMs: DEFAULT_GIT_COMMAND_TIMEOUT_MS,
-          maxOutputBytes: DEFAULT_GIT_OUTPUT_BYTES,
-        });
-        ensureGitCommandSucceeded("git status selected paths", scopedStatusResult);
+        const scopedEntries: GitStatusEntry[] = [];
+        for (const batch of splitGitPathBatches(
+          ["status", "--porcelain=v2", "-z", "--"],
+          repoPaths,
+        )) {
+          const scopedStatusResult = await commandProvider.run({
+            cwd: resolution.repoRoot,
+            args: ["status", "--porcelain=v2", "-z", "--", ...batch],
+            timeoutMs: DEFAULT_GIT_COMMAND_TIMEOUT_MS,
+            maxOutputBytes: DEFAULT_GIT_OUTPUT_BYTES,
+          });
+          ensureGitCommandSucceeded("git status selected paths", scopedStatusResult);
+          scopedEntries.push(...parseStatusPorcelain(scopedStatusResult.stdout).entries);
+        }
 
         const cleanupRepoPaths = Array.from(
           new Set([
             ...repoPaths,
-            ...parseStatusPorcelain(scopedStatusResult.stdout)
-              .entries.filter((entry) => repoPaths.includes(entry.path))
+            ...scopedEntries
+              .filter((entry) => repoPaths.includes(entry.path))
               .map((entry) => entry.originalPath)
               .filter((path): path is string => Boolean(path)),
           ]),
         );
-        const stagedEntriesResult = await commandProvider.run({
-          cwd: resolution.repoRoot,
-          args: ["ls-files", "--stage", "-z", "--", ...repoPaths],
-          timeoutMs: DEFAULT_GIT_COMMAND_TIMEOUT_MS,
-          maxOutputBytes: DEFAULT_GIT_OUTPUT_BYTES,
-        });
-        ensureGitCommandSucceeded("git ls-files selected staged entries", stagedEntriesResult);
-        const stagedEntries = parseGitIndexEntries(stagedEntriesResult.stdout);
+        const stagedEntries: GitIndexEntry[] = [];
+        let stagedEntriesOutput = "";
+        for (const batch of splitGitPathBatches(["ls-files", "--stage", "-z", "--"], repoPaths)) {
+          const stagedEntriesResult = await commandProvider.run({
+            cwd: resolution.repoRoot,
+            args: ["ls-files", "--stage", "-z", "--", ...batch],
+            timeoutMs: DEFAULT_GIT_COMMAND_TIMEOUT_MS,
+            maxOutputBytes: DEFAULT_GIT_OUTPUT_BYTES,
+          });
+          ensureGitCommandSucceeded("git ls-files selected staged entries", stagedEntriesResult);
+          stagedEntriesOutput += stagedEntriesResult.stdout;
+          stagedEntries.push(...parseGitIndexEntries(stagedEntriesResult.stdout));
+        }
         if (stagedEntries.some((entry) => entry.stage !== "0")) {
           throw new Error("Cannot commit selected staged paths while index conflicts exist.");
         }
@@ -1688,27 +1714,27 @@ export function createGitCliRepo(options?: { commandProvider?: GitCommandProvide
           ensureGitCommandSucceeded("git read-tree selected commit base", readTreeResult);
 
           if (cleanupRepoPaths.length > 0) {
-            const removeResult = await commandProvider.run({
-              cwd: resolution.repoRoot,
-              args: ["update-index", "--force-remove", "--", ...cleanupRepoPaths],
-              env: tempIndexEnv,
-              timeoutMs: DEFAULT_GIT_COMMAND_TIMEOUT_MS,
-            });
-            ensureGitCommandSucceeded("git update-index remove selected paths", removeResult);
+            for (const batch of splitGitPathBatches(
+              ["update-index", "--force-remove", "--"],
+              cleanupRepoPaths,
+            )) {
+              const removeResult = await commandProvider.run({
+                cwd: resolution.repoRoot,
+                args: ["update-index", "--force-remove", "--", ...batch],
+                env: tempIndexEnv,
+                timeoutMs: DEFAULT_GIT_COMMAND_TIMEOUT_MS,
+              });
+              ensureGitCommandSucceeded("git update-index remove selected paths", removeResult);
+            }
           }
 
-          for (const entry of stagedEntries) {
+          if (stagedEntries.length > 0) {
+            // 一次把选中的索引条目灌入临时 index；逐条 spawn 在大量文件时会拖慢到几十秒。
             const addResult = await commandProvider.run({
               cwd: resolution.repoRoot,
-              args: [
-                "update-index",
-                "--add",
-                "--cacheinfo",
-                entry.mode,
-                entry.objectHash,
-                entry.path,
-              ],
+              args: ["update-index", "-z", "--index-info"],
               env: tempIndexEnv,
+              stdin: stagedEntriesOutput,
               timeoutMs: DEFAULT_GIT_COMMAND_TIMEOUT_MS,
             });
             ensureGitCommandSucceeded("git update-index add selected paths", addResult);
@@ -1740,9 +1766,10 @@ export function createGitCliRepo(options?: { commandProvider?: GitCommandProvide
 
           // 提交当前会话文件时不能把真实 index 整体替换成临时 index。
           // 这里只把已提交的路径同步到新 HEAD，保留其它已暂存文件继续等待用户手动提交。
-          const resetSelectedResult = await commandProvider.run({
+          const resetSelectedResult = await runGitCommandWithPathspecs(commandProvider, {
             cwd: resolution.repoRoot,
-            args: ["reset", "--quiet", "HEAD", "--", ...cleanupRepoPaths],
+            baseArgs: ["reset", "--quiet", "HEAD"],
+            paths: cleanupRepoPaths,
             timeoutMs: DEFAULT_GIT_COMMAND_TIMEOUT_MS,
           });
           ensureGitCommandSucceeded("git reset selected committed paths", resetSelectedResult);
@@ -1754,17 +1781,23 @@ export function createGitCliRepo(options?: { commandProvider?: GitCommandProvide
       }
 
       const headBefore = await readVerifiedHeadOid(resolution);
-      const commitResult = await commandProvider.run({
-        cwd: resolution.repoRoot,
-        args:
-          repoPaths.length > 0
-            ? ["commit", "-m", trimmedMessage, "--", ...repoPaths]
-            : ["commit", "-m", trimmedMessage],
-        // 提交是显式用户动作，可能被 hook / 杀软 / 大仓库对象写入拖长；
-        // 沿用通用 15s 会把仍在正常执行的提交误判为失败并留下 index.lock。
-        timeoutMs: DEFAULT_GIT_COMMIT_TIMEOUT_MS,
-        maxOutputBytes: DEFAULT_GIT_OUTPUT_BYTES,
-      });
+      // 提交是显式用户动作，可能被 hook / 杀软 / 大仓库对象写入拖长；
+      // 沿用通用 15s 会把仍在正常执行的提交误判为失败并留下 index.lock。
+      const commitResult =
+        repoPaths.length > 0
+          ? await runGitCommandWithPathspecs(commandProvider, {
+              cwd: resolution.repoRoot,
+              baseArgs: ["commit", "-m", trimmedMessage],
+              paths: repoPaths,
+              timeoutMs: DEFAULT_GIT_COMMIT_TIMEOUT_MS,
+              maxOutputBytes: DEFAULT_GIT_OUTPUT_BYTES,
+            })
+          : await commandProvider.run({
+              cwd: resolution.repoRoot,
+              args: ["commit", "-m", trimmedMessage],
+              timeoutMs: DEFAULT_GIT_COMMIT_TIMEOUT_MS,
+              maxOutputBytes: DEFAULT_GIT_OUTPUT_BYTES,
+            });
       await ensureCommitCommandSucceeded("git commit", commitResult, resolution, headBefore);
       invalidate(workspacePath);
 

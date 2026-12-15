@@ -54,6 +54,7 @@ import {
 import { createBashProviderDescription } from "./bash-prompt.js";
 import { applyBashReadFileStateEffects } from "./bash-read-file-state.js";
 import { isRuntimeReadOnlyBashCommand } from "./bash-semantics.js";
+import { findGitWorkspaceEscapeInCommand } from "./bash-git-workspace-scope.js";
 import {
   attachToolExecutionTelemetry,
   classifyCommand,
@@ -129,6 +130,24 @@ async function executeBashHandler(
     return emptyBashOutput(parsed);
   }
 
+  // 修复原因（4.2.1）：执行前拦截任何把 git 操作带出当前仓库/workspace 的目录或环境覆盖。
+  const gitEscape = findGitWorkspaceEscapeInCommand(parsed.command, {
+    workingDirectory: context.workingDirectory,
+    workspaceRoot: context.workspaceRoot,
+  });
+  if (gitEscape) {
+    throw createCoreError(
+      CoreErrorType.ToolExecutionFailed,
+      `Git command targets a directory outside the current repository/workspace: ${gitEscape.reason}`,
+      {
+        context: {
+          toolCallId: context.toolCallId,
+          toolName: "Bash",
+        },
+        recoverable: true,
+      },
+    );
+  }
   const request = createExecutionRequest(parsed, context, timeoutPolicy);
   const progressTiming: BashProgressTiming = {};
   const commandTelemetry = startBashCommandTelemetry(parsed, context);

@@ -29,7 +29,7 @@ import type {
   ZCodeProviderAccountAccess,
 } from "@zcode/shared";
 import type { ExecutionState } from "@zcode/shared";
-import type { EffectiveModelSelectionResult } from "@zcode/shared/model-selection";
+import type { EffectiveModelSelectionResolver } from "@zcode/shared/model-selection";
 import type { RuntimeMessageEntry } from "../agent/message-history.js";
 import type { SubagentProfilePort } from "../subagent/profile-port.js";
 import type {
@@ -346,9 +346,15 @@ export interface AgentRuntimeDeps {
   sessionMailboxPort?: SessionMailboxPort;
   modelFactory: RuntimeModelFactory;
   /** 可选宿主能力：解析未来执行的显式意图；不用于修改已冻结 Model。 */
-  resolveEffectiveModelSelection?: (selection: ModelSelection) => EffectiveModelSelectionResult;
+  resolveEffectiveModelSelection?: EffectiveModelSelectionResolver;
   modelIoDir?: string;
   providerRuntimeHeadersPort?: ProviderRuntimeHeadersPort;
+  /** 回复语言来源：Host 的回复语言设置，只给主线程注入；没有设置时为 null（runtime 发清除公告），读取失败时 reject（runtime 跳过本次公告）。见 docs/i18n/agent-reply-language.md。 */
+  readReplyLanguage?: (input: {
+    sessionId: SessionId;
+    signal?: AbortSignal;
+    traceContext: TraceContext;
+  }) => Promise<string | null>;
   permissionService?: PermissionService;
   permissionBroker?: PermissionBrokerPort;
   toolScheduler?: ToolScheduler;
@@ -871,6 +877,7 @@ export interface RunModelTextRequestOptions {
   onStreamReasoningDelta?: (text: string) => void;
   onStreamTextDelta?: (text: string) => void;
   onStreamToolCall?: (toolCall: ModelToolCall, providerContentIndex?: number) => void;
+  onStreamToolInputDelta?: (toolCallId: string, delta: string) => void;
   onModelNetworkStatus?: (event: ModelNetworkStatusEvent) => void;
   streamRecovery?: ModelStreamRecoveryStatus;
   tools: ModelToolContract[];

@@ -35,6 +35,8 @@ export const SYSTEM_REMINDER_PERSISTED_SOURCES = [
   "selection_side_chat",
   "queued_system_notification",
   "shell_environment_change",
+  // 回复语言：Host 的回复语言设置变化时宣告一次；compaction 后按最近一次重述（docs/i18n/agent-reply-language.md）。
+  "language",
 ] as const;
 
 export const SYSTEM_REMINDER_PER_REQUEST_SOURCES = [
@@ -94,6 +96,8 @@ const SYSTEM_REMINDER_DESCRIPTORS: Record<SystemReminderSource, DescriptorShape>
   runtime_mode: descriptor("current_turn", "per_current_turn", true, "sr.runtime_mode"),
   plan_mode_exit: descriptor("current_turn", "runtime_local", true, "sr.plan_mode_exit"),
   output_style: descriptor("current_turn", "per_current_turn", true, "sr.output_style"),
+  // 回复语言：Host 的回复语言设置变化时宣告一次；compaction 后按最近一次重述（docs/i18n/agent-reply-language.md）。
+  language: descriptor("current_turn", "resume_history", true, "sr.language"),
   date_change: descriptor("current_turn", "runtime_local", true, "sr.date_change"),
   referenced_session_context: descriptor(
     "current_turn",

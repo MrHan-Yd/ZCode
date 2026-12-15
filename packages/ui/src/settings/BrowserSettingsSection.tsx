@@ -26,6 +26,7 @@ import { SettingsGroupCard, SettingsRow } from "@/settings/SettingsPageParts.js"
 import { usePluginManagementStore } from "@/store/pluginManagementStore.js";
 import { useSkillStore } from "@/store/skillStore.js";
 import { formatImportSummary } from "./browserImportSummary.js";
+import { DefaultBrowserSettings } from "./ChromeExtensionBridgeSetting.js";
 
 const OFFICIAL_BROWSER_USE_PLUGIN_ID = "browser-use@zcode-plugins-official";
 
@@ -267,6 +268,7 @@ export function BrowserSettingsSection({
               ) : undefined
             }
           />
+          {isDesktop ? <DefaultBrowserSettings /> : null}
           {/* 导入登录状态是“开启内置浏览器控制”之后的配套动作，与开关同卡片表达先后关系；
               清除类破坏性操作仍留在“浏览器数据”分组。
               Windows App-Bound 导入链路暂未开放，先隐藏入口但保留底层实现和清理能力。*/}

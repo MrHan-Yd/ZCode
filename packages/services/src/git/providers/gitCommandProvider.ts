@@ -16,6 +16,8 @@ export interface GitCommandExecutionOptions {
   timeoutMs?: number;
   maxOutputBytes?: number;
   env?: NodeJS.ProcessEnv;
+  /** 需要从标准输入喂给 Git 的内容（如 `update-index --index-info`）。 */
+  stdin?: string;
 }
 
 export interface GitCommandExecutionResult {
@@ -286,9 +288,17 @@ export function createGitCommandProvider(options?: {
         const child = spawn(binaryPath, [...extraConfigArgs, ...command.args], {
           cwd: command.cwd,
           env: effectiveEnv,
-          stdio: ["ignore", "pipe", "pipe"],
+          stdio:
+            command.stdin === undefined
+              ? (["ignore", "pipe", "pipe"] as const)
+              : (["pipe", "pipe", "pipe"] as const),
           windowsHide: true,
         });
+        if (command.stdin !== undefined) {
+          // Git 提前退出/超时会关闭 stdin 管道，EPIPE 不应变成未捕获异常。
+          child.stdin?.on("error", () => undefined);
+          child.stdin?.end(command.stdin, "utf8");
+        }
 
         function buildResult(
           exitCode: number | null,
@@ -332,6 +342,7 @@ export function createGitCommandProvider(options?: {
             // 如果超时后仍未 close，先断开本进程对管道和子进程句柄的引用，避免 checkpoint 继续卡住主链路。
             child.stdout?.destroy();
             child.stderr?.destroy();
+            child.stdin?.destroy();
             child.unref();
           }
           resolve(result);

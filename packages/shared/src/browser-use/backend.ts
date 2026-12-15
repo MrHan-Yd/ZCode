@@ -78,3 +78,17 @@ export const browserBackendListResultSchema = z
   .object({ browsers: z.array(browserBackendDescriptorSchema) })
   .strict();
 export type BrowserBackendListResult = z.infer<typeof browserBackendListResultSchema>;
+
+/** 设置「默认浏览器」：用户没在对话里指定浏览器时，Browser Use 用内置浏览器还是用户的 Chrome / Edge。 */
+export const browserUseDefaultBrowserSchema = z.enum(["iab", "chrome", "edge"]);
+export type BrowserUseDefaultBrowser = z.infer<typeof browserUseDefaultBrowserSchema>;
+export type BrowserUseExtensionBrowser = Exclude<BrowserUseDefaultBrowser, "iab">;
+export const DEFAULT_BROWSER_USE_DEFAULT_BROWSER: BrowserUseDefaultBrowser = "iab";
+export const BROWSER_USE_DEFAULT_BROWSER_NAMES: Record<BrowserUseExtensionBrowser, string> = {
+  chrome: "Google Chrome",
+  edge: "Microsoft Edge",
+};
+export const BROWSER_USE_EXTENSIONS_PAGE_URLS: Record<BrowserUseExtensionBrowser, string> = {
+  chrome: "chrome://extensions",
+  edge: "edge://extensions",
+};

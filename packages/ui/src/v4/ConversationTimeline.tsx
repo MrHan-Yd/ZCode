@@ -331,8 +331,15 @@ interface ConversationTimelineProps {
   selectionActions?: {
     enabled: boolean;
     sideActionDisabled?: boolean;
-    onAddToCurrentTask: (reference: ConversationSelectionReference) => void;
-    onAskInSideChat: (reference: ConversationSelectionReference) => void;
+    /** 当前会话支持选区注释时提供“注释”。 */
+    commentEnabled?: boolean;
+    /** 主 composer 引用作用域的 workspaceKey；提供时正文画注释编号标记。 */
+    annotationWorkspaceKey?: string;
+    onAddToCurrentTask: (
+      reference: ConversationSelectionReference,
+    ) => import("@/lib/conversationSelectionReference.js").ConversationSelectionAppendResult | undefined;
+    /** 不提供时不显示“在辅助对话中提问”（辅助对话自身的时间线）。 */
+    onAskInSideChat?: (reference: ConversationSelectionReference) => void;
   };
   /** 分享选择阶段的本轮勾选状态；仅桌面分享时间线传入。 */
   shareSelection?: {
@@ -1702,6 +1709,8 @@ function ConversationTimelineImpl({
           sourceSessionId={sessionKey}
           enabled={selectionActions.enabled}
           sideActionDisabled={selectionActions.sideActionDisabled}
+          commentEnabled={selectionActions.commentEnabled === true}
+          annotationWorkspaceKey={selectionActions.annotationWorkspaceKey}
           onAddToCurrentTask={selectionActions.onAddToCurrentTask}
           onAskInSideChat={selectionActions.onAskInSideChat}
         />

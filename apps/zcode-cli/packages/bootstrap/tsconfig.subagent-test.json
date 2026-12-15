@@ -15,7 +15,9 @@
     "test/sessionPerformance.test.ts",
     "test/sessionPerformanceBatch.test.ts",
     "test/gitCommitMessageGeneration.test.ts",
-    "test/gemini*.test.ts"
+    "test/gemini*.test.ts",
+    "test/upstream*.test.ts",
+    "test/workflowActorModelResumeReasoning.test.ts"
   ],
   "exclude": ["node_modules", "dist"]
 }

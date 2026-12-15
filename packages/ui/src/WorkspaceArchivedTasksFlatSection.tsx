@@ -15,6 +15,8 @@ import { useRemoteWorkspaceSessionStore } from "@/store/remoteWorkspaceSessionSt
 import type { WorkspaceTabState } from "@/store/tabStore.js";
 import { buildTaskWorkspaceKey } from "@/lib/taskQueryCache.js";
 import { applyTaskQueryCacheMutation } from "@/store/taskQueryCacheStore.js";
+import { offerTaskMembershipUndo } from "@/lib/taskActionUndo.js";
+import { filterUnreadTasks } from "@/lib/taskListUnreadFilter.js";
 import { removeTaskFromTaskCaches } from "@/lib/taskListMetaSync.js";
 import { TaskListRemoteSyncHint } from "@/TaskListRemoteSyncHint.js";
 import { TaskListLoadingHint } from "@/TaskListLoadingHint.js";
@@ -28,6 +30,7 @@ export function WorkspaceArchivedTasksFlatSection({
   activeTaskId,
   sortBy,
   actionsContainer,
+  unreadOnly = false,
   onSelectTask,
 }: {
   workspaceTabs: WorkspaceTabState[];
@@ -36,6 +39,7 @@ export function WorkspaceArchivedTasksFlatSection({
   activeTaskId: string | null;
   sortBy: "created" | "updated";
   actionsContainer?: HTMLElement | null;
+  unreadOnly?: boolean;
   onSelectTask: (
     targetWorkspacePath: string,
     taskId: string,
@@ -82,14 +86,19 @@ export function WorkspaceArchivedTasksFlatSection({
     [baseServices, serviceResolverState, workspaceTabs],
   );
   const activeWorkspaceKey = buildTaskWorkspaceKey(activeWorkspacePath, activeWorkspaceIdentity);
-  const { items, total, loading, syncingRemoteWorkspaces, refresh } = useGlobalTaskList({
-    kind: "archived",
-    workspaceTabs,
-    sortBy,
-    searchQuery: "",
-    expanded: showAllTasks,
-    collapsedLimit,
-  });
+  const { items: loadedItems, total, loading, syncingRemoteWorkspaces, refresh } =
+    useGlobalTaskList({
+      kind: "archived",
+      workspaceTabs,
+      sortBy,
+      searchQuery: "",
+      expanded: showAllTasks,
+      collapsedLimit,
+    });
+  const items = useMemo(
+    () => (unreadOnly ? filterUnreadTasks(loadedItems) : loadedItems),
+    [loadedItems, unreadOnly],
+  );
   const canToggleExpanded = total > collapsedLimit;
 
   return (
@@ -114,7 +123,9 @@ export function WorkspaceArchivedTasksFlatSection({
           <TaskListLoadingHint />
         ) : (
           <div className="px-3 py-2 text-ui-base text-foreground-subtle">
-            {intl.formatMessage({ id: "taskList.noArchivedTasks" })}
+            {intl.formatMessage({
+              id: unreadOnly ? "taskList.noUnreadTasks" : "taskList.noArchivedTasks",
+            })}
           </div>
         )
       ) : null}
@@ -242,6 +253,16 @@ export function WorkspaceArchivedTasksFlatSection({
                             nextTask: meta,
                             previousState: { pinned: false, archived: true },
                             nextState: { pinned: false, archived: false },
+                          });
+                          offerTaskMembershipUndo({
+                            target: {
+                              task: meta,
+                              taskService: services.zcodeTaskService,
+                              sortBy,
+                              formatMessage: (id) => intl.formatMessage({ id }),
+                            },
+                            previous: { pinned: false, archived: true },
+                            next: { pinned: false, archived: false },
                           });
                         })
                         .catch((error) => {

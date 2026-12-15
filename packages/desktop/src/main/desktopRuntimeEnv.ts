@@ -3,7 +3,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve, win32 } from "node:path";
 import type { ConnectOptions } from "@zcode/server/remote";
-import { listSSHConfigAliasesFromLocalConfig } from "@zcode/services/node";
+import {
+  listSSHConfigAliasesFromLocalConfig,
+  normalizeRuntimeProcessEnv,
+} from "@zcode/services/node";
 import { DEV_HELPER_APP_NAME, HELPER_APP_NAME } from "@zcode/zcode-cua/broker/helperConstants";
 import {
   ZCODE_APP_VERSION_ENV,
@@ -477,10 +480,11 @@ export function buildHostProcessEnv(hostProcessLocalEnv: Record<string, string>)
     larkCliBinaryPath,
   );
   const dataBaseDir = getDataBaseDir();
-  const rawInheritedEnv = {
+  // 修复原因（4.2.1）：Linux 下子进程环境大小写敏感，统一归一 PATH 变体，避免 spawn 环境异常。
+  const rawInheritedEnv = normalizeRuntimeProcessEnv({
     ...hostProcessLocalEnv,
     ...readDefinedProcessEnv(),
-  };
+  });
   const packagedDesktop = isElectronAppPackaged();
   const bundledCuaHelperAppPath =
     process.platform !== "darwin"

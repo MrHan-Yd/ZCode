@@ -27,6 +27,7 @@ import {
   toAbsolutePath,
 } from "./gitCheckpointHelpers.js";
 import { ensureGitCommandSucceeded } from "./gitCliHelpers.js";
+import { runGitCommandWithPathspecs, splitGitPathBatches } from "./gitPathspec.js";
 
 interface GitCheckpointRepo {
   createCheckpoint(params: {
@@ -143,12 +144,20 @@ export function createGitCheckpointRepo(options?: {
     // 冲突检测不是判断“整个工作区是否 dirty”，而是判断 restore 将触达的这些路径，
     // 当前磁盘状态是否仍然等于调用方声明的 fromCheckpoint。
     // 只有这样，底层能力才能在存在无关改动时依然安全工作，不会把整个仓库一刀切地判成不可恢复。
-    const treeResult = await commandProvider.run({
-      cwd: params.repoRoot,
-      args: ["ls-tree", "-r", "-z", params.from.commitOid, "--", ...params.affectedRepoPaths],
-    });
-    ensureGitCommandSucceeded("git ls-tree checkpoint paths", treeResult);
-    const treeEntries = parseLsTree(treeResult.stdout);
+    const treeEntries: ReturnType<typeof parseLsTree> = new Map();
+    for (const batch of splitGitPathBatches(
+      ["ls-tree", "-r", "-z", params.from.commitOid, "--"],
+      params.affectedRepoPaths,
+    )) {
+      const treeResult = await commandProvider.run({
+        cwd: params.repoRoot,
+        args: ["ls-tree", "-r", "-z", params.from.commitOid, "--", ...batch],
+      });
+      ensureGitCommandSucceeded("git ls-tree checkpoint paths", treeResult);
+      for (const [path, entry] of parseLsTree(treeResult.stdout)) {
+        treeEntries.set(path, entry);
+      }
+    }
 
     const conflicts: GitCheckpointConflict[] = [];
     for (const repoRelativePath of params.affectedRepoPaths) {
@@ -425,15 +434,10 @@ export function createGitCheckpointRepo(options?: {
       if (restoreRepoPaths.length > 0) {
         // restore 阶段只改 worktree，不改真实 index。这样回滚能力才是“文件状态恢复”，
         // 而不是偷偷改用户暂存区的破坏性操作。
-        const restoreResult = await commandProvider.run({
+        const restoreResult = await runGitCommandWithPathspecs(commandProvider, {
           cwd: resolution.repoRoot,
-          args: [
-            "restore",
-            `--source=${params.to.commitOid}`,
-            "--worktree",
-            "--",
-            ...restoreRepoPaths,
-          ],
+          baseArgs: ["restore", `--source=${params.to.commitOid}`, "--worktree"],
+          paths: restoreRepoPaths,
         });
         ensureGitCommandSucceeded("git restore checkpoint", restoreResult);
       }

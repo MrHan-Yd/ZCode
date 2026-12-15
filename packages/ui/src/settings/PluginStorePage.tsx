@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button.js";
 import { toast } from "@/components/ui/toast.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { useServices } from "@/hooks/useServices.js";
+import { useSettings } from "@/hooks/useSettingService.js";
 import { usePluginStoreOrder } from "@/hooks/usePluginStoreOrder.js";
 import { useZCodeSessionService } from "@/hooks/useZCodeSessionService.js";
 import { usePluginManagementStore } from "@/store/pluginManagementStore.js";
@@ -25,13 +26,15 @@ import {
   PluginStoreDetailView,
 } from "@/settings/PluginStoreDetailView.js";
 import { PluginStoreSourcesDialog } from "@/settings/PluginStoreSourcesDialog.js";
-import type { PluginStoreActions } from "@/settings/PluginStoreCard.js";
+import { PluginUpdateAllButton, type PluginStoreActions } from "@/settings/PluginStoreCard.js";
 import {
   buildStoreItems,
   canUpdatePluginItem,
   isPluginUpdatePending,
+  needsPluginUpdate,
   resolveItemDisplayName,
   resolvePluginDisplayName,
+  updatePluginsSerially,
   type StorePluginItem,
 } from "@/settings/pluginStoreListing.js";
 import { ZCODE_OFFICIAL_PLUGIN_MARKETPLACE_ID } from "@zcode/shared";
@@ -63,6 +66,7 @@ export function PluginStorePage({
   const { intl, locale } = useZCodeIntl();
   const { order: storeOrder, refresh: refreshStoreOrder } = usePluginStoreOrder();
   const { pluginManagementService, skillsService } = useServices();
+  const { settings } = useSettings();
   const zcodeSessionService = useZCodeSessionService(
     workspacePath ?? undefined,
     undefined,
@@ -97,6 +101,8 @@ export function PluginStorePage({
   const [segment, setSegment] = useState<PluginStoreSegment>("public");
   const [query, setQuery] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  const [updatingAll, setUpdatingAll] = useState(false);
+  const updateAllAbortRef = useRef<AbortController | null>(null);
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const [addSourceOpen, setAddSourceOpen] = useState(false);
   const [addMarketplaceError, setAddMarketplaceError] = useState<string | null>(null);
@@ -110,6 +116,7 @@ export function PluginStorePage({
   }, [initialNavigationTarget]);
 
   const normalizedWorkspaceIdentity = workspaceIdentity?.trim() || null;
+  useEffect(() => () => updateAllAbortRef.current?.abort(), [workspacePath, workspaceIdentity]);
 
   useEffect(() => {
     if (!workspacePath) {
@@ -302,6 +309,66 @@ export function PluginStorePage({
     [pluginManagementService, refreshAfterPluginChange, updatePlugin],
   );
 
+  const handleUpdateAll = useCallback(
+    async (pluginIds: string[]) => {
+      const contextKey = (state: ReturnType<typeof usePluginManagementStore.getState>) =>
+        [state.workspacePath, state.workspaceIdentity, state.configScope].join("\0");
+      const startKey = contextKey(usePluginManagementStore.getState());
+      const batch = new AbortController();
+      updateAllAbortRef.current = batch;
+      setUpdatingAll(true);
+      try {
+        const { succeeded, failed, aborted } = await updatePluginsSerially(
+          pluginIds,
+          (pluginId) => updatePlugin(pluginId, pluginManagementService),
+          {
+            isCurrent: () =>
+              !batch.signal.aborted &&
+              contextKey(usePluginManagementStore.getState()) === startKey,
+            needsUpdate: (pluginId) =>
+              needsPluginUpdate(usePluginManagementStore.getState(), pluginId),
+          },
+        );
+        if (aborted) {
+          toast(
+            intl.formatMessage(
+              { id: "settings.plugins.updateAll.aborted" },
+              { count: String(succeeded.length) },
+            ),
+          );
+          return;
+        }
+        if (succeeded.length > 0) await refreshAfterPluginChange();
+        toast(
+          failed.length === 0
+            ? intl.formatMessage(
+                { id: "settings.plugins.updateAll.done" },
+                { count: String(succeeded.length) },
+              )
+            : intl.formatMessage(
+                { id: "settings.plugins.updateAll.partial" },
+                {
+                  succeeded: String(succeeded.length),
+                  failed: String(failed.length),
+                  plugins: failed
+                    .map((pluginId) =>
+                      resolvePluginDisplayName(
+                        itemById.get(pluginId) ?? { name: pluginId },
+                        locale,
+                      ),
+                    )
+                    .join(", "),
+                },
+              ),
+          failed.length === 0 ? undefined : { variant: "warning" },
+        );
+      } finally {
+        setUpdatingAll(false);
+      }
+    },
+    [intl, itemById, locale, pluginManagementService, refreshAfterPluginChange, updatePlugin],
+  );
+
   const handleCheckForUpdates = useCallback(async () => {
     const succeeded = await updateMarketplace(null, pluginManagementService);
     if (!succeeded) {
@@ -406,8 +473,14 @@ export function PluginStorePage({
           <p className="min-w-0 flex-1 text-ui-base leading-6 text-foreground-subtle">
             {intl.formatMessage({ id: "settings.plugins.store.subtitle" })}
           </p>
-          {/* 顶栏动作：刷新 / 市场源管理（齿轮）/ 新建市场源。 */}
+          {/* 顶栏动作：全部更新 / 刷新 / 市场源管理（齿轮）/ 新建市场源。 */}
           <div className="flex shrink-0 items-center gap-2">
+            <PluginUpdateAllButton
+              items={items}
+              actions={actions}
+              pending={updatingAll}
+              onUpdateAll={(pluginIds) => void handleUpdateAll(pluginIds)}
+            />
             <ControlHintTooltip
               title={
                 refreshing
@@ -549,6 +622,7 @@ export function PluginStorePage({
           segment={segment}
           onSegmentChange={setSegment}
           onOpenManage={onManageInstalled}
+          recommendationsEnabled={settings?.pluginAutoRecommendationEnabled === true}
         />
       )}
 

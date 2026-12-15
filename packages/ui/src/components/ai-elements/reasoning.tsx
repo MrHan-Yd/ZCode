@@ -57,6 +57,8 @@ export type ReasoningProps = ComponentProps<typeof Collapsible> & {
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
   duration?: number;
+  /** 思考行创建时间（row.createdAt）；流式行切换会话/重启后据此恢复真实已耗时。 */
+  startedAt?: number;
 };
 
 const MS_IN_S = 1000;
@@ -96,6 +98,7 @@ export const Reasoning = memo(
     defaultOpen = false,
     onOpenChange,
     duration: durationProp,
+    startedAt,
     children,
     ...props
   }: ReasoningProps) => {
@@ -136,7 +139,9 @@ export const Reasoning = memo(
       }
 
       if (startTimeRef.current === null) {
-        startTimeRef.current = Date.now();
+        // 切换会话/重新挂载时不能把计时起点重置成 now；优先用持久化行创建时间。
+        startTimeRef.current =
+          startedAt !== undefined && Number.isFinite(startedAt) ? startedAt : Date.now();
       }
 
       // 收起态展示流式摘要，不需要为了隐藏的耗时每秒触发整块 reasoning 重渲染；
@@ -155,7 +160,7 @@ export const Reasoning = memo(
       updateDuration();
       const durationTimer = window.setInterval(updateDuration, MS_IN_S);
       return () => window.clearInterval(durationTimer);
-    }, [isOpen, isStreaming, setDuration]);
+    }, [isOpen, isStreaming, setDuration, startedAt]);
 
     useEffect(() => {
       const previousAutoCollapseKey = previousAutoCollapseKeyRef.current;

@@ -85,6 +85,11 @@ export const OFFICIAL_MCP_AUTH_FAILURE_REASONS = [
 
 export type OfficialMcpAuthFailureReason = (typeof OFFICIAL_MCP_AUTH_FAILURE_REASONS)[number];
 
+/** 官方鉴权请求的消费方：MCP server 必须带 mcpKey；插件命令进程无 MCP，按套餐可选解析。 */
+export const OFFICIAL_AUTH_CONSUMER_KINDS = ["mcp-server", "plugin-command"] as const;
+
+export type OfficialAuthConsumerKind = (typeof OFFICIAL_AUTH_CONSUMER_KINDS)[number];
+
 export const OFFICIAL_MCP_AUTH_PORT_FAILURE_REASONS = [
   ...OFFICIAL_MCP_AUTH_FAILURE_REASONS,
   "official_mcp_origin_untrusted",

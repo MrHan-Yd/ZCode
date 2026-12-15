@@ -136,6 +136,9 @@ export {
   LOCAL_MEDIA_PREVIEW_SCHEME,
   DesktopCommandIds,
   buildLocalMediaPreviewUrl,
+  buildRendererCrashInfo,
+  isRecoverableRendererCrash,
+  normalizeRendererCrashReason,
   createOpenInEditorRemoteTarget,
 } from "./platform.js";
 export type {
@@ -196,6 +199,9 @@ export type {
   SaveFileRequest,
   SaveFileResult,
   PrintPageToPdfResult,
+  CaptureBrowserGuestPageClip,
+  CaptureBrowserGuestPageRequest,
+  CaptureBrowserGuestPageResult,
   DesktopCommandId,
   CuaOsSupport,
   DesktopWindowChromeState,
@@ -215,6 +221,8 @@ export type {
   PostUpdateReleaseNotesPayload,
   RemoteConnectionRuntimeLog,
   RemoteSessionClosedEvent,
+  RendererCrashInfo,
+  RendererCrashReason,
   RemoteServiceSession,
   SSHConfigAliasOption,
   TaskNotificationPayload,
@@ -314,3 +322,5 @@ export * from "./pluginStoreOrdering.js";
 export * from "./session-debug.js";
 export * from "./session-performance.js";
 export { redactFeedbackText } from "./feedbackPrivacy.js";
+export * from "./utf8.js";
+export * from "./projectMemorySlug.js";

@@ -22,7 +22,9 @@ import {
 
 export { buildUnifiedDiff } from "@/lib/toolDiffPreview.js";
 
-export const FILE_VIEWER_MAX_TEXT_BYTES = 256 * 1024;
+// 文本/代码预览一次读取的上限。必须与 packages/services/src/file/fileService.ts 的
+// MAX_TEXT_READ_BYTES 一致：service 会把 length 硬截到它，UI 调大而 service 不调，读到的仍是旧上限。
+export const FILE_VIEWER_MAX_TEXT_BYTES = 512 * 1024;
 
 /**
  * 消息里的文件链接可能带行号（`Foo.java#L263`）；这里只表达「打开时定位到哪一行」。

@@ -6,10 +6,24 @@ import type {
 } from "@zcode/shared";
 import { cn } from "@/components/lib/utils.js";
 import { usePlatform } from "@/hooks/usePlatform.js";
+import { useBaseWorkspaceServices } from "@/hooks/useWorkspaceServices.js";
 import { useWebElementPicker } from "@/hooks/useWebElementPicker.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { logger } from "@/logger.js";
 import { BrowserToolbar } from "@/EmbeddedBrowserPaneParts.js";
+import { captureBrowserVisitPreview } from "@/browser-use/browserElementScreenshot.js";
+import { useBrowserPageExport } from "@/browser-use/useBrowserPageExport.js";
+import { useBrowserFileLiveReload } from "@/browser-use/useBrowserFileLiveReload.js";
+import { useLocalHtmlDesignMode } from "@/browser-use/useLocalHtmlDesignMode.js";
+import {
+  getBrowserVisitScopeKey,
+  readBrowserRecentVisits,
+  recordBrowserVisit,
+  removeBrowserRecentVisit,
+  updateBrowserVisitMetadata,
+  updateBrowserVisitPreview,
+  useBrowserRecentVisits,
+} from "@/store/browserRecentVisitsStore.js";
 import { BrowserViewportSurface } from "@/browser-use/BrowserViewportSurface.js";
 import { BrowserViewportToolbar } from "@/browser-use/BrowserViewportToolbar.js";
 import { useBrowserResizeOperationWarning } from "@/browser-use/useBrowserResizeOperationWarning.js";
@@ -122,6 +136,15 @@ export function UnifiedBrowserView({
   const platform = usePlatform();
   const { intl } = useZCodeIntl();
   const desktopZoomFactor = useDesktopZoomFactor();
+  const isHumanBrowser = onHumanViewportPreferenceChange !== undefined;
+  const effectiveWorkspaceKey = workspaceKey ?? (workspaceIdentity?.trim() || workspacePath);
+  const recentVisitsScopeKey = getBrowserVisitScopeKey({
+    workspaceKey: effectiveWorkspaceKey ?? "",
+    ...(remoteSessionId ? { remoteSessionId } : {}),
+  });
+  const recentVisits = useBrowserRecentVisits(recentVisitsScopeKey);
+  const { fileService: localFileService, fileWatcherService: localFileWatcherService } =
+    useBaseWorkspaceServices();
 
   const [addressValue, setAddressValue] = useState("");
   const [browserState, setBrowserState] = useState<BrowserState>(INITIAL_BROWSER_STATE);
@@ -224,6 +247,12 @@ export function UnifiedBrowserView({
     scopeFingerprint: string;
   } | null>(null);
   const wasResponsiveModeRef = useRef(false);
+  const committedVisitRef = useRef<{
+    scopeKey: string;
+    url: string;
+    lastVisitedAt: number;
+    webview: ElectronWebviewTag;
+  } | null>(null);
   // guest 销毁归因打点：线上主进程 UAF（EXC_BAD_ACCESS at
   // 0x10，DevToolsSession 在途通知访问已析构 client）发生前，main 日志只能看到
   // 「cdp still attached on destroyed guest」，无法区分 webview 节点是被谁卸载的：
@@ -432,11 +461,17 @@ export function UnifiedBrowserView({
       title,
     }));
     onPageMetadataChangeRef.current?.({ title: title || undefined });
+    updateBrowserVisitMetadata(
+      recentVisitsScopeKey,
+      committedVisitRef.current?.url ?? currentUrl,
+      committedVisitRef.current?.webview === target ? committedVisitRef.current.lastVisitedAt : NaN,
+      { title, faviconUrl: null },
+    );
     // 页面 url 不可信：仅用于展示与 tab 持久化，不参与任何执行路径。
     if (currentUrl !== DEFAULT_BROWSER_URL) {
       onUrlChangeRef.current?.(currentUrl);
     }
-  }, []);
+  }, [recentVisitsScopeKey]);
 
   // ---- webview 事件接线 + did-attach 上报 guestId ----
   useEffect(() => {
@@ -508,13 +543,40 @@ export function UnifiedBrowserView({
       syncBrowserState(webview);
     };
 
-    const handleNavigation = () => {
+    const handleNavigation = (event: ElectronWebviewNavigationEvent) => {
       syncBrowserState(webview);
+      if (event.isMainFrame === false) return;
+      const url = safeWebviewCall(() => webview.getURL(), "");
+      if (!recentVisitsScopeKey || !url || !/^(https?|file):/i.test(url)) return;
+      const previousVersion =
+        readBrowserRecentVisits(recentVisitsScopeKey).find((item) => item.url === url)
+          ?.lastVisitedAt ?? 0;
+      const lastVisitedAt = Math.max(Date.now(), previousVersion + 1);
+      committedVisitRef.current = {
+        scopeKey: recentVisitsScopeKey,
+        url,
+        lastVisitedAt,
+        webview,
+      };
+      recordBrowserVisit(recentVisitsScopeKey, {
+        url,
+        title: "",
+        faviconUrl: null,
+        lastVisitedAt,
+      });
     };
 
     const handleTitleUpdated = (event: ElectronWebviewTitleEvent) => {
       setBrowserState((prev) => ({ ...prev, title: event.title }));
       onPageMetadataChangeRef.current?.({ title: event.title || undefined });
+      updateBrowserVisitMetadata(
+        recentVisitsScopeKey,
+        committedVisitRef.current?.url ?? "",
+        committedVisitRef.current?.webview === webview
+          ? committedVisitRef.current.lastVisitedAt
+          : NaN,
+        { title: event.title, faviconUrl: null },
+      );
     };
 
     const handleDidFailLoad = (event: ElectronWebviewDidFailLoadEvent) => {
@@ -649,6 +711,7 @@ export function UnifiedBrowserView({
     isResidencyRestore,
     isSelected,
     platform,
+    recentVisitsScopeKey,
     reportBrowserGuest,
     setGuestZoomFactor,
     syncBrowserState,
@@ -968,6 +1031,14 @@ export function UnifiedBrowserView({
           onPageMetadataChangeRef.current?.({
             faviconUrl: event.favicons[0] ?? null,
           });
+          updateBrowserVisitMetadata(
+            recentVisitsScopeKey,
+            committedVisitRef.current?.url ?? "",
+            committedVisitRef.current?.webview === node
+              ? committedVisitRef.current.lastVisitedAt
+              : NaN,
+            { title: "", faviconUrl: event.favicons[0] ?? null },
+          );
         };
         // favicon 是可能只触发一次的 guest 事件；等 useEffect 才接线时，
         // 它可能已在 webview ref 提交与 effect 执行之间发出。ref 阶段同步监听可封住该窗口。
@@ -982,7 +1053,7 @@ export function UnifiedBrowserView({
       if (node) webviewTeardownProbeRef.current.hadWebview = true;
       setWebview(node);
     },
-    [logWebviewTeardown],
+    [logWebviewTeardown, recentVisitsScopeKey],
   );
 
   const handleRetryGuest = useCallback(() => {
@@ -995,6 +1066,81 @@ export function UnifiedBrowserView({
     if (!retryUrl) return;
     void openUrl(retryUrl, "toolbar");
   }, [browserState.currentUrl, openUrl]);
+
+  const pageExport = useBrowserPageExport({
+    currentUrl: browserState.currentUrl,
+    isReady: browserState.isReady && !browserState.errorMessage,
+    webview,
+  });
+  const design = useLocalHtmlDesignMode({
+    currentUrl: browserState.currentUrl,
+    enabled: isHumanBrowser,
+    fileService: localFileService,
+    webview,
+  });
+  useBrowserFileLiveReload({
+    currentUrl: browserState.currentUrl,
+    enabled: isHumanBrowser,
+    fileService: localFileService,
+    fileWatcherService: localFileWatcherService,
+    isOwnWrite: design.isOwnWrite,
+    isVisible,
+    webview,
+  });
+
+  useEffect(() => {
+    const capture = platform.captureBrowserGuestPage;
+    const url = browserState.currentUrl;
+    if (
+      !webview ||
+      !isVisible ||
+      browserState.isLoading ||
+      browserState.errorMessage ||
+      !browserState.isReady ||
+      !capture ||
+      !/^https?:/.test(url)
+    )
+      return;
+    const visit = committedVisitRef.current;
+    if (
+      !visit ||
+      visit.webview !== webview ||
+      visit.scopeKey !== recentVisitsScopeKey ||
+      visit.url !== url ||
+      readBrowserRecentVisits(recentVisitsScopeKey).find((item) => item.url === url)
+        ?.lastVisitedAt !== visit.lastVisitedAt
+    )
+      return;
+    let canceled = false;
+    void captureBrowserVisitPreview((request) => capture.call(platform, request), webview)
+      .then((data) => {
+        if (
+          !canceled &&
+          data &&
+          committedVisitRef.current === visit &&
+          safeWebviewCall(() => webview.getURL(), "") === url
+        ) {
+          updateBrowserVisitPreview(recentVisitsScopeKey, url, visit.lastVisitedAt, data);
+        }
+      })
+      .catch((error) =>
+        logger.debug("[browser-use] 最近访问预览采集失败", {
+          error: error instanceof Error ? error.message : String(error),
+        }),
+      );
+    return () => {
+      canceled = true;
+    };
+  }, [
+    browserState.currentUrl,
+    browserState.errorMessage,
+    browserState.isLoading,
+    browserState.isReady,
+    isVisible,
+    platform,
+    recentVisitsScopeKey,
+    webview,
+  ]);
 
   // 把 addressValue 草稿纳入空置态判断后，用户只要开始输入、尚未回车，
   // 就会提前隐藏空置态并裸露 webview。空置态只由已确认导航与加载/错误状态决定。
@@ -1036,6 +1182,15 @@ export function UnifiedBrowserView({
         onPickElement={handleTogglePicker}
         onReload={handleReload}
         onToggleResponsiveMode={handleToggleResponsiveMode}
+        canExport={pageExport.canExport}
+        onExportPng={pageExport.exportPng}
+        onExportPdf={pageExport.exportPdf}
+        canEditPage={design.canEditPage}
+        isEditingPage={design.isEditingPage}
+        onToggleEditPage={() => void design.toggleEditPage()}
+        canSavePage={design.isEditingPage && !design.pageSaving}
+        onSavePage={design.isEditingPage ? () => void design.savePage() : undefined}
+        isSavingPage={design.pageSaving}
         onSubmit={handleSubmit}
         isElementPickerActive={isWebElementPicking}
         isResponsiveMode={isResponsiveMode}
@@ -1056,6 +1211,9 @@ export function UnifiedBrowserView({
         isResidencyRestore={isResidencyRestore}
         formatMessage={intl.formatMessage}
         isEmptyBrowserState={isEmptyBrowserState}
+        recentVisits={recentVisits}
+        onOpenRecentVisit={(url) => void openUrl(url, "toolbar")}
+        onRemoveRecentVisit={(url) => removeBrowserRecentVisit(recentVisitsScopeKey, url)}
         isComposed={isVisible || shouldComposeSurface}
         isResponsiveMode={effectiveIsResponsiveMode}
         isViewportEmulated={

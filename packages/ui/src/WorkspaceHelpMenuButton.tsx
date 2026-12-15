@@ -3,7 +3,14 @@ import {
   TID_WORKSPACE_HELP_MENU_RESOURCE_MANAGER,
   TID_WORKSPACE_HELP_MENU_TRIGGER,
 } from "@zcode/shared";
-import { ActivityIcon, BookOpenIcon, CircleHelpIcon, InfoIcon, RefreshCwIcon } from "lucide-react";
+import {
+  ActivityIcon,
+  BookOpenIcon,
+  CircleHelpIcon,
+  CopyIcon,
+  InfoIcon,
+  RefreshCwIcon,
+} from "lucide-react";
 import { useRef } from "react";
 import { Badge } from "@/components/ui/badge.js";
 import { Button } from "@/components/ui/button.js";
@@ -20,6 +27,7 @@ import { useDesktopUpdateMenu } from "@/hooks/useDesktopUpdateMenu.js";
 import { usePlatform } from "@/hooks/usePlatform.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { createHelpMenuActionHandlers } from "@/lib/helpMenuActions.js";
+import { toast } from "@/components/ui/toast.js";
 
 export function WorkspaceHelpMenuButton({
   className,
@@ -48,6 +56,19 @@ export function WorkspaceHelpMenuButton({
 
   const handleShowAbout = () => {
     pendingAboutRef.current = true;
+  };
+
+  const handleCopyDeviceId = async () => {
+    try {
+      const deviceId = platform.getDeviceId();
+      if (!deviceId || typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
+        throw new Error("clipboard unavailable");
+      }
+      await navigator.clipboard.writeText(deviceId);
+      toast(intl.formatMessage({ id: "workspaceHeader.help.deviceMidCopied" }));
+    } catch {
+      toast(intl.formatMessage({ id: "workspaceHeader.help.deviceMidCopyFailed" }));
+    }
   };
 
   return (
@@ -99,6 +120,10 @@ export function WorkspaceHelpMenuButton({
             >
               <ActivityIcon className="size-4" />
               {intl.formatMessage({ id: "titleBar.menu.help.resourceManager" })}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void handleCopyDeviceId()}>
+              <CopyIcon className="size-4" />
+              {intl.formatMessage({ id: "workspaceHeader.help.copyDeviceMid" })}
             </DropdownMenuItem>
             {updateMenu.visible ? (
               <DropdownMenuItem

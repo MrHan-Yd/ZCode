@@ -268,6 +268,26 @@ export interface SaveFileResult {
   success: boolean;
 }
 
+/** guest 视口内的裁剪区域，全部是 guest CSS px；视口宽高用于换算实际帧的像素比例。 */
+export interface CaptureBrowserGuestPageClip {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  viewportWidth: number;
+  viewportHeight: number;
+}
+
+export interface CaptureBrowserGuestPageRequest {
+  webContentsId: number;
+  clip?: CaptureBrowserGuestPageClip;
+}
+
+export interface CaptureBrowserGuestPageResult {
+  success: boolean;
+  data?: ArrayBuffer;
+  error?: string;
+}
 export interface PrintPageToPdfResult {
   success: boolean;
   /** PDF 字节；success 时存在 */
@@ -471,6 +491,58 @@ export interface BindRemoteWorkspaceSessionContextRequest {
   workspaceIdentity?: string;
 }
 
+export type RendererCrashReason =
+  | "crashed"
+  | "oom"
+  | "killed"
+  | "launch-failed"
+  | "integrity-failure"
+  | "abnormal-exit"
+  | "unknown";
+
+/** 渲染进程异常退出后由 main 记录、重载后的 renderer 读取的恢复提示信息（纯瞬态事实，不是业务状态）。 */
+export interface RendererCrashInfo {
+  reason: RendererCrashReason;
+  exitCode?: number;
+  at: number;
+}
+
+export function normalizeRendererCrashReason(reason: unknown): RendererCrashReason {
+  switch (reason) {
+    case "crashed":
+    case "oom":
+    case "killed":
+    case "launch-failed":
+    case "integrity-failure":
+    case "abnormal-exit":
+      return reason;
+    default:
+      return "unknown";
+  }
+}
+
+export function isRecoverableRendererCrash(input: {
+  reason?: unknown;
+  exitCode?: unknown;
+}): boolean {
+  if (input.reason === "clean-exit") return false;
+  if (input.reason === "killed" && input.exitCode === 0) return false;
+  return true;
+}
+
+export function buildRendererCrashInfo(input: {
+  reason?: unknown;
+  exitCode?: unknown;
+  at?: number;
+}): RendererCrashInfo {
+  const exitCode = typeof input.exitCode === "number" ? input.exitCode : undefined;
+  return {
+    reason: normalizeRendererCrashReason(input.reason),
+    ...(exitCode !== undefined ? { exitCode } : {}),
+    at: input.at ?? Date.now(),
+  };
+}
+
 export const DesktopCommandIds = {
   NewTask: "newTask",
   OpenWorkspace: "openWorkspace",
@@ -487,6 +559,7 @@ export const DesktopCommandIds = {
   OpenChangelog: "openChangelog",
   CheckForUpdates: "checkForUpdates",
   RelaunchApp: "relaunchApp",
+  RestartAfterCrash: "restartAfterCrash",
   OpenFeedback: "openFeedback",
   OpenCommunity: "openCommunity",
   ExportLogs: "exportLogs",
@@ -542,6 +615,14 @@ export interface IPlatformService {
 
   /** 使用宿主原生另存为对话框写入文件；普通 Web 端不实现 */
   saveFile?(payload: SaveFileRequest): Promise<SaveFileResult>;
+
+  /**
+   * 在 main 进程截取内置浏览器 guest 当前可见视口为 PNG（renderer 侧 capturePage 会崩溃）。
+   * 仅 Desktop 实现。
+   */
+  captureBrowserGuestPage?(
+    payload: CaptureBrowserGuestPageRequest,
+  ): Promise<CaptureBrowserGuestPageResult>;
 
   /**
    * 用 Chromium 打印引擎把当前 webContents 的 print 媒体版面输出为 PDF（矢量文本）。
@@ -813,6 +894,8 @@ export interface IPlatformService {
 
   /** 注册 main 进程通过 deep link 直接打开本地工作区目录的回调，返回 disposer */
   onOpenWorkspacePath?(handler: (path: string) => void): () => void;
+  /** 注册系统「用 ZCode 打开」文件的回调，参数为本机文件路径列表；Web 端不实现。 */
+  onOpenAttachmentPaths?(handler: (paths: string[]) => void): () => void;
 
   /** 注册窗口全屏状态变化回调，返回 disposer */
   onWindowFullscreenChanged(handler: (isFullscreen: boolean) => void): () => void;
@@ -953,6 +1036,15 @@ export interface IPlatformService {
   /** 宿主系统语言；桌面端由 main 进程读取，Web 端可回退到 navigator.language。 */
   getSystemLocale?(): Promise<Locale>;
 
+  /** 读取当前窗口刚刚发生的渲染进程崩溃原因；重载后的恢复界面使用。Web 端不实现。 */
+  getRecoverableRendererCrash?(): Promise<RendererCrashInfo | null>;
+
+  /** 用户关闭/忽略恢复界面后清除 main 内存中的瞬态崩溃记录。 */
+  dismissRecoverableRendererCrash?(): Promise<void>;
+
+  /** 崩溃后紧急重启应用（跳过常规退出确认/清理等待，直接 relaunch）。 */
+  restartAppAfterCrash?(): Promise<void>;
+
   /** 注册更新完成后的版本说明，返回 disposer */
   onPostUpdateReleaseNotes(callback: (payload: PostUpdateReleaseNotesPayload) => void): () => void;
 
@@ -979,6 +1071,12 @@ export interface IPlatformService {
 
   /** 同步应用菜单语言，驱动 main 进程重建原生菜单 */
   setApplicationLocale(locale: Locale): Promise<void>;
+
+  /**
+   * 保存 Agent 回复语言（空串清除）；Main 写盘后推送给各窗口 Host。
+   * 只有桌面端实现：Web 远控不写本机设置，设置页按方法缺失显示本机提示。
+   */
+  setReplyLanguage?(language: string): Promise<void>;
 
   /** 同步桌面标题栏亮/暗色，驱动原生窗口控制按钮配色 */
   setTitleBarTheme(theme: DesktopTitleBarTheme): Promise<void>;

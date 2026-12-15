@@ -283,6 +283,7 @@ function identityOnlyOutcome(identity: OfficialMcpIdentitySnapshot): OfficialMcp
  */
 export async function resolveOfficialMcpCredentials(
   deps: OfficialMcpCredentialResolverDeps,
+  options: { planOptional?: boolean } = {},
 ): Promise<OfficialMcpCredentialOutcome> {
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const identity = await readIdentitySnapshot(deps);
@@ -305,7 +306,20 @@ export async function resolveOfficialMcpCredentials(
       selectedProvider.provider.access,
     );
     const selected = resolveSelectedPlan(selectedProvider.provider, accountAccess);
-    if (!selected.ok) return selected;
+    if (!selected.ok) {
+      if (!options.planOptional || selected.reason !== "official_auth_plan_required") {
+        return selected;
+      }
+      // 套餐可选（官方插件命令）：没有有效套餐时按只有登录身份处理，不拦截。
+      const latestIdentity = await readIdentitySnapshot(deps);
+      if (
+        !latestIdentity.ok ||
+        !isSameIdentitySnapshot(identity.snapshot, latestIdentity.snapshot)
+      ) {
+        continue;
+      }
+      return identityOnlyOutcome(identity.snapshot);
+    }
 
     // zcode JWT 是全局登录身份镜像；只校验 selectedKey 会把 ZAI JWT 与 BigModel key 拼到同一请求。
     if (identity.snapshot.activeProvider !== selected.plan.providerFamily) {
@@ -419,6 +433,7 @@ export function buildOfficialMcpAuthHeaders(
 /** host handler 透传的请求上下文；不参与凭证选择。 */
 interface OfficialMcpAuthHeadersRequestContext {
   mcpKey: string;
+  consumer?: "mcp-server" | "plugin-command";
   pluginId: string;
   targetOrigin: string;
   workspace: { workspaceIdentity?: string; workspaceKey: string; workspacePath: string };
@@ -440,25 +455,32 @@ export function createOfficialMcpAuthHeadersResolver(deps: OfficialMcpCredential
     request?: OfficialMcpAuthHeadersRequestContext,
   ): Promise<OfficialMcpAuthHeadersOutcome>;
 } {
-  let pending: Promise<OfficialMcpAuthHeadersOutcome> | null = null;
+  const pending = new Map<
+    "plan-required" | "plan-optional",
+    Promise<OfficialMcpAuthHeadersOutcome>
+  >();
 
   return {
-    // request 仅为契约对齐（host handler 已在此之前完成可信校验，见 zcodeAgentService）；
+    // request 只用来选解析模式（host handler 已在此之前完成可信校验，见 zcodeAgentService）；
     // 凭据是 host 全局状态，**不**按 plugin/mcpKey/workspace 分桶——分桶只会削弱 in-flight
-    // 去重而不增加隔离。参数保留是为了将来审计需要时不必再改接口。
-    resolveHeaders(_request?: OfficialMcpAuthHeadersRequestContext) {
-      if (pending) return pending;
+    // 去重而不增加隔离。
+    resolveHeaders(request?: OfficialMcpAuthHeadersRequestContext) {
+      const mode = request?.consumer === "plugin-command" ? "plan-optional" : "plan-required";
+      const existing = pending.get(mode);
+      if (existing) return existing;
       const inFlight = (async (): Promise<OfficialMcpAuthHeadersOutcome> => {
-        const outcome = await resolveOfficialMcpCredentials(deps);
+        const outcome = await resolveOfficialMcpCredentials(deps, {
+          planOptional: mode === "plan-optional",
+        });
         if (!outcome.ok) return { ok: false, reason: outcome.reason };
         return { ok: true, headers: buildOfficialMcpAuthHeaders(outcome.snapshot) };
       })();
-      pending = inFlight;
+      pending.set(mode, inFlight);
       // 用双 handler 的 then 而非 finally：finally 会派生一个同样 reject 的 promise，
       // 调用方只 await 了 inFlight，那个派生 promise 无人处理会变成 unhandled rejection。
       // 解析抛错也必须清空 slot，否则后续请求会永久复用失败的 Promise。
       const clear = (): void => {
-        if (pending === inFlight) pending = null;
+        if (pending.get(mode) === inFlight) pending.delete(mode);
       };
       inFlight.then(clear, clear);
       return inFlight;

@@ -14,6 +14,7 @@ import { isKnownRemoteResourcePackageId } from "./remoteResourcePackages.js";
 import { zcodeProviderSchema } from "./providers.js";
 import { zcodeAgentProviderSchema } from "./zcode-agent-policy.js";
 import { modelSelectionSchema } from "./model-selection.js";
+import { replyLanguageSchema } from "./validationAppSettings.js";
 import { providerProvisioningTriggerSchema } from "./provider-provisioning.js";
 import {
   zcodeMcpTelemetryEventSchema,
@@ -49,6 +50,8 @@ export {
   appSettingsSchema,
   localeSchema,
   postUpdateReleaseNotesPayloadSchema,
+  REPLY_LANGUAGE_MAX_LENGTH,
+  replyLanguageSchema,
 } from "./validationAppSettings.js";
 
 export function formatZodError(error: z.ZodError): string {
@@ -190,6 +193,8 @@ export const hostInitLocalMessageSchema = z.object({
   agentWarmupTargets: z.array(hostAgentWarmupTargetSchema).max(3).optional(),
   agentSpawnFallbackCwd: nonEmptyStringSchema.optional(),
   zcodeBuiltinProviderConfigFilePath: nonEmptyStringSchema,
+  /** spawn 时刻 Main 持有的 Agent 回复语言（null 为未设置）；后续变化由 reply-language-changed 推送。 */
+  replyLanguage: replyLanguageSchema.nullable().optional(),
   runtimeProcessEnvPatch: z
     .record(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/), z.string())
     .optional(),
@@ -468,6 +473,16 @@ export type HostResourceUsageSnapshotRequestMessage = z.infer<
   typeof hostResourceUsageSnapshotRequestMessageSchema
 >;
 
+export const hostReplyLanguageChangedMessageSchema = z
+  .object({
+    type: z.literal("reply-language-changed"),
+    replyLanguage: replyLanguageSchema.nullable(),
+  })
+  .strict();
+export type HostReplyLanguageChangedMessage = z.infer<
+  typeof hostReplyLanguageChangedMessageSchema
+>;
+
 export const hostIncomingMessageSchema = z.discriminatedUnion("type", [
   z
     .object({ type: z.literal("database-startup-control"), control: databaseStartupControlSchema })
@@ -502,6 +517,7 @@ export const hostIncomingMessageSchema = z.discriminatedUnion("type", [
   hostLocalMediaPreviewPathAuthorizeResultMessageSchema,
   hostCuaPipFocusChangedMessageSchema,
   hostProviderProvisioningExecuteMessageSchema,
+  hostReplyLanguageChangedMessageSchema,
 ]);
 
 export const hostRemoteWorkspaceConnectedResponseSchema = z

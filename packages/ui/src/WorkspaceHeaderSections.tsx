@@ -42,6 +42,7 @@ import type {
   WorkspaceHeaderTitleSectionProps,
 } from "@/WorkspaceHeaderSections/shared.js";
 import { applyTaskQueryCacheMutation } from "@/store/taskQueryCacheStore.js";
+import { offerTaskMembershipUndo } from "@/lib/taskActionUndo.js";
 import { useZCodeSessionStore } from "@/store/zcodeSessionStore.js";
 import { useRemotePinnedTaskStore } from "@/store/remotePinnedTaskStore.js";
 import { useRemoteTimelineTaskStore } from "@/store/remoteTimelineTaskStore.js";
@@ -98,7 +99,7 @@ export function WorkspaceHeaderTitleSection({
   reloadSessionDisabled,
   reloadSessionPending,
   workspaceHeaderState,
-  onRefreshGit: _onRefreshGit,
+  onRefreshGit,
   isMacDesktop: _isMacDesktop,
   isMacFullscreen: _isMacFullscreen,
   isWindowsDesktop: _isWindowsDesktop,
@@ -377,6 +378,15 @@ export function WorkspaceHeaderTitleSection({
           previousState: { pinned: isPinned, archived: false },
           nextState: { pinned: false, archived: true },
         });
+        offerTaskMembershipUndo({
+          target: {
+            task: meta,
+            taskService: services.zcodeTaskService,
+            formatMessage: (id) => intl.formatMessage({ id }),
+          },
+          previous: { pinned: isPinned, archived: false },
+          next: { pinned: false, archived: true },
+        });
       });
   };
 
@@ -432,6 +442,8 @@ export function WorkspaceHeaderTitleSection({
                       workspacePath={workspaceAbsPath}
                       workspaceIdentity={workspaceIdentity}
                       remoteSessionId={remoteSessionId}
+                      gitSummary={gitSummary}
+                      onRefreshGit={onRefreshGit}
                     />
                   ) : null}
                 </span>
@@ -618,6 +630,15 @@ export function WorkspaceHeaderTitleSection({
                         nextTask: meta,
                         previousState: { pinned: !isPinned, archived: false },
                         nextState: { pinned: !isPinned, archived: false },
+                      });
+                      offerTaskMembershipUndo({
+                        target: {
+                          task: meta,
+                          taskService: services.zcodeTaskService,
+                          formatMessage: (id) => intl.formatMessage({ id }),
+                        },
+                        previous: { pinned: isPinned, archived: false },
+                        next: { pinned: !isPinned, archived: false },
                       });
                     })
                     .catch(() => {

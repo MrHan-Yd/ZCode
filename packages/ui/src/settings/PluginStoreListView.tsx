@@ -18,7 +18,7 @@ import {
   groupItemsByCategory,
   isPublicStoreMarketplaceId,
   resolveItemDisplayName,
-  selectFeaturedItems,
+  selectVisibleFeaturedItems,
   sortInstalledStripItems,
   sortPersonalMarketplaceGroups,
   storeItemMatches,
@@ -44,6 +44,7 @@ export function PluginStoreListView({
   segment,
   onSegmentChange,
   onOpenManage,
+  recommendationsEnabled = false,
 }: {
   items: StorePluginItem[];
   order?: PluginStoreOrder | null;
@@ -55,6 +56,7 @@ export function PluginStoreListView({
   segment: PluginStoreSegment;
   onSegmentChange: (segment: PluginStoreSegment) => void;
   onOpenManage: () => void;
+  recommendationsEnabled?: boolean;
 }) {
   const { intl, locale } = useZCodeIntl();
   const isOfficeMode = useIsOfficeMode();
@@ -93,8 +95,8 @@ export function PluginStoreListView({
   }, [intl]);
 
   const featuredItems = useMemo(
-    () => selectFeaturedItems(publicItems, marketplaces),
-    [marketplaces, publicItems],
+    () => selectVisibleFeaturedItems(publicItems, marketplaces, recommendationsEnabled),
+    [marketplaces, publicItems, recommendationsEnabled],
   );
   const categoryGroups = useMemo(
     () => groupItemsByCategory(publicItems, locale, modeOrder),

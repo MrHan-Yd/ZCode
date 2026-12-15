@@ -15,6 +15,7 @@ import {
   Archive,
   Blocks,
   CalendarClock,
+  Bell,
   Clock3,
   Cloud,
   Folder,
@@ -84,6 +85,7 @@ import {
   type SidebarTaskOrganizeBy,
   type SidebarTaskSortBy,
 } from "@/lib/sidebarTaskPreferences.js";
+import { filterUnreadTasks } from "@/lib/taskListUnreadFilter.js";
 import {
   persistSidebarPurposeSectionPreferences,
   readSidebarPurposeSectionPreferences,
@@ -223,6 +225,8 @@ export const WorkspaceSidebar = memo(function WorkspaceSidebarComponent({
   workspacePath,
   workspaceRemoteSessionId,
   activePreviewPath,
+  gitSummary,
+  onRefreshGit,
   onSelectTask,
   onStartDraftInWorkspace,
   onOpenCodeViewer,
@@ -264,6 +268,8 @@ export const WorkspaceSidebar = memo(function WorkspaceSidebarComponent({
   workspacePath: string;
   workspaceRemoteSessionId?: string;
   activePreviewPath?: string | null;
+  gitSummary?: import("@zcode/shared").GitRepositorySummary;
+  onRefreshGit?: () => void;
   onSelectTask: (
     targetWorkspacePath: string,
     taskId: string,
@@ -391,6 +397,9 @@ export const WorkspaceSidebar = memo(function WorkspaceSidebarComponent({
   );
   const [taskSortBy, setTaskSortBy] = useState<TaskSortBy>(
     () => readSidebarTaskPreferences().sortBy,
+  );
+  const [unreadOnly, setUnreadOnly] = useState(
+    () => readSidebarTaskPreferences().unreadOnly,
   );
   const [purposeSectionPreferences, setPurposeSectionPreferences] = useState(
     readSidebarPurposeSectionPreferences,
@@ -551,8 +560,9 @@ export const WorkspaceSidebar = memo(function WorkspaceSidebarComponent({
     persistSidebarTaskPreferences({
       organizeBy: taskOrganizeBy,
       sortBy: taskSortBy,
+      unreadOnly,
     });
-  }, [taskOrganizeBy, taskSortBy]);
+  }, [taskOrganizeBy, taskSortBy, unreadOnly]);
   useEffect(() => {
     if (taskOrganizeBy === "project" || taskOrganizeBy === "chronological") {
       setWorkspaceTaskOrganizeBy(taskOrganizeBy);
@@ -641,6 +651,14 @@ export const WorkspaceSidebar = memo(function WorkspaceSidebarComponent({
       ),
     [workspaceTaskLists.groups],
   );
+  const unreadFilteredWorkspaceTaskItemsByKey = useMemo(() => {
+    if (!unreadOnly) return null;
+    const map = new Map<string, ZCodeTaskMeta[]>();
+    for (const [workspaceKey, group] of workspaceTaskGroupByKey) {
+      map.set(workspaceKey, filterUnreadTasks(group.items));
+    }
+    return map;
+  }, [unreadOnly, workspaceTaskGroupByKey]);
   const handleShowMoreWorkspaceTasks = useCallback((workspaceKey: string) => {
     setWorkspaceTaskVisibleLimitByKey((current) =>
       increaseWorkspaceTaskVisibleLimit(current, workspaceKey),
@@ -1193,6 +1211,20 @@ export const WorkspaceSidebar = memo(function WorkspaceSidebarComponent({
                 className="flex shrink-0 items-center"
               />
             ) : null}
+            <ControlHintTooltip title={intl.formatMessage({ id: "workspaceSidebar.onlyUnread" })}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="shrink-0 text-foreground-subtle hover:text-foreground data-[state=on]:bg-hover data-[state=on]:text-foreground"
+                data-state={unreadOnly ? "on" : "off"}
+                aria-pressed={unreadOnly}
+                aria-label={intl.formatMessage({ id: "workspaceSidebar.onlyUnread" })}
+                onClick={() => setUnreadOnly((current) => !current)}
+              >
+                <Bell className="size-3.5" />
+              </Button>
+            </ControlHintTooltip>
             <ControlHintTooltip title={archivedTasksActionLabel}>
               <Button
                 type="button"
@@ -1227,6 +1259,7 @@ export const WorkspaceSidebar = memo(function WorkspaceSidebarComponent({
       showWorkspaceViewOptions,
       taskSortBy,
       taskViewMode,
+      unreadOnly,
       toggleAllTaskGroupsPresentation,
       workspaceTaskViewValue,
     ],
@@ -1352,6 +1385,7 @@ export const WorkspaceSidebar = memo(function WorkspaceSidebarComponent({
                   activeWorkspaceIdentity={workspaceIdentity}
                   activeTaskId={activeTaskId}
                   taskSortBy={taskSortBy}
+                  unreadOnly={unreadOnly}
                   onSelectTask={handleTaskRowSelect}
                   onOpenFileTree={(target) => {
                     setFileTreeTarget(target);
@@ -1368,6 +1402,7 @@ export const WorkspaceSidebar = memo(function WorkspaceSidebarComponent({
                     activeWorkspaceIdentity={workspaceIdentity}
                     activeTaskId={activeTaskId}
                     sortBy={taskSortBy}
+                    unreadOnly={unreadOnly}
                     onSelectTask={onSelectTask}
                   />
                 ) : taskViewMode === "grouped" ? (
@@ -1376,6 +1411,7 @@ export const WorkspaceSidebar = memo(function WorkspaceSidebarComponent({
                     activeWorkspacePath={workspacePath}
                     activeWorkspaceIdentity={workspaceIdentity}
                     activeTaskId={activeTaskId}
+                    unreadOnly={unreadOnly}
                     onSelectTask={onSelectTask}
                     onCreateTask={onCreateTask}
                     onOpenFileTree={(target) => {
@@ -1397,6 +1433,7 @@ export const WorkspaceSidebar = memo(function WorkspaceSidebarComponent({
                     activeWorkspaceIdentity={workspaceIdentity}
                     activeTaskId={activeTaskId}
                     taskSortBy={taskSortBy}
+                    unreadOnly={unreadOnly}
                     onSelectTask={handleTaskRowSelect}
                   />
                 ) : (
@@ -1519,7 +1556,11 @@ export const WorkspaceSidebar = memo(function WorkspaceSidebarComponent({
                                             onSelectTask={onSelectTask}
                                             onStartDraftInWorkspace={onStartDraftInWorkspace}
                                             taskItems={
-                                              taskGroup?.items ?? EMPTY_WORKSPACE_TASK_ITEMS
+                                              unreadOnly
+                                                ? (unreadFilteredWorkspaceTaskItemsByKey?.get(
+                                                    workspaceKey,
+                                                  ) ?? EMPTY_WORKSPACE_TASK_ITEMS)
+                                                : (taskGroup?.items ?? EMPTY_WORKSPACE_TASK_ITEMS)
                                             }
                                             taskListLoading={taskLoading}
                                             taskListHasMore={taskGroup?.hasMore ?? false}
@@ -1660,6 +1701,8 @@ export const WorkspaceSidebar = memo(function WorkspaceSidebarComponent({
               temporaryExternalDirectory={fileTreeTarget.temporaryExternalDirectory}
               canOpenLocalFileManager={isDesktop}
               activePreviewPath={activePreviewPath}
+              gitSummary={gitSummary}
+              onRefreshGit={onRefreshGit}
               onClose={() => setIsFileTreeOpen(false)}
               onOpenBrowserUrl={isDesktop ? onOpenBrowserUrl : undefined}
               onOpenPreview={(source) => {

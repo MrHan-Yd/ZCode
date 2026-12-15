@@ -581,6 +581,7 @@ export type ZCodeAgentServiceEvent =
 export interface ZCodeAgentAppRuntimePreferences {
   askUserQuestionAutoResolutionEnabled: boolean;
   modelIoFullRetentionEnabled?: boolean;
+  pluginAutoRecommendationEnabled?: boolean;
 }
 
 export interface ZCodeAgentLocalRuntimeChildProcesses {

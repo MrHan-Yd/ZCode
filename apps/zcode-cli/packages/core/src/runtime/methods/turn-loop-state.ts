@@ -121,6 +121,8 @@ export interface RegularTurnLoopState {
   turnRequestState: TurnRequestState;
   /** 当前 turn 不向 provider 暴露的工具名；registry 仍保留，供执行边界做纵深校验。 */
   toolDisallowlist?: readonly string[];
+  /** 当前模型请求链已因重复回复重发次数；正常完成后清零。 */
+  repetitionLoopResendCount?: number;
   traceId: TraceId;
   turnAbortSignal: AbortSignal;
   turnId: TurnId;

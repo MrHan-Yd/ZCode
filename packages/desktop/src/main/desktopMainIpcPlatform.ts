@@ -54,7 +54,13 @@ import {
 import { createTempTextAttachment } from "./tempTextAttachment.js";
 import { registerDesktopSaveFileIpcHandler } from "./desktopSaveFile.js";
 import { registerDesktopPrintToPdfIpcHandler } from "./desktopPrintToPdf.js";
+import { registerDesktopCaptureBrowserGuestPageIpcHandler } from "./desktopCaptureBrowserGuestPage.js";
 import { registerCuaPipActiveSessionIpc } from "./desktopCuaPipIpc.js";
+import {
+  dismissRendererCrashInfo,
+  getRendererCrashInfo,
+  restartAppAfterCrash,
+} from "./desktopCrashRecovery.js";
 
 export function registerPlatformIpcHandlers(options: {
   fetchHelpConfig?: () => Promise<unknown>;
@@ -63,6 +69,8 @@ export function registerPlatformIpcHandlers(options: {
     warn: (...args: unknown[]) => void;
   };
   applyApplicationLocale: (locale: Locale) => Promise<void>;
+  /** 保存 Agent 回复语言（空串表示清除）；写盘并推送到各窗口 Host。 */
+  applyReplyLanguage: (language: string) => Promise<void>;
   resolveSystemLocale: () => Locale;
   focusWorkspaceInExistingWindow: (
     path: string,
@@ -134,6 +142,7 @@ export function registerPlatformIpcHandlers(options: {
 
   registerDesktopSaveFileIpcHandler(options.logger);
   registerDesktopPrintToPdfIpcHandler(options.logger);
+  registerDesktopCaptureBrowserGuestPageIpcHandler(options.logger);
 
   ipcMain.handle(
     PlatformChannels.CreateTempTextAttachment,
@@ -236,6 +245,12 @@ export function registerPlatformIpcHandlers(options: {
     }
 
     return options.applyApplicationLocale(result.data);
+  });
+
+  ipcMain.handle(PlatformChannels.SetReplyLanguage, (_event, language: unknown) => {
+    // 空串表示清除；长度由 applyReplyLanguage 按 schema 校验。非法值要让设置页收到失败并恢复原值。
+    if (typeof language !== "string") throw new Error("Invalid reply language");
+    return options.applyReplyLanguage(language);
   });
 
   ipcMain.handle(PlatformChannels.GetSystemLocale, () => options.resolveSystemLocale());
@@ -390,6 +405,15 @@ export function registerPlatformIpcHandlers(options: {
     (_event, request: string | ApplicationIconRequest) => getApplicationIcon(request),
   );
   ipcMain.handle(PlatformChannels.GetDeviceId, () => options.deviceMid);
+  ipcMain.handle(PlatformChannels.GetRecoverableRendererCrash, (event) =>
+    getRendererCrashInfo(event.sender.id),
+  );
+  ipcMain.handle(PlatformChannels.DismissRecoverableRendererCrash, (event) => {
+    dismissRendererCrashInfo(event.sender.id);
+  });
+  ipcMain.handle(PlatformChannels.RestartAppAfterCrash, () => {
+    restartAppAfterCrash(options.logger);
+  });
   ipcMain.handle(PlatformChannels.ExportLogs, () => exportLogs());
   ipcMain.handle(PlatformChannels.CaptureWindowScreenshot, async (event) => {
     const senderWindow = BrowserWindow.fromWebContents(event.sender);

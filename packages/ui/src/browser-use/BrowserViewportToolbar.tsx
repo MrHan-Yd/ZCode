@@ -1,7 +1,10 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
 import {
   BROWSER_VIEWPORT_LIMITS,
+  BROWSER_VIEWPORT_PRESETS,
   TID_BROWSER_RESPONSIVE_HEIGHT_INPUT,
+  TID_BROWSER_RESPONSIVE_PRESET_OPTION,
+  TID_BROWSER_RESPONSIVE_PRESET_SELECT,
   TID_BROWSER_RESPONSIVE_TOOLBAR,
   TID_BROWSER_RESPONSIVE_WIDTH_INPUT,
   TID_BROWSER_RESPONSIVE_ZOOM_OPTION,
@@ -37,6 +40,16 @@ function getViewportDimensionLimits(dimension: ViewportDimension): { max: number
   return dimension === "width"
     ? { max: BROWSER_VIEWPORT_LIMITS.maxWidth, min: BROWSER_VIEWPORT_LIMITS.minWidth }
     : { max: BROWSER_VIEWPORT_LIMITS.maxHeight, min: BROWSER_VIEWPORT_LIMITS.minHeight };
+}
+
+const CUSTOM_PRESET_VALUE = "custom";
+
+function matchViewportPreset(viewportSize: BrowserViewportSize): string {
+  return (
+    BROWSER_VIEWPORT_PRESETS.find(
+      (preset) => preset.width === viewportSize.width && preset.height === viewportSize.height,
+    )?.id ?? CUSTOM_PRESET_VALUE
+  );
 }
 
 export function BrowserViewportToolbar({
@@ -119,6 +132,14 @@ export function BrowserViewportToolbar({
     );
   };
 
+  const selectPreset = (value: string) => {
+    const preset = BROWSER_VIEWPORT_PRESETS.find((candidate) => candidate.id === value);
+    if (!preset) return;
+    setDraftInvalid("width", false);
+    setDraftInvalid("height", false);
+    onViewportSizeChange({ width: preset.width, height: preset.height });
+  };
+
   const handleDimensionKeyDown = (
     dimension: ViewportDimension,
     event: KeyboardEvent<HTMLInputElement>,
@@ -140,6 +161,31 @@ export function BrowserViewportToolbar({
       className="flex h-8 shrink-0 items-center justify-center gap-1 overflow-x-auto border-y border-border bg-background px-2"
       data-testid={TID_BROWSER_RESPONSIVE_TOOLBAR}
     >
+      <Select value={matchViewportPreset(viewportSize)} onValueChange={selectPreset}>
+        <SelectTrigger
+          aria-label={intl.formatMessage({ id: "browser.responsive.preset" })}
+          className="min-w-20 shrink-0 font-medium"
+          data-testid={TID_BROWSER_RESPONSIVE_PRESET_SELECT}
+          size="default"
+          variant="ghost"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent align="start" className="data-closed:animate-none!">
+          {BROWSER_VIEWPORT_PRESETS.map((preset) => (
+            <SelectItem
+              data-testid={`${TID_BROWSER_RESPONSIVE_PRESET_OPTION}-${preset.id}`}
+              key={preset.id}
+              value={preset.id}
+            >
+              {intl.formatMessage({ id: `browser.responsive.preset.${preset.id}` })}
+            </SelectItem>
+          ))}
+          <SelectItem className="hidden" disabled value={CUSTOM_PRESET_VALUE}>
+            {intl.formatMessage({ id: "browser.responsive.preset.custom" })}
+          </SelectItem>
+        </SelectContent>
+      </Select>
       {/* TooltipContent 通过 Portal 挂到 body；不可见 tab 的触发器处于 display:none，
           仍保持 open 会让浮层拿到 0×0 锚点并泄漏到窗口左上角。只在当前视图可见时展示。 */}
       <Tooltip open={isVisible && invalidDrafts.width}>

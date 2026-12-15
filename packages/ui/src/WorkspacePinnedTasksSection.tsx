@@ -16,6 +16,8 @@ import { TaskRenameDialog } from "@/TaskRenameDialog.js";
 import { useZCodeSessionStore } from "@/store/zcodeSessionStore.js";
 import type { WorkspaceTabState } from "@/store/tabStore.js";
 import { applyTaskQueryCacheMutation } from "@/store/taskQueryCacheStore.js";
+import { offerTaskMembershipUndo } from "@/lib/taskActionUndo.js";
+import { filterUnreadTasks } from "@/lib/taskListUnreadFilter.js";
 import { TaskListRemoteSyncHint } from "@/TaskListRemoteSyncHint.js";
 import { useRemotePinnedTaskStore } from "@/store/remotePinnedTaskStore.js";
 import { useRemoteTimelineTaskStore } from "@/store/remoteTimelineTaskStore.js";
@@ -49,6 +51,7 @@ export function WorkspacePinnedTasksSection({
   activeWorkspaceIdentity,
   activeTaskId,
   taskSortBy,
+  unreadOnly = false,
   onSelectTask,
   onOpenFileTree,
 }: {
@@ -57,6 +60,7 @@ export function WorkspacePinnedTasksSection({
   activeWorkspaceIdentity?: string;
   activeTaskId: string | null;
   taskSortBy: "created" | "updated";
+  unreadOnly?: boolean;
   onSelectTask: (
     targetWorkspacePath: string,
     taskId: string,
@@ -139,8 +143,12 @@ export function WorkspacePinnedTasksSection({
       compareZCodeTaskListItems(left, right, taskSortBy),
     );
   }, [localItems, remoteItems, taskSortBy]);
-  const items = showAllTasks ? sortedItems : sortedItems.slice(0, collapsedLimit);
-  const total = sortedItems.length;
+  const visibleSortedItems = useMemo(
+    () => (unreadOnly ? filterUnreadTasks(sortedItems) : sortedItems),
+    [sortedItems, unreadOnly],
+  );
+  const items = showAllTasks ? visibleSortedItems : visibleSortedItems.slice(0, collapsedLimit);
+  const total = visibleSortedItems.length;
   const syncingRemoteWorkspaces = workspaceTabs.some((tab) => {
     if (!tab.workspaceIdentity && !tab.remoteTarget && !tab.remoteSessionId) {
       return false;
@@ -238,6 +246,16 @@ export function WorkspacePinnedTasksSection({
             previousState: { pinned: true, archived: false },
             nextState: { pinned: false, archived: true },
           });
+          offerTaskMembershipUndo({
+            target: {
+              task: meta,
+              taskService: services.zcodeTaskService,
+              sortBy: taskSortByRef.current,
+              formatMessage: (id) => intlRef.current.formatMessage({ id }),
+            },
+            previous: { pinned: true, archived: false },
+            next: { pinned: false, archived: true },
+          });
         });
     },
     [getCurrentPinnedItemContext],
@@ -311,6 +329,16 @@ export function WorkspacePinnedTasksSection({
             nextTask: meta,
             previousState: { pinned, archived: false },
             nextState: { pinned, archived: false },
+          });
+          offerTaskMembershipUndo({
+            target: {
+              task: meta,
+              taskService: services.zcodeTaskService,
+              sortBy: taskSortByRef.current,
+              formatMessage: (id) => intlRef.current.formatMessage({ id }),
+            },
+            previous: { pinned: true, archived: false },
+            next: { pinned, archived: false },
           });
         })
         .catch(() => {
@@ -640,6 +668,16 @@ export function WorkspacePinnedTasksSection({
                     previousState: { pinned, archived: false },
                     nextState: { pinned, archived: false },
                   });
+                  offerTaskMembershipUndo({
+                    target: {
+                      task: meta,
+                      taskService: contextMenuServices.zcodeTaskService,
+                      sortBy: taskSortBy,
+                      formatMessage: (id) => intl.formatMessage({ id }),
+                    },
+                    previous: { pinned: true, archived: false },
+                    next: { pinned, archived: false },
+                  });
                 })
                 .catch(() => {
                   if (contextMenuItem.workspaceIdentity) {
@@ -702,6 +740,16 @@ export function WorkspacePinnedTasksSection({
                     nextTask: meta,
                     previousState: { pinned: true, archived: false },
                     nextState: { pinned: false, archived: true },
+                  });
+                  offerTaskMembershipUndo({
+                    target: {
+                      task: meta,
+                      taskService: contextMenuServices.zcodeTaskService,
+                      sortBy: taskSortBy,
+                      formatMessage: (id) => intl.formatMessage({ id }),
+                    },
+                    previous: { pinned: true, archived: false },
+                    next: { pinned: false, archived: true },
                   });
                 });
             }}

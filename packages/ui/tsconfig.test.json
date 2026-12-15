@@ -59,7 +59,10 @@
     "test/modelProviderApiFormat.test.ts",
     "test/modelProviderApiFormat.browser.test.ts",
     "test/fixtures/modelProviderGeminiFormatFixture.tsx",
-    "test/upstreamUiFixes.test.ts"
+    "test/upstreamUiFixes.test.ts",
+    "test/upstreamWorktreeAndProjects.test.ts",
+    "test/mcpSettingsShared.test.ts",
+    "test/pluginUpdateAll.test.ts"
   ],
   "references": [
     { "path": "../provider" },

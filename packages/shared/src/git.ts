@@ -393,3 +393,68 @@ export interface GitCheckpointRestoreResult {
   conflicts?: GitCheckpointConflict[];
   restoredPaths?: string[];
 }
+
+export type GitWorktreeErrorCode =
+  | "not-repository"
+  | "invalid-branch-name"
+  | "branch-already-exists"
+  | "target-exists"
+  | "worktree-not-found"
+  | "main-worktree"
+  | "worktree-dirty"
+  | "git-unavailable"
+  | "git-failed";
+
+export interface GitWorktreeError {
+  code: GitWorktreeErrorCode;
+  message: string;
+  detail?: string;
+}
+
+export interface GitWorktreeInfo {
+  /** worktree 绝对路径，用作新任务的 working directory / workspacePath。 */
+  path: string;
+  head: string | null;
+  branchName: string | null;
+  isMain: boolean;
+  isDetached: boolean;
+  isDirty: boolean;
+  isLocked: boolean;
+  isPrunable: boolean;
+  /** 目录已被手动删除或无法访问；可从列表清理残留。 */
+  isMissing: boolean;
+}
+
+export interface GitWorktreeListResult {
+  ok: boolean;
+  worktrees: GitWorktreeInfo[];
+  error?: GitWorktreeError;
+}
+
+export interface GitWorktreeCreateRequest extends GitRepositoryRequest {
+  /** 新 worktree 的本地分支名；缺省时按 name 生成唯一分支。 */
+  branchName?: string;
+  /** 起始提交/分支；缺省从当前 HEAD 检出。 */
+  startPoint?: string;
+  /** 用于目录名与默认分支名的可读名称。 */
+  name?: string;
+}
+
+export interface GitWorktreeCreateResult {
+  ok: boolean;
+  worktree?: GitWorktreeInfo;
+  error?: GitWorktreeError;
+}
+
+export interface GitWorktreeRemoveRequest extends GitRepositoryRequest {
+  worktreePath: string;
+  /** 确认丢弃未提交改动时传入 true。 */
+  force?: boolean;
+}
+
+export interface GitWorktreeRemoveResult {
+  ok: boolean;
+  error?: GitWorktreeError;
+}
+
+export interface GitWorktreePruneRequest extends GitRepositoryRequest {}

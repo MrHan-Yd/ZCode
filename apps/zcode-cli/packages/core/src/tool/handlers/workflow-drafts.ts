@@ -77,6 +77,8 @@ export async function writeWorkflowDraft(
   if (input.cwd === undefined || input.cwd === "") return undefined;
   try {
     const dir = path.join(input.cwd, WORKFLOW_DRAFTS_DIR);
+    // 4.2.1 修复：新建项目/任务时 `.zcode/workflow-drafts` 可能尚不存在；
+    // 必须先递归创建草稿目录，再写 .gitignore 与草稿文件，否则首次内联提交会因 ENOENT 失败。
     await mkdir(dir, { recursive: true });
     await writeDraftGitignore(dir);
     const slug = workflowDraftSlug(input.name);

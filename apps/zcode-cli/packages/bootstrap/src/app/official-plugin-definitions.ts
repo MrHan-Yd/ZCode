@@ -86,6 +86,48 @@ const OFFICIAL_ZCODE_GUIDE_REQUIRED_SEED_PATHS = [
   "skills/dynamic-workflows/patterns.md",
 ] as const;
 
+// design 是纯内容型插件（技能 + 设计资源 + SessionStart hook，无 MCP），
+// 技能正文按需读取 references/ 与 scripts/；缺任一项都会 seed 出无法触发的残缺插件。
+export const OFFICIAL_DESIGN_REQUIRED_SEED_PATHS = [
+  "skills/design/SKILL.md",
+  "skills/design/references/app.md",
+  "skills/design/references/catalog.md",
+  "skills/design/references/check.md",
+  "skills/design/references/create.md",
+  "skills/design/references/deck.md",
+  "skills/design/references/design-system.md",
+  "skills/design/references/image.md",
+  "skills/design/references/interact.md",
+  "skills/design/references/motion.md",
+  "skills/design/references/page.md",
+  "skills/design/references/redesign.md",
+  "skills/design/scripts/adapt-canvas.mjs",
+  "skills/design/scripts/audit-page.js",
+  "skills/design/scripts/audit.mjs",
+  "skills/design/scripts/design-lint.mjs",
+  "skills/design/scripts/design-tokens.mjs",
+  "skills/design/scripts/import-design-system.mjs",
+  "skills/design/scripts/probe.js",
+  "hooks/hooks.json",
+  "hooks/run-hook.cmd",
+  "hooks/design-rules",
+] as const;
+
+// ZCode Sites：Skill/CLI 部署与站点管理 + 「sites」官方鉴权 MCP server（为面板/资源提供访问统计）。
+export const OFFICIAL_ZCODE_SITE_REQUIRED_SEED_PATHS = [
+  "commands/site-deploy.md",
+  "skills/site-deploy/scripts/zcode-site.mjs",
+  "skills/site-deploy/scripts/stage.mjs",
+  "skills/site-deploy/scripts/errors.mjs",
+  "skills/site-deploy/SKILL.md",
+  "skills/site-deploy/templates/static.sh",
+  "skills/site-deploy/templates/static-server.mjs",
+  "skills/site-deploy/templates/node.sh",
+  "skills/site-deploy/templates/python.sh",
+  "dist/server.mjs",
+  "dist/ui/panel.html",
+] as const;
+
 export const OFFICIAL_PLUGIN_DEFINITIONS: readonly OfficialPluginDefinition[] = [
   {
     // 无 listing：宿主不进市场、不对用户露出。它必须始终可用，因为 node_repl 的注册门禁
@@ -322,6 +364,58 @@ export const OFFICIAL_PLUGIN_DEFINITIONS: readonly OfficialPluginDefinition[] = 
       "../../../zcode-guide-plugin",
     ],
     version: "0.2.0",
+  },
+  {
+    // 设计工作流（HTML 设计稿、交互原型、HTML 演示稿）。纯内容型，默认关闭；用户可启用、可停用、不可卸载。
+    listing: {
+      author: ZAI_AUTHOR,
+      category: "productivity",
+      displayName: "Design",
+      displayName_i18n: { "zh-CN": "设计" },
+      description_i18n: {
+        "zh-CN": "做网页设计稿、原型和演示稿；桌面端本地工作区可在内置浏览器里点选修改。",
+      },
+      examplePrompts: ["Design a landing page for a budgeting app", "Build an 8-page HTML deck"],
+      examplePrompts_i18n: {
+        "zh-CN": ["给记账 App 设计一个落地页", "做一份 8 页的 HTML 演示稿"],
+      },
+    },
+    name: "design",
+    requiredSeedPaths: OFFICIAL_DESIGN_REQUIRED_SEED_PATHS,
+    rootCandidates: [
+      "packages/design-plugin",
+      "../design-plugin",
+      "../../design-plugin",
+      "../../../design-plugin",
+    ],
+    version: "0.8.0",
+  },
+  {
+    // ZCode Sites：Skill 把项目打包成部署 stage，zcode-site CLI 上传发布并查询访问统计；
+    // commands/ 提供 /site-* 斜杠命令，MCP server 提供站点/分析资源（官方鉴权注入身份）。
+    // 本地 fork 没有官方 UI plugin host，面板页面为静态占位，交互面板不可用。
+    defaultEnabled: true,
+    name: "zcode-site",
+    listing: {
+      author: ZAI_AUTHOR,
+      category: "productivity",
+      displayName: "ZCode Sites",
+      displayName_i18n: { "zh-CN": "ZCode Sites" },
+      description_i18n: {
+        "zh-CN": "把 Web 项目发布为站点、查看部署日志、访问统计和用量。",
+      },
+      examplePrompts: ["Deploy this project as a website"],
+      examplePrompts_i18n: { "zh-CN": ["把这个项目部署成网站"] },
+      icon: `${OFFICIAL_PLUGIN_ASSETS_BASE_URL}/zcode-site/icon.png`,
+    },
+    rootCandidates: [
+      "packages/zcode-site-plugin",
+      "../zcode-site-plugin",
+      "../../zcode-site-plugin",
+      "../../../zcode-site-plugin",
+    ],
+    requiredSeedPaths: OFFICIAL_ZCODE_SITE_REQUIRED_SEED_PATHS,
+    version: "0.5.1",
   },
   {
     // 产品决策：电脑控制回退为默认关闭，需用户在设置页显式开启。

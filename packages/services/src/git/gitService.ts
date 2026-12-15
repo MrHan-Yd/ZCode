@@ -19,6 +19,11 @@ import {
   type GitStatusEntry,
   type GitStatusSnapshot,
 } from "./repo/gitCliRepo.js";
+import { createGitCommandProvider } from "./providers/gitCommandProvider.js";
+import {
+  createGitWorktreeRepo,
+  type GitWorktreeRepo,
+} from "./worktrees/gitWorktreeRepo.js";
 
 function toAbsolutePath(repoRoot: string, repoRelativePath: string): string {
   return resolve(repoRoot, ...normalizeGitPath(repoRelativePath).split("/"));
@@ -168,9 +173,13 @@ function getCommitMessageDiffQueries(
 
 export function createGitService(options?: {
   repo?: GitCliRepo;
+  worktreeRepo?: GitWorktreeRepo;
   commitMessageGenerator?: GitCommitMessageGenerator;
 }): IGitService {
   const repo = options?.repo ?? createGitCliRepo();
+  const worktreeRepo =
+    options?.worktreeRepo ??
+    createGitWorktreeRepo({ commandProvider: createGitCommandProvider() });
 
   return {
     async getRepositorySummary(params) {
@@ -377,6 +386,22 @@ export function createGitService(options?: {
         stagedChanges: getChangesForSource(status, "staged"),
         branchComparison,
       };
+    },
+
+    async listWorktrees(params) {
+      return await worktreeRepo.listWorktrees(params);
+    },
+
+    async createWorktree(params) {
+      return await worktreeRepo.createWorktree(params);
+    },
+
+    async removeWorktree(params) {
+      return await worktreeRepo.removeWorktree(params);
+    },
+
+    async pruneWorktrees(params) {
+      return await worktreeRepo.pruneWorktrees(params);
     },
   };
 }

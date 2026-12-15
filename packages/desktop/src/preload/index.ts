@@ -69,6 +69,8 @@ import type {
   SaveFileRequest,
   SaveFileResult,
   PrintPageToPdfResult,
+  CaptureBrowserGuestPageRequest,
+  CaptureBrowserGuestPageResult,
   SSHConfigAliasOption,
   RemoteConnectionRuntimeLog,
   WindowControlsOverlayMetrics,
@@ -106,6 +108,8 @@ const updateReadyCallbacks = new Set<(version: string) => void>();
 const updateStateCallbacks = new Set<(payload: UpdateStatePayload) => void>();
 const postUpdateReleaseNotesCallbacks = new Set<(payload: PostUpdateReleaseNotesPayload) => void>();
 const openWorkspacePathCallbacks = new Set<(path: string) => void>();
+const openAttachmentPathsCallbacks = new Set<(paths: string[]) => void>();
+const pendingOpenAttachmentPaths: string[][] = [];
 let latestReadyUpdateVersion: string | null = null;
 let latestUpdateState: UpdateStatePayload | null = null;
 let latestPostUpdateReleaseNotes: PostUpdateReleaseNotesPayload | null = null;
@@ -198,6 +202,15 @@ ipcRenderer.on(PlatformChannels.OpenWorkspacePath, (_event: unknown, path: strin
   for (const callback of openWorkspacePathCallbacks) {
     callback(path);
   }
+});
+
+ipcRenderer.on(PlatformChannels.OpenAttachmentPaths, (_event: unknown, paths: string[]) => {
+  if (!Array.isArray(paths) || paths.length === 0) return;
+  if (openAttachmentPathsCallbacks.size === 0) {
+    pendingOpenAttachmentPaths.push(paths);
+    return;
+  }
+  for (const callback of openAttachmentPathsCallbacks) callback(paths);
 });
 
 ipcRenderer.on(PlatformChannels.ShareImport, (_event: unknown, payload: { shareCode: string }) => {
@@ -304,6 +317,10 @@ contextBridge.exposeInMainWorld("zcode", {
   /** 将当前页面的 print 媒体版面导出为 PDF（Chromium 打印引擎，矢量文本） */
   printPageToPdf: (): Promise<PrintPageToPdfResult> =>
     ipcRenderer.invoke(PlatformChannels.PrintToPdf),
+  captureBrowserGuestPage: (
+    payload: CaptureBrowserGuestPageRequest,
+  ): Promise<CaptureBrowserGuestPageResult> =>
+    ipcRenderer.invoke(PlatformChannels.CaptureBrowserGuestPage, payload),
   /** 从系统拖拽/文件输入得到的 Web File 解析真实本地路径 */
   getPathForFile: (file: File): string | null => {
     // Electron 32 起移除了非标准 File.path，renderer 不能再直接从拖拽 File 上取路径。
@@ -516,6 +533,15 @@ contextBridge.exposeInMainWorld("zcode", {
       }
     }
     return () => openWorkspacePathCallbacks.delete(callback);
+  },
+  /** 注册系统「用 ZCode 打开」文件的回调，返回 disposer */
+  onOpenAttachmentPaths: (callback: (paths: string[]) => void): (() => void) => {
+    openAttachmentPathsCallbacks.add(callback);
+    while (pendingOpenAttachmentPaths.length > 0) {
+      const paths = pendingOpenAttachmentPaths.shift();
+      if (paths) callback(paths);
+    }
+    return () => openAttachmentPathsCallbacks.delete(callback);
   },
   onOpenAboutDialog: aboutDialogBridge.subscribe,
   onOpenFeedbackDialog: (callback: () => void): (() => void) => {
@@ -820,9 +846,18 @@ contextBridge.exposeInMainWorld("zcode", {
   /** 执行桌面窗口级命令 */
   executeDesktopCommand: (command: DesktopCommandId) =>
     ipcRenderer.invoke(PlatformChannels.ExecuteDesktopCommand, command),
+  getRecoverableRendererCrash: (): Promise<import("@zcode/shared").RendererCrashInfo | null> =>
+    ipcRenderer.invoke(PlatformChannels.GetRecoverableRendererCrash),
+  dismissRecoverableRendererCrash: (): Promise<void> =>
+    ipcRenderer.invoke(PlatformChannels.DismissRecoverableRendererCrash),
+  restartAppAfterCrash: (): Promise<void> =>
+    ipcRenderer.invoke(PlatformChannels.RestartAppAfterCrash),
   /** 同步应用菜单语言 */
   setApplicationLocale: (locale: Locale) =>
     ipcRenderer.invoke(PlatformChannels.SetApplicationLocale, locale),
+  /** 保存 Agent 回复语言（空串清除） */
+  setReplyLanguage: (language: string) =>
+    ipcRenderer.invoke(PlatformChannels.SetReplyLanguage, language),
   /** 读取宿主系统语言 */
   getSystemLocale: (): Promise<Locale> => ipcRenderer.invoke(PlatformChannels.GetSystemLocale),
   /** 同步标题栏亮暗色 */

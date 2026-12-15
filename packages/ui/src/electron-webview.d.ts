@@ -75,6 +75,10 @@ declare global {
     reload(): void;
     openDevTools(): void;
     setZoomFactor(factor: number): void;
+    printToPDF(options: {
+      printBackground?: boolean;
+      preferCSSPageSize?: boolean;
+    }): Promise<Uint8Array>;
     addEventListener(
       type: ElectronWebviewSimpleEventName,
       listener: (event: Event) => void,

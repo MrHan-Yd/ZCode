@@ -6,6 +6,7 @@ import type { ProviderFamilyConnectionSelectionSettings } from "./provider-famil
 import type { ZCodeProvider } from "./zcode-task-types-core.js";
 import type { WorkspacePurpose } from "./workspacePurpose.js";
 import type { EmbeddedBrowserViewportPreference } from "./browser-use/command-metadata.js";
+import type { BrowserUseDefaultBrowser } from "./browser-use/backend.js";
 
 // ── Domain types ──
 
@@ -267,6 +268,8 @@ export interface AppSettings {
   embeddedBrowserAllowInsecureCertificates?: boolean;
   /** 人类用户主动打开 Browser tab 时的一次性显示偏好；Agent Browser Use 不读写。 */
   embeddedBrowserViewportPreference?: EmbeddedBrowserViewportPreference;
+  /** 用户没在对话里指定浏览器时，Browser Use 默认用内置浏览器还是用户的 Chrome / Edge。只存本机。 */
+  browserUseDefaultBrowser?: BrowserUseDefaultBrowser;
   /**
    * 用户已在设置页关闭输入框的「电脑操作」按钮（内部 hidden 态）。
    * 取 hidden 语义而非 visible：undefined 即默认显示，老用户无需数据迁移。
@@ -312,6 +315,8 @@ export interface AppSettings {
   askUserQuestionAutoResolutionEnabled?: boolean;
   /** 是否完整保留 Model I/O；开启后不轮转、不限额重置、不压缩或裁剪，鉴权信息仍会脱敏。 */
   modelIoFullRetentionEnabled?: boolean;
+  /** 默认关闭，控制插件推荐展示；设置页手动安装保持可用。 */
+  pluginAutoRecommendationEnabled?: boolean;
   /**
    * 生成 Git 提交消息使用的固定模型；null 或缺省表示跟随当前会话模型。
    * 用 null 而不是 undefined 表达「清除覆盖」：RPC 传输会吞掉 undefined。
@@ -329,6 +334,8 @@ export interface AppSettings {
   nativeSearchEnhancementsEnabled?: boolean;
   /** 新建或冷恢复 Session 是否启用 Memory；默认关闭。 */
   memoryEnabled?: boolean;
+  /** Agent 回复语言（自由文本，未设置时跟随对话语言）；只由 Main 写入，见 docs/i18n/agent-reply-language.md。 */
+  replyLanguage?: string;
   onboardingOccupation?:
     | "office"
     | "developer"

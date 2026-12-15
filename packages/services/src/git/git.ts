@@ -29,6 +29,13 @@ import type {
   GitWorkspaceRepositoryInfo,
   GitFileChange,
   GitSwitchBranchRequest,
+  GitWorktreeCreateRequest,
+  GitWorktreeCreateResult,
+  GitWorktreeError,
+  GitWorktreeListResult,
+  GitWorktreePruneRequest,
+  GitWorktreeRemoveRequest,
+  GitWorktreeRemoveResult,
 } from "@zcode/shared";
 import { ServiceChannels } from "@zcode/shared";
 import { createServiceDescriptor } from "../descriptors.js";
@@ -58,6 +65,10 @@ export interface IGitService {
   pull(params: GitPullRequest): Promise<GitPullResult>;
   getIdentity(params: GitRepositoryRequest): Promise<GitIdentity>;
   refresh(params: GitRefreshRequest): Promise<GitRefreshResult>;
+  listWorktrees(params: GitRepositoryRequest): Promise<GitWorktreeListResult>;
+  createWorktree(params: GitWorktreeCreateRequest): Promise<GitWorktreeCreateResult>;
+  removeWorktree(params: GitWorktreeRemoveRequest): Promise<GitWorktreeRemoveResult>;
+  pruneWorktrees(params: GitWorktreePruneRequest): Promise<{ ok: boolean; error?: GitWorktreeError }>;
 }
 
 export const IGitService = createServiceDescriptor<IGitService>(ServiceChannels.Git);

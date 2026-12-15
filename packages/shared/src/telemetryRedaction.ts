@@ -13,6 +13,7 @@ import { decodeCustomModelValue } from "./custom-model-value.js";
 import { migrateLegacyModelProviderId } from "./legacy-model-provider-identity.js";
 import { isBuiltinModelProviderId } from "./model-provider-types.js";
 import { OFFICIAL_GLM_MODEL_IDS } from "./official-glm-model-id.js";
+import { truncateUtf16Safe } from "./utf8.js";
 
 /** 单字段默认上限；ARMS 单字段过长会被截断或拒绝，主动截断保证关键头部一定上得去。 */
 export const TELEMETRY_TEXT_MAX_LENGTH = 2_048;
@@ -42,8 +43,7 @@ export function redactTelemetryText(
   }
 
   const maxLength = options.maxLength ?? TELEMETRY_TEXT_MAX_LENGTH;
-  const redacted = value
-    .slice(0, TELEMETRY_TEXT_SCAN_LIMIT)
+  const redacted = truncateUtf16Safe(value, TELEMETRY_TEXT_SCAN_LIMIT)
     .replace(/\bhttps?:\/\/[^\s"'<>]+/giu, (match) => redactTelemetryUrl(match))
     .replace(
       /(\bauthorization\b["']?\s*[:=])\s*(?:(?:Bearer|Basic)\s+)?[^\s,"'};]+/giu,
@@ -74,7 +74,8 @@ export function redactTelemetryText(
     .replace(/\s+/gu, " ")
     .trim();
 
-  return redacted.slice(0, maxLength);
+  // 4.2.1 修复：按 UTF-16 单元截断可能切在 emoji/生僻字代理对中间，上报文本出现半字符乱码。
+  return truncateUtf16Safe(redacted, maxLength);
 }
 
 /**
@@ -137,7 +138,7 @@ function redactTelemetryRouteSegment(segment: string): string {
   ) {
     return "{segment}";
   }
-  return segment.slice(0, TELEMETRY_ROUTE_SEGMENT_MAX_LENGTH);
+  return truncateUtf16Safe(segment, TELEMETRY_ROUTE_SEGMENT_MAX_LENGTH);
 }
 
 /** 官方 GLM 名单之外的历史内置模型；仍是 ZCode 自己发布的稳定 ID，不是用户命名。 */

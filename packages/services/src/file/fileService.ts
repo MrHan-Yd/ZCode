@@ -1,6 +1,6 @@
 /* eslint-disable max-lines */
 import type { Dirent } from "node:fs";
-import { mkdir, open, readFile, readdir, realpath, stat } from "node:fs/promises";
+import { mkdir, open, readFile, readdir, realpath, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { extname, join, relative, sep } from "node:path";
 import type {
@@ -10,7 +10,12 @@ import type {
   FileTextSlice,
   WorkspaceFileEntry,
 } from "@zcode/shared";
-import { getMediaPreviewFormat } from "@zcode/shared";
+import {
+  getIncompleteUtf8TailLength,
+  getLeadingUtf8ContinuationLength,
+  getMediaPreviewFormat,
+  trimIncompleteUtf8Tail,
+} from "@zcode/shared";
 import { packWorkspaceFileEntries } from "@zcode/shared/workspaceFileEntriesCodec";
 import type { IFileService, WorkspaceFileSearchParams } from "./file.js";
 import { WORKSPACE_FILE_SEARCH_DISPLAY_CAP } from "@zcode/shared/workspaceFileSearch";
@@ -30,7 +35,11 @@ import {
 import { createServiceLogger } from "../logger/serviceLogger.js";
 import { getConversationWorkspaceDir } from "../paths.js";
 const DEFAULT_TEXT_READ_BYTES = 128 * 1024;
-const MAX_TEXT_READ_BYTES = 256 * 1024;
+// 文本读取的硬上限，本地与远程 Source Server 共用。必须与 UI 的 FILE_VIEWER_MAX_TEXT_BYTES
+// （packages/ui/src/lib/codeViewer.ts）一致，否则预览拿不到 UI 期望的长度。
+const MAX_TEXT_READ_BYTES = 512 * 1024;
+const DESIGN_SOURCE_EXTENSIONS = new Set([".html", ".htm"]);
+const DESIGN_SOURCE_MAX_BYTES = 4 * 1024 * 1024;
 const DEFAULT_MEDIA_PREVIEW_BYTES = 4 * 1024 * 1024;
 const MAX_MEDIA_PREVIEW_BYTES = 8 * 1024 * 1024;
 const DEFAULT_BINARY_READ_BYTES = 256 * 1024;
@@ -245,6 +254,35 @@ function readDirectoryEntries(path: string): Promise<Dirent[]> {
     inFlightDirectoryReads.set(path, read);
   }
   return read.entries;
+}
+
+const designSourceLocks = new Map<string, Promise<unknown>>();
+
+function withDesignSourceLock<T>(path: string, task: () => Promise<T>): Promise<T> {
+  const previous = designSourceLocks.get(path) ?? Promise.resolve();
+  const next = previous.catch(() => undefined).then(task);
+  designSourceLocks.set(path, next);
+  void next.finally(() => {
+    if (designSourceLocks.get(path) === next) designSourceLocks.delete(path);
+  });
+  return next;
+}
+
+async function readDesignSource(path: string): Promise<string> {
+  if (!DESIGN_SOURCE_EXTENSIONS.has(extname(path).toLowerCase())) {
+    throw new Error(`Design source must be an HTML file: ${path}`);
+  }
+  const fileStat = await stat(path);
+  if (!fileStat.isFile() || fileStat.size > DESIGN_SOURCE_MAX_BYTES) {
+    throw new Error(`Design source is not a readable HTML file: ${path}`);
+  }
+  // 严格 UTF-8 解码：不能无损往返的文件直接报错，避免写回把非 ASCII 字符替换成 U+FFFD。
+  const bytes = await readFile(path);
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    throw new Error(`Design source is not valid UTF-8: ${path}`);
+  }
 }
 
 export function createFileService(options: CreateFileServiceOptions = {}): IFileService {
@@ -530,10 +568,32 @@ export function createFileService(options: CreateFileServiceOptions = {}): IFile
       const handle = await open(params.path, "r");
       try {
         const buffer = Buffer.allocUnsafe(readLength);
-        const { bytesRead } = await handle.read(buffer, 0, readLength, offset);
-        const chunk = buffer.subarray(0, bytesRead);
+        const firstRead = await handle.read(buffer, 0, readLength, offset);
+        let bytesRead = firstRead.bytesRead;
+        let chunk: Buffer = buffer.subarray(0, bytesRead);
+        // 4.2.1 修复：按字节上限读取会把中文字符（UTF-8 多字节）切在中间，直接 toString 产生 U+FFFD 乱码。
+        // 若尾部恰好落在不完整 UTF-8 序列上，向后最多补读 3 个字节补全该字符（仍在文件内），
+        // 这样返回值停在字符边界，调用方按 offset + bytesRead 续读也不会丢字。
+        if (!isProbablyBinary(chunk)) {
+          for (let attempt = 0; attempt < 3; attempt += 1) {
+            if (getIncompleteUtf8TailLength(chunk) === 0) break;
+            if (offset + bytesRead >= fileStat.size) break;
+            const extra = Buffer.allocUnsafe(1);
+            const extraRead = await handle.read(extra, 0, 1, offset + bytesRead);
+            if (extraRead.bytesRead === 0) break;
+            chunk = Buffer.concat([chunk, extra.subarray(0, extraRead.bytesRead)]);
+            bytesRead += extraRead.bytesRead;
+          }
+          // 跳过 offset 落在字符中间时开头的续字节，避免把前一个字符的后半段解成乱码。
+          const leadingContinuationBytes = getLeadingUtf8ContinuationLength(chunk);
+          if (leadingContinuationBytes > 0) {
+            chunk = chunk.subarray(leadingContinuationBytes);
+          }
+          // 文件本身在末尾就是不完整序列（或读不到补全字节）时，裁掉残片避免输出 U+FFFD。
+          chunk = trimIncompleteUtf8Tail(chunk);
+        }
         const isBinary = isProbablyBinary(chunk);
-        // 性能说明：文本读取始终受 256KB 硬上限约束，调用方可据 truncated 决定是否展示，
+        // 性能说明：文本读取始终受 MAX_TEXT_READ_BYTES 硬上限约束，调用方可据 truncated 决定是否展示，
         // 避免大文件或远程文件一次性 readFile 把 utility process 和 renderer 一起拖慢。
         return {
           path: params.path,
@@ -671,6 +731,22 @@ export function createFileService(options: CreateFileServiceOptions = {}): IFile
       content: string;
     }): Promise<void> {
       await writeWorkspaceFileSearchIgnore(params.rootPath, params.content);
+    },
+    async readDesignSourceFile(params: { path: string }): Promise<{ content: string }> {
+      return { content: await readDesignSource(params.path) };
+    },
+    async writeDesignSourceFile(params: {
+      path: string;
+      expectedContent: string;
+      content: string;
+    }): Promise<{ written: boolean }> {
+      return withDesignSourceLock(params.path, async () => {
+        if ((await readDesignSource(params.path)) !== params.expectedContent) {
+          return { written: false };
+        }
+        await writeFile(params.path, params.content, "utf-8");
+        return { written: true };
+      });
     },
   };
 }

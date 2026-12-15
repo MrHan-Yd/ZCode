@@ -1,6 +1,10 @@
 import type { FormEvent, ReactNode } from "react";
 import {
   Bug,
+  Pencil,
+  Save,
+  FileDown,
+  ImageDown,
   ChevronLeft,
   ChevronRight,
   Ellipsis,
@@ -16,6 +20,9 @@ import {
   TID_BROWSER_ADDRESS_INPUT,
   TID_BROWSER_BACK_BUTTON,
   TID_BROWSER_DEVTOOLS_BUTTON,
+  TID_BROWSER_EXPORT_PDF_ITEM,
+  TID_BROWSER_EXPORT_PNG_ITEM,
+  TID_BROWSER_RECENT_VISITS,
   TID_BROWSER_ELEMENT_PICKER_BUTTON,
   TID_BROWSER_FORWARD_BUTTON,
   TID_BROWSER_LOAD_ERROR,
@@ -53,6 +60,15 @@ export function BrowserToolbar({
   onPickElement,
   onReload,
   onToggleResponsiveMode,
+  canExport = false,
+  onExportPng,
+  onExportPdf,
+  canEditPage = false,
+  isEditingPage = false,
+  onToggleEditPage,
+  canSavePage = false,
+  onSavePage,
+  isSavingPage = false,
   onSubmit,
   isElementPickerActive,
   isResponsiveMode,
@@ -68,6 +84,15 @@ export function BrowserToolbar({
   onPickElement: () => void;
   onReload: () => void;
   onToggleResponsiveMode: () => void;
+  canExport?: boolean;
+  onExportPng?: () => void;
+  onExportPdf?: () => void;
+  canEditPage?: boolean;
+  isEditingPage?: boolean;
+  onToggleEditPage?: () => void;
+  canSavePage?: boolean;
+  onSavePage?: () => void;
+  isSavingPage?: boolean;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   isElementPickerActive: boolean;
   isResponsiveMode: boolean;
@@ -143,26 +168,53 @@ export function BrowserToolbar({
           browserState.isReady && isDefaultBrowserOpenableUrl(browserState.currentUrl)
         }
         canOpenDevTools={browserState.isReady}
+        canExport={canExport}
         formatMessage={formatMessage}
         onOpenExternal={onOpenExternal}
         onOpenDevTools={onOpenDevTools}
+        onExportPng={onExportPng}
+        onExportPdf={onExportPdf}
+        canEditPage={canEditPage}
+        isEditingPage={isEditingPage}
+        onToggleEditPage={onToggleEditPage}
+        canSavePage={canSavePage}
+        onSavePage={onSavePage}
+        isSavingPage={isSavingPage}
       />
     </form>
   );
 }
 
 function BrowserToolbarMoreMenu({
+  canExport,
   canOpenDevTools,
   canOpenExternal,
   formatMessage,
   onOpenDevTools,
   onOpenExternal,
+  onExportPng,
+  onExportPdf,
+  canEditPage,
+  isEditingPage,
+  onToggleEditPage,
+  canSavePage,
+  onSavePage,
+  isSavingPage,
 }: {
+  canExport: boolean;
   canOpenDevTools: boolean;
   canOpenExternal: boolean;
   formatMessage: (descriptor: { id: string }) => string;
   onOpenDevTools: () => void;
   onOpenExternal: () => void;
+  onExportPng?: () => void;
+  onExportPdf?: () => void;
+  canEditPage?: boolean;
+  isEditingPage?: boolean;
+  onToggleEditPage?: () => void;
+  canSavePage?: boolean;
+  onSavePage?: () => void;
+  isSavingPage?: boolean;
 }) {
   const moreLabel = formatMessage({ id: "browser.more" });
   return (
@@ -189,6 +241,46 @@ function BrowserToolbarMoreMenu({
           <ExternalLink className="size-4" />
           <span>{formatMessage({ id: "browser.openExternal" })}</span>
         </DropdownMenuItem>
+        {onExportPng ? (
+          <DropdownMenuItem
+            data-testid={TID_BROWSER_EXPORT_PNG_ITEM}
+            disabled={!canExport}
+            onSelect={onExportPng}
+          >
+            <ImageDown className="size-4" />
+            <span>{formatMessage({ id: "browser.export.png" })}</span>
+          </DropdownMenuItem>
+        ) : null}
+        {onExportPdf ? (
+          <DropdownMenuItem
+            data-testid={TID_BROWSER_EXPORT_PDF_ITEM}
+            disabled={!canExport}
+            onSelect={onExportPdf}
+          >
+            <FileDown className="size-4" />
+            <span>{formatMessage({ id: "browser.export.pdf" })}</span>
+          </DropdownMenuItem>
+        ) : null}
+        {onToggleEditPage ? (
+          <DropdownMenuItem
+            disabled={!canEditPage || isSavingPage}
+            onSelect={onToggleEditPage}
+          >
+            <Pencil className="size-4" />
+            <span>{formatMessage({ id: "browser.design.edit" })}</span>
+            {isEditingPage ? <span className="ml-auto text-ui-xs text-foreground-subtle">●</span> : null}
+          </DropdownMenuItem>
+        ) : null}
+        {onSavePage ? (
+          <DropdownMenuItem disabled={!canSavePage || isSavingPage} onSelect={onSavePage}>
+            <Save className="size-4" />
+            <span>
+              {formatMessage({
+                id: isSavingPage ? "browser.design.saving" : "browser.design.save",
+              })}
+            </span>
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuItem
           data-testid={TID_BROWSER_DEVTOOLS_BUTTON}
           disabled={!canOpenDevTools}
@@ -206,11 +298,78 @@ export function BrowserEmptyState({
   browserState,
   formatMessage,
   isGuestStarting = !browserState.isReady,
+  visits = [],
+  onOpenRecentVisit,
+  onRemoveRecentVisit,
 }: {
   browserState: BrowserState;
   formatMessage: (descriptor: { id: string }) => string;
   isGuestStarting?: boolean;
+  visits?: import("@/store/browserRecentVisitsStore.js").BrowserVisitRecord[];
+  onOpenRecentVisit?: (url: string) => void;
+  onRemoveRecentVisit?: (url: string) => void;
 }) {
+  if (visits.length > 0 && onOpenRecentVisit && !isGuestStarting) {
+    return (
+      <section
+        aria-label={formatMessage({ id: "browser.recentVisits.title" })}
+        data-testid={TID_BROWSER_RECENT_VISITS}
+        className="absolute inset-0 z-10 overflow-y-auto bg-background px-4 py-5 sm:px-6"
+      >
+        <div className="mx-auto max-w-2xl">
+          <h2 className="mb-3 text-center text-ui-base font-medium text-foreground">
+            {formatMessage({ id: "browser.recentVisits.title" })}
+          </h2>
+          <ul className="divide-y divide-border">
+            {visits.map((visit) => (
+              <li key={visit.url} className="flex min-w-0 items-center gap-1">
+                <button
+                  type="button"
+                  data-browser-recent-url={visit.url}
+                  title={visit.url}
+                  onClick={() => onOpenRecentVisit(visit.url)}
+                  className="flex min-w-0 flex-1 items-center gap-3 px-2 py-3 text-left hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-brand"
+                >
+                  {visit.faviconUrl ? (
+                    <img
+                      alt=""
+                      src={visit.faviconUrl}
+                      referrerPolicy="no-referrer"
+                      className="size-5 shrink-0 rounded-sm object-contain"
+                      onError={(event) => {
+                        event.currentTarget.hidden = true;
+                      }}
+                    />
+                  ) : (
+                    <Globe aria-hidden="true" className="size-5 shrink-0 text-foreground-subtle" />
+                  )}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-ui-base font-medium text-foreground">
+                      {visit.title || visit.url}
+                    </span>
+                    <span className="block truncate text-ui-sm text-foreground-subtle">
+                      {visit.url}
+                    </span>
+                  </span>
+                </button>
+                {onRemoveRecentVisit ? (
+                  <button
+                    type="button"
+                    aria-label={`${formatMessage({ id: "browser.recentVisits.remove" })} ${visit.title || visit.url}`}
+                    onClick={() => onRemoveRecentVisit(visit.url)}
+                    className="rounded-md px-2 py-1 text-foreground-subtle hover:bg-surface-hover hover:text-foreground"
+                  >
+                    ×
+                  </button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <div className="absolute inset-0 z-10 flex items-center justify-center bg-background px-6">
       <div className="flex max-w-sm flex-col pb-10 items-center text-center">

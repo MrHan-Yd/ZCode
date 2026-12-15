@@ -25,6 +25,7 @@ import {
   getExportLogStageDir as getDefaultExportLogStageDir,
   getFeedbackLogArchiveDir as getDefaultFeedbackLogArchiveDir,
 } from "@zcode/services/node";
+import { trimIncompleteUtf8Tail } from "@zcode/shared";
 import { createAboutSnapshot, formatAboutDetail, readBuildMetadata } from "./about.js";
 import { logger } from "./logger.js";
 
@@ -504,7 +505,7 @@ function detectUtf16EncodingByAsciiPairPattern(sample: Buffer): SupportedTextEnc
   return null;
 }
 
-function detectTextFileEncoding(sample: Buffer): TextFileEncodingInfo | null {
+export function detectTextFileEncoding(sample: Buffer): TextFileEncodingInfo | null {
   if (sample.length === 0) {
     return { encoding: "utf-8", bomLength: 0, bomBytes: EMPTY_BOM };
   }
@@ -532,7 +533,11 @@ function detectTextFileEncoding(sample: Buffer): TextFileEncodingInfo | null {
     };
   }
 
-  if (!sample.includes(0) && isValidUtf8Sample(sample)) {
+  // 4.2.1 修复：64KB 采样可能切在中文 UTF-8 多字节序列中间，fatal 校验失败后会落入 UTF-16
+  // 评分分支被误判（或按二进制原样拷贝），导出文本因此出现乱码/漏脱敏。
+  // 只裁掉采样末尾不完整的 UTF-8 序列再做合法性判断；真正读取/脱敏仍按完整文件流式处理。
+  const utf8Sample = trimIncompleteUtf8Tail(sample);
+  if (!utf8Sample.includes(0) && isValidUtf8Sample(utf8Sample)) {
     return { encoding: "utf-8", bomLength: 0, bomBytes: EMPTY_BOM };
   }
 
@@ -547,7 +552,7 @@ function detectTextFileEncoding(sample: Buffer): TextFileEncodingInfo | null {
     // 无 BOM 且不含空字节的 UTF-16 文本，在纯 CJK 内容里经常出现。
     // 这类样本 UTF-8 fatal decode 会失败；此时按 UTF-8 处理会产生乱码并漏掉敏感字段匹配。
     // 兜底策略：UTF-8 合法则按 UTF-8，非法且无法识别成 UTF-16 时才视为二进制。
-    if (isValidUtf8Sample(sample)) {
+    if (isValidUtf8Sample(utf8Sample)) {
       return { encoding: "utf-8", bomLength: 0, bomBytes: EMPTY_BOM };
     }
     return null;

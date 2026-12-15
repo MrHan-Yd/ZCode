@@ -52,6 +52,7 @@ const PROVIDER_CONTEXT_SYNTHETIC_SOURCES = new Set([
   "goal-continuation",
   "goal_completion_verification",
   "goal_state_change",
+  "language",
   "plugin_reference",
   "queued_system_notification",
   "resume_goal_state",

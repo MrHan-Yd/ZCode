@@ -1,6 +1,7 @@
 /* oxlint-disable eslint(max-lines) -- Deep Link 路由必须在同一模块内保持协议校验和投递原子性。 */
 import { statSync } from "node:fs";
-import { isAbsolute, resolve } from "node:path";
+import { stat } from "node:fs/promises";
+import { extname, isAbsolute, resolve } from "node:path";
 import { app, BrowserWindow, dialog } from "electron";
 import type { WebContents } from "electron";
 import {
@@ -48,6 +49,7 @@ let pendingOpenWorkspaceRequest: {
   targetWebContentsId?: number;
 } | null = null;
 const pendingShareImports: { shareCode: string; targetWebContentsId?: number }[] = [];
+const pendingOpenAttachmentRequests: { paths: string[]; targetWebContentsId?: number }[] = [];
 const MAX_PENDING_SHARE_IMPORTS = 8;
 
 function enqueuePendingShareImport(
@@ -236,6 +238,67 @@ export function handleOpenWorkspacePath(
   pendingOpenWorkspaceRequest = { path };
   logger.warn("[deep-link] 工作区打开请求暂未命中窗口，先缓存等待 renderer ready", { path });
   return false;
+}
+
+function queueOpenAttachmentPaths(paths: string[], targetWebContentsId?: number): void {
+  const existing = pendingOpenAttachmentRequests.find(
+    (request) => request.targetWebContentsId === targetWebContentsId,
+  );
+  if (!existing) {
+    pendingOpenAttachmentRequests.push({ paths: [...paths], targetWebContentsId });
+    return;
+  }
+  for (const path of paths) {
+    if (!existing.paths.includes(path)) existing.paths.push(path);
+  }
+}
+
+/**
+ * 系统「用 ZCode 打开」传来的文件：校验是本机普通文件后交给 renderer，
+ * 由当前聚焦会话的输入框按本地路径加成附件（不自动发送）。
+ */
+export async function handleOpenAttachmentPaths(
+  paths: readonly string[],
+  logger: { info: (...args: unknown[]) => void; warn: (...args: unknown[]) => void },
+  options: {
+    resolveApplicationWindow: () => BrowserWindow | null;
+    authorizePreviewPath: (path: string) => Promise<string>;
+  },
+): Promise<void> {
+  const targetWindow = options.resolveApplicationWindow();
+  const files: string[] = [];
+  for (const path of paths) {
+    if (!path || path.includes("\0") || isNetworkWorkspacePath(path) || !isAbsolute(path)) {
+      logger.warn("[open-file] 附件路径无效，已忽略", { ext: extname(path) });
+      continue;
+    }
+    const isFile = await stat(path).then(
+      (info) => info.isFile(),
+      () => false,
+    );
+    if (!isFile) {
+      logger.warn("[open-file] 附件不是可读的本机文件，已忽略", { ext: extname(path) });
+      continue;
+    }
+    const previewPath = await options.authorizePreviewPath(path).catch(() => null);
+    if (previewPath) files.push(previewPath);
+    else logger.warn("[open-file] 附件预览授权失败，已忽略", { ext: extname(path) });
+  }
+  if (files.length === 0) return;
+
+  const liveTarget = targetWindow && !targetWindow.isDestroyed() ? targetWindow : null;
+  if (!liveTarget || !rendererReadyWebContentsIds.has(liveTarget.webContents.id)) {
+    queueOpenAttachmentPaths(files, liveTarget?.webContents.id);
+    if (liveTarget) focusDeepLinkTargetWindow(liveTarget);
+    logger.info("[open-file] 窗口未就绪，附件先缓存", { count: files.length });
+    return;
+  }
+  liveTarget.webContents.send(PlatformChannels.OpenAttachmentPaths, files);
+  focusDeepLinkTargetWindow(liveTarget);
+  logger.info("[open-file] 附件已投递到窗口", {
+    windowId: liveTarget.webContents.id,
+    count: files.length,
+  });
 }
 
 export function handleDeepLink(
@@ -483,6 +546,15 @@ export function deliverPendingDeepLink(webContents: WebContents): boolean {
     webContents.send(PlatformChannels.OpenWorkspacePath, pendingOpenWorkspaceRequest.path);
     pendingOpenWorkspaceRequest = null;
   }
+  for (let index = 0; index < pendingOpenAttachmentRequests.length; ) {
+    const request = pendingOpenAttachmentRequests[index]!;
+    if (request.targetWebContentsId == null || request.targetWebContentsId === webContents.id) {
+      webContents.send(PlatformChannels.OpenAttachmentPaths, request.paths);
+      pendingOpenAttachmentRequests.splice(index, 1);
+    } else {
+      index += 1;
+    }
+  }
   return hasPendingOAuthCallback;
 }
 
@@ -490,6 +562,10 @@ export function clearOAuthRoutesForWindow(windowId: number): void {
   rendererReadyWebContentsIds.delete(windowId);
   if (pendingOpenWorkspaceRequest?.targetWebContentsId === windowId) {
     pendingOpenWorkspaceRequest = null;
+  }
+  for (const request of pendingOpenAttachmentRequests) {
+    // 目标窗口关了，改由下一个 ready 的窗口接收，不丢用户打开的文件。
+    if (request.targetWebContentsId === windowId) delete request.targetWebContentsId;
   }
   // pending share import 绑定目标窗口后，目标窗口关闭必须同步清理，
   // 否则队列条目永不过期，可能投递给后续 ready 的其他窗口（错误 workspace）。

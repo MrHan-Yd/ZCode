@@ -2345,7 +2345,7 @@ export class ProductProjection {
         : undefined;
 
     const deltas: ConversationDelta[] = [
-      ...this.closeStreamingRows(streamClose),
+      ...this.closeStreamingRows(streamClose, this.ms(event)),
       // turn 终态一并收口在飞的 foreground tool row（收口不变量：被 profile
       // 过滤的 inputText 流必须被不可过滤的 row.upserted 蕴含，见 profiles.ts）。
       ...this.closeOpenToolRows(event, payload.resultType === "cancelled" ? "cancelled" : "error"),
@@ -2437,7 +2437,7 @@ export class ProductProjection {
           }
         : undefined;
     return [
-      ...this.closeStreamingRows("interrupted"),
+      ...this.closeStreamingRows("interrupted", this.ms(event)),
       ...this.closeOpenToolRows(event, "error"),
       ...this.upsertTurnHeader(event, "failed"),
       {
@@ -2550,7 +2550,7 @@ export class ProductProjection {
     // toolCallId 再开一行，UI 于是并排出现两张「正在编写工作流」。已提交（running /
     // pendingApproval）的行不在此列，它们的终态由 executor 自己发布。
     return [
-      ...this.closeStreamingRows("interrupted"),
+      ...this.closeStreamingRows("interrupted", this.ms(event)),
       ...this.closeOpenToolRows(event, "cancelled", (row) => row.status === "inputStreaming"),
     ];
   }
@@ -2669,7 +2669,7 @@ export class ProductProjection {
         ];
       }
       case "reasoning_end":
-        return this.closeReasoningRow();
+        return this.closeReasoningRow("complete", this.ms(event));
       case "tool_input_start":
         return this.openToolRow(event, payload, fact.entityId);
       case "tool_input_delta": {
@@ -2777,7 +2777,7 @@ export class ProductProjection {
     event: SessionEvent,
     fact: CanonicalAssistantSegmentFact,
   ): ConversationDelta[] {
-    const close = this.closeReasoningRow();
+    const close = this.closeReasoningRow("complete", this.ms(event));
     const row: ReasoningRow = {
       ...this.rowBase(event, this.turnIdOf(event), fact.entityId),
       kind: "reasoning",
@@ -2794,16 +2794,32 @@ export class ProductProjection {
     return [...close, { op: "row.appended", row }];
   }
 
-  private closeReasoningRow(state: "complete" | "interrupted" = "complete"): ConversationDelta[] {
+  private closeReasoningRow(
+    state: "complete" | "interrupted" = "complete",
+    endedAt?: number,
+  ): ConversationDelta[] {
     if (this.streamingReasoningRowId === null) return [];
     const row = this.findRow(this.streamingReasoningRowId);
     this.streamingReasoningRowId = null;
     if (row?.kind !== "reasoning") return [];
-    return [{ op: "row.upserted", row: { ...row, state } }];
+    // Bug 根因：思考耗时原先只由前端挂载后的本地计时器推断，切换会话/重启后计时器重建，
+    // 流式耗时从头算、已完成行缺 durationMs。这里在收口时用事件时间与行创建时间算出权威耗时，
+    // 随行持久化投影，刷新后仍能显示真实思考时长。
+    const durationMs =
+      endedAt !== undefined ? Math.max(0, endedAt - row.createdAt) : row.durationMs;
+    return [
+      {
+        op: "row.upserted",
+        row: { ...row, state, ...(durationMs !== undefined ? { durationMs } : {}) },
+      },
+    ];
   }
 
-  private closeStreamingRows(state: "complete" | "interrupted"): ConversationDelta[] {
-    return [...this.closeTextRow(state), ...this.closeReasoningRow(state)];
+  private closeStreamingRows(
+    state: "complete" | "interrupted",
+    endedAt?: number,
+  ): ConversationDelta[] {
+    return [...this.closeTextRow(state), ...this.closeReasoningRow(state, endedAt)];
   }
 
   // turn 终态收口所有 foreground 未终态 tool row（迟到终态不复活由 isRunning 闸保证）；

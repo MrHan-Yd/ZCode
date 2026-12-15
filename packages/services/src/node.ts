@@ -349,6 +349,7 @@ import { createGitService } from "./git/gitService.js";
 import { createGitCliRepo } from "./git/repo/gitCliRepo.js";
 import { createGitCommandProvider } from "./git/providers/gitCommandProvider.js";
 import { createGitEnvironmentProvider } from "./git/providers/gitEnvironmentProvider.js";
+import { createGitWorktreeRepo } from "./git/worktrees/gitWorktreeRepo.js";
 import { GitCommitMessageGenerator } from "./git/gitCommitMessageGenerator.js";
 import { createPromptEnhanceService } from "./prompt/promptEnhance.js";
 import { createGitCheckpointService } from "./git/gitCheckpointService.js";
@@ -1316,6 +1317,8 @@ export function createLocalServices(options: {
   hostApiNetworkTransport?: HostApiNetworkTransport;
   /** Desktop Host 请求 Main 登记 Agent 已授权的精确本地视频路径。 */
   authorizeLocalMediaPreviewPath?: (path: string) => Promise<string>;
+  /** Desktop Local Host 注入：从 Host 内存同步读取 Agent 回复语言；远端/Web Host 缺省返回 null。 */
+  resolveReplyLanguage?: () => string | null;
   feedback?: Partial<
     Omit<CreateFeedbackServiceOptions, "apiClient" | "credentialService" | "oauthService">
   >;
@@ -2125,6 +2128,7 @@ export function createLocalServices(options: {
     accountRequestAuthService,
     ...(modelSelectionReadinessSource ? { modelSelectionReadinessSource } : {}),
     authorizeLocalMediaPreviewPath: options?.authorizeLocalMediaPreviewPath,
+    resolveReplyLanguage: options?.resolveReplyLanguage,
     ...offPeakToolWiring,
     // 动态工作流灰度：与 Off-Peak 不同，
     // 这里不按 serviceAuthorityMode 裁剪——SSH/WSL/Docker 的 desktop-attached-remote Host
@@ -2384,12 +2388,12 @@ export function createLocalServices(options: {
       });
     return gitNetworkEnvPromise;
   };
+  const gitCommandProvider = createGitCommandProvider({
+    environmentProvider: createGitEnvironmentProvider({ networkEnv: resolveGitNetworkEnv }),
+  });
   const gitService = createGitService({
-    repo: createGitCliRepo({
-      commandProvider: createGitCommandProvider({
-        environmentProvider: createGitEnvironmentProvider({ networkEnv: resolveGitNetworkEnv }),
-      }),
-    }),
+    repo: createGitCliRepo({ commandProvider: gitCommandProvider }),
+    worktreeRepo: createGitWorktreeRepo({ commandProvider: gitCommandProvider }),
     commitMessageGenerator: gitCommitMessageGenerator,
   });
   const promptEnhanceService = createPromptEnhanceService({

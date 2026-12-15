@@ -89,5 +89,11 @@ export function normalizeSettingsPatch(patch: Partial<AppSettings>): Partial<App
       trimmedProviderFamilyDomain.length > 0 ? normalizedPatch.providerFamilyDomain : undefined;
   }
 
+  if ("replyLanguage" in normalizedPatch && typeof normalizedPatch.replyLanguage === "string") {
+    // 空值表示清除回复语言；RPC 传输会吞掉 undefined，先归一成 undefined 删除 setting.json 字段。
+    const trimmedReplyLanguage = normalizedPatch.replyLanguage.trim();
+    normalizedPatch.replyLanguage = trimmedReplyLanguage.length > 0 ? trimmedReplyLanguage : undefined;
+  }
+
   return normalizedPatch;
 }

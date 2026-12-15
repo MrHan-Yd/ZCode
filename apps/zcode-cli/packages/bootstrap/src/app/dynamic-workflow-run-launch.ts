@@ -50,6 +50,7 @@ import { createAgentRuntimeWorkflowDriver, mintActorSessionId } from "./workflow
 import type { WorkflowEscalationRegistry } from "./workflow-escalation-registry.js";
 import type { WorkflowRunControl } from "./workflow-run-control.js";
 import { createWorkflowRunSeatGate } from "./workflow-seat-gate.js";
+import { formatWorkflowActorResolvedModel } from "./workflow-actor-model.js";
 import type { DynamicWorkflowRunServiceDeps } from "./dynamic-workflow-run-service.js";
 
 /** 适配包内校验器到引擎的 ValidateFn 契约（launch 是 runWorkflowScript 的唯一调用点）。 */
@@ -523,13 +524,8 @@ export function journalActorResolvedModel(input: {
   const existing = journal.getActor(runId, actor.siteId, actor.ordinal);
   journal.putActor({
     ...(existing ?? { runId, siteId: actor.siteId, ordinal: actor.ordinal }),
-    resolvedModel: formatActorResolvedModel(selection),
+    resolvedModel: formatWorkflowActorResolvedModel(selection),
   });
-}
-
-/** journal 里 `resolvedModel` 的写法：`providerId/modelId`，与 pin 的读法（workflow-actor-model.ts）互逆。 */
-function formatActorResolvedModel(selection: ModelSelection): string {
-  return `${selection.providerId}/${selection.modelId}`;
 }
 
 /**

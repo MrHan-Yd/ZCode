@@ -102,6 +102,8 @@ export function createDesktopPlatform(options: {
       return window.zcode.onOpenWorkspace?.(handler) ?? (() => {});
     },
     onOpenWorkspacePath: (handler) => window.zcode.onOpenWorkspacePath?.(handler) ?? (() => {}),
+    onOpenAttachmentPaths: (handler) =>
+      window.zcode.onOpenAttachmentPaths?.(handler) ?? (() => {}),
     onOpenAboutDialog: (handler) => window.zcode.onOpenAboutDialog?.(handler) ?? (() => {}),
     onOpenFeedbackDialog: (handler) => window.zcode.onOpenFeedbackDialog?.(handler) ?? (() => {}),
     onOpenTicketsPanel: (handler) => window.zcode.onOpenTicketsPanel?.(handler) ?? (() => {}),
@@ -157,7 +159,17 @@ export function createDesktopPlatform(options: {
     openInEditor: (editorId, path, editorOptions) =>
       window.zcode.openInEditor(editorId, path, editorOptions),
     executeDesktopCommand: (command) => window.zcode.executeDesktopCommand(command),
+    getRecoverableRendererCrash: window.zcode.getRecoverableRendererCrash
+      ? () => window.zcode.getRecoverableRendererCrash!()
+      : undefined,
+    dismissRecoverableRendererCrash: window.zcode.dismissRecoverableRendererCrash
+      ? () => window.zcode.dismissRecoverableRendererCrash!()
+      : undefined,
+    restartAppAfterCrash: window.zcode.restartAppAfterCrash
+      ? () => window.zcode.restartAppAfterCrash!()
+      : undefined,
     setApplicationLocale: (locale) => window.zcode.setApplicationLocale(locale),
+    setReplyLanguage: (language) => window.zcode.setReplyLanguage(language),
     getSystemLocale: () =>
       window.zcode.getSystemLocale?.() ??
       Promise.resolve(navigator.language.toLowerCase().startsWith("zh") ? "zh-CN" : "en-US"),

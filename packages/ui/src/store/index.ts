@@ -1,3 +1,4 @@
+/* oxlint-disable eslint(max-lines) -- 全局 UI 状态与跨窗口广播字段保持单一 owner，设置项统一走本 store。 */
 /**
  * Zustand Store —— 全局状态管理
  *
@@ -44,6 +45,11 @@ import {
   normalizeInterfaceMode,
   type InterfaceMode,
 } from "@/lib/interfaceMode.js";
+import {
+  applyMacosFontSmoothing,
+  persistMacosFontSmoothingEnabled,
+  readMacosFontSmoothingEnabled,
+} from "@/lib/macosFontSmoothing.js";
 import { logger } from "@/logger.js";
 
 export type LoginEntryPurpose = "app-login";
@@ -119,6 +125,10 @@ export interface ZCodeState {
   /** UI 根 rem 字号（px） */
   uiFontSizePx: number;
   setUiFontSizePx: (fontSizePx: number) => void;
+
+  /** 本机 macOS 灰度字体平滑偏好。 */
+  fontSmoothingEnabled: boolean;
+  setFontSmoothingEnabled: (enabled: boolean) => void;
 
   /** 是否启用性能模式 */
   performanceMode: boolean;
@@ -211,9 +221,20 @@ export interface ZCodeState {
 // 需要广播的字段 —— 只有这些字段的变更会发送给其他窗口
 // ============================================================================
 
-const BROADCAST_FIELDS = new Set(["theme", "locale", "uiFontSizePx", "interfaceMode"]);
+const BROADCAST_FIELDS = new Set([
+  "theme",
+  "locale",
+  "uiFontSizePx",
+  "fontSmoothingEnabled",
+  "interfaceMode",
+]);
 
-type BroadcastField = "theme" | "locale" | "uiFontSizePx" | "interfaceMode";
+type BroadcastField =
+  | "theme"
+  | "locale"
+  | "uiFontSizePx"
+  | "fontSmoothingEnabled"
+  | "interfaceMode";
 
 /** 广播频道名前缀 */
 const STATE_CHANNEL_PREFIX = "state:";
@@ -291,6 +312,13 @@ export function createZCodeStore(
       writeSafeLocalStorage(UI_FONT_SIZE_STORAGE_KEY, String(normalizedFontSizePx));
       applyUiFontSizePx(normalizedFontSizePx);
       set({ uiFontSizePx: normalizedFontSizePx });
+    },
+
+    fontSmoothingEnabled: readMacosFontSmoothingEnabled(),
+    setFontSmoothingEnabled: (enabled: boolean) => {
+      persistMacosFontSmoothingEnabled(enabled);
+      applyMacosFontSmoothing(enabled);
+      set({ fontSmoothingEnabled: enabled });
     },
 
     performanceMode: loadPerformanceMode(),
@@ -482,6 +510,8 @@ export function createZCodeStore(
         state.setInterfaceMode(normalizeInterfaceMode(msg.payload));
       } else if (field === "uiFontSizePx" && typeof msg.payload === "number") {
         state.setUiFontSizePx(msg.payload);
+      } else if (field === "fontSmoothingEnabled" && typeof msg.payload === "boolean") {
+        state.setFontSmoothingEnabled(msg.payload);
       }
     } finally {
       applyingBroadcast = false;
@@ -491,6 +521,7 @@ export function createZCodeStore(
   syncSystemThemeListener(useStore.getState().theme);
   applyTheme(useStore.getState().theme);
   applyUiFontSizePx(useStore.getState().uiFontSizePx);
+  applyMacosFontSmoothing(useStore.getState().fontSmoothingEnabled);
   document.documentElement.classList.toggle(
     "dark",
     resolveTheme(useStore.getState().theme) === "dark",

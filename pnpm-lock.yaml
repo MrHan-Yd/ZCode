@@ -452,6 +452,8 @@ importers:
         specifier: ^7.2.6
         version: 7.3.3(@types/node@24.12.2)(jiti@2.6.1)(lightningcss@1.32.0)(tsx@4.21.0)(yaml@2.9.0)
 
+  apps/zcode-cli/packages/design-plugin: {}
+
   apps/zcode-cli/packages/dynamic-workflow:
     dependencies:
       typescript:
@@ -597,6 +599,24 @@ importers:
       tsx:
         specifier: ^4.20.0
         version: 4.21.0
+
+  apps/zcode-cli/packages/zcode-site-plugin:
+    devDependencies:
+      '@modelcontextprotocol/sdk':
+        specifier: 1.29.0
+        version: 1.29.0
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.12.2
+      '@zcode/shared':
+        specifier: workspace:*
+        version: link:../../../../packages/shared
+      esbuild:
+        specifier: ^0.25.0
+        version: 0.25.12
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
 
   apps/zcode-cli/tools/prompt-trajectory:
     devDependencies:

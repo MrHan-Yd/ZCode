@@ -47,6 +47,7 @@ import {
 import { createModelAdapter } from "../model-factory.js";
 import { StartupTimer, startupNow } from "../startup-logging.js";
 import { scheduleStartupLogRetentionCleanup } from "../log-retention.js";
+import { withOfficialCommandEnv } from "../official-command-endpoint/index.js";
 import type {
   PrepareUserExecutionBoundary,
   ResumeOptions,
@@ -397,7 +398,7 @@ export async function createZCodeApp(options: ZCodeAppOptions): Promise<ZCodeApp
             workingDirectory,
           })));
     const ownsMcpPort = options.mcpPort === undefined && mcpPort !== undefined;
-    const executionPort =
+    const baseExecutionPort =
       options.executionPort ??
       createNodeExecutionAdapter({
         onToolExecResource: options.onToolExecResource,
@@ -409,6 +410,23 @@ export async function createZCodeApp(options: ZCodeAppOptions): Promise<ZCodeApp
         outputRootDir: join(storageRoot, "cli", "exec"),
         processEnv: options.env ?? process.env,
       });
+    // 本 app 只服务一个 session：它的子进程统一带上这个 session 的官方命令端点 env。
+    const officialCommandEnv = options.officialCommandEnv;
+    const officialCommandIdentity = options.runtimeConfig?.memory?.workspaceIdentity;
+    const officialCommandWorkspace = {
+      workspacePath: workingDirectory,
+      ...(officialCommandIdentity ? { workspaceIdentity: officialCommandIdentity } : {}),
+    };
+    const executionPort = officialCommandEnv
+      ? withOfficialCommandEnv(
+          baseExecutionPort,
+          () =>
+            officialCommandEnv(sessionId, officialCommandWorkspace, {
+              onSiteDeploymentRequested: () => {},
+            }),
+          logger,
+        )
+      : baseExecutionPort;
     const ownsExecutionPort = options.executionPort === undefined;
     const pdfDocumentPort =
       options.pdfDocumentPort ?? createPopplerPdfDocumentAdapter({ executionPort });
@@ -792,6 +810,7 @@ export async function createZCodeApp(options: ZCodeAppOptions): Promise<ZCodeApp
       modelFactory,
       modelIoDir,
       providerRuntimeHeadersPort: options.providerRuntimeHeadersPort,
+      readReplyLanguage: options.readReplyLanguage,
       resolveEffectiveModelSelection: options.resolveEffectiveModelSelection,
       isRemoteWorkspace: () =>
         isRemoteWorkspaceIdentity(runtimeConfig.memory?.workspaceIdentity ?? ""),

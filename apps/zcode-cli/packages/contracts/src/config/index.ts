@@ -345,6 +345,7 @@ export const DefaultRuntimeConfig: RuntimeConfig = {
   modelAnomalyGuard: {
     maxBudgetWarningsPerTurn: 3,
     repeatedToolCallWarningThreshold: 3,
+    repetitionLoopMaxResends: 2,
   },
   hooks: {
     enabled: false,
@@ -370,6 +371,8 @@ export interface ModelAnomalyGuardConfig {
   toolCallWarningThreshold?: number;
   repeatedToolCallWarningThreshold: number;
   maxBudgetWarningsPerTurn: number;
+  /** 同一模型请求链因重复回复重发的最大次数；0 关闭检测。 */
+  repetitionLoopMaxResends?: number;
 }
 
 // ============================================================

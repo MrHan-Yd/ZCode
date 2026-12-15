@@ -1,3 +1,4 @@
+import { posix, win32 } from "node:path";
 const DEEP_LINK_SCHEME = "zcode";
 const DEEP_LINK_RE = /\bzcode:(?:\/\/|\/)?[^\s"'<>]+/i;
 const OAUTH_CALLBACK_HOSTS = new Set(["oauth"]);
@@ -7,6 +8,46 @@ const SHARE_IMPORT_HOST = "share";
 const DEEP_LINK_ADDITIONAL_DATA_KEY = "deepLinkUrl";
 const OPEN_WORKSPACE_ADDITIONAL_DATA_KEY = "openWorkspacePath";
 const OPEN_WORKSPACE_ARG = "--open-workspace";
+const OPEN_ATTACHMENT_PATHS_ADDITIONAL_DATA_KEY = "openAttachmentPaths";
+/** 与打包登记清单一致的附件扩展名；Main 只转发这些类型，避免任意文件被关联打开。 */
+const ATTACHMENT_FILE_ASSOCIATION_EXTENSIONS = new Set([
+  "pdf",
+  "png",
+  "jpg",
+  "jpeg",
+  "gif",
+  "webp",
+  "svg",
+  "mp4",
+  "m4v",
+  "mov",
+  "webm",
+  "txt",
+  "md",
+  "json",
+  "csv",
+  "log",
+  "docx",
+  "xlsx",
+  "xls",
+  "xlsm",
+  "pptx",
+  "html",
+  "xml",
+  "yaml",
+  "yml",
+  "toml",
+  "ini",
+  "conf",
+  "sql",
+]);
+
+export function hasAttachmentFileAssociationExtension(path: string): boolean {
+  const trimmed = path.split(/[?#]/, 1)[0] ?? path;
+  const dot = trimmed.lastIndexOf(".");
+  if (dot < 0 || dot === trimmed.length - 1) return false;
+  return ATTACHMENT_FILE_ASSOCIATION_EXTENSIONS.has(trimmed.slice(dot + 1).toLowerCase());
+}
 
 function normalizeOAuthCallbackPath(pathname: string): string {
   const withoutTrailingSlash = pathname.replace(/\/+$/, "");
@@ -248,13 +289,54 @@ export function extractOpenWorkspacePathFromArgs(args: readonly string[]): strin
   return null;
 }
 
-export function createDeepLinkSingleInstanceData(args: readonly string[]): Record<string, string> {
+/**
+ * 系统「用 ZCode 打开」（Windows / Linux 文件关联）把文件路径作为普通参数传入。
+ * 只认登记过的附件扩展名的绝对路径；跳过 argv[0]、开关参数与 deep link。
+ */
+export function extractOpenAttachmentPathsFromArgs(args: readonly string[]): string[] {
+  const paths: string[] = [];
+  for (let index = 1; index < args.length; index += 1) {
+    const arg = args[index];
+    if (!arg || arg.startsWith("-") || DEEP_LINK_RE.test(arg)) continue;
+    const path = trimArgValue(arg);
+    if (
+      (posix.isAbsolute(path) || win32.isAbsolute(path)) &&
+      hasAttachmentFileAssociationExtension(path) &&
+      !paths.includes(path)
+    ) {
+      paths.push(path);
+    }
+  }
+  return paths;
+}
+
+export function createDeepLinkSingleInstanceData(
+  args: readonly string[],
+): Record<string, string | string[]> {
   const url = extractDeepLinkUrlFromArgs(args);
   const openWorkspacePath = extractOpenWorkspacePathFromArgs(args);
+  const openAttachmentPaths = extractOpenAttachmentPathsFromArgs(args);
   return {
     ...(url ? { [DEEP_LINK_ADDITIONAL_DATA_KEY]: url } : {}),
     ...(openWorkspacePath ? { [OPEN_WORKSPACE_ADDITIONAL_DATA_KEY]: openWorkspacePath } : {}),
+    ...(openAttachmentPaths.length > 0
+      ? { [OPEN_ATTACHMENT_PATHS_ADDITIONAL_DATA_KEY]: openAttachmentPaths }
+      : {}),
   };
+}
+
+export function extractOpenAttachmentPathsFromSingleInstanceData(
+  additionalData: unknown,
+): string[] | null {
+  if (!additionalData || typeof additionalData !== "object") return null;
+  const value = (additionalData as Record<string, unknown>)[
+    OPEN_ATTACHMENT_PATHS_ADDITIONAL_DATA_KEY
+  ];
+  if (!Array.isArray(value)) return null;
+  return extractOpenAttachmentPathsFromArgs([
+    "",
+    ...value.filter((item): item is string => typeof item === "string"),
+  ]);
 }
 
 export function extractDeepLinkUrlFromSingleInstanceData(additionalData: unknown): string | null {

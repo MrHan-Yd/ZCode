@@ -228,6 +228,8 @@ export function App({
     handleOpenBrowserUrl,
     handleToggleBrowser,
     handleOpenBrowserTab,
+    handleOpenSearchTab,
+    handleOpenAccessTab,
     handleToggleGit,
     handleOpenGit,
     handleOpenTreemapping,
@@ -1239,6 +1241,8 @@ export function App({
         handleToggleTerminal={handleToggleTerminalIfWritable}
         handleToggleBrowser={handleToggleBrowser}
         handleOpenBrowserTab={handleOpenBrowserTab}
+        handleOpenSearchTab={handleOpenSearchTab}
+        handleOpenAccessTab={handleOpenAccessTab}
         handleOpenTreemapping={handleOpenTreemappingIfWritable}
         handleOpenWhiteboard={handleOpenWhiteboard}
         handleOpenDeveloperTools={handleOpenDeveloperTools}

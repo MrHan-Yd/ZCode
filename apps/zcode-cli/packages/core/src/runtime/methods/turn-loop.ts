@@ -7,6 +7,7 @@ import {
   TurnMachineImpl,
 } from "../deps.js";
 import {
+  buildReplyLanguageAnnouncementBody,
   buildRuntimeModeReminderBody,
   buildPlanModeExitReminderBody,
   buildRuntimeOutputStyleReminderBody,
@@ -18,8 +19,10 @@ import {
 } from "../helpers/index.js";
 import {
   systemReminderAttachmentEntry,
+  systemReminderRuntimeMetadata,
   todoReminderRuntimeMetadata,
 } from "../../agent/message-history.js";
+import { querySourceForTask } from "./turn-model-step-usage.js";
 import type { AgentRuntimeInternal } from "../internal.js";
 import { runModelBackedTurnStep } from "./turn-model-step.js";
 import {
@@ -174,6 +177,28 @@ export async function runRegularTurnLoop(
         systemReminderAttachmentEntry("output_style", outputStyleReminderBody),
       ]);
     }
+    // 回复语言：只对主线程宣告，每次收集输入附件时向 Host 读当前设置（不推送、不缓存）。
+    // 公告门控与 environment/model 相同（context 有 env_info 时）；读取失败跳过本次公告。
+    const replyLanguage = await readCurrentReplyLanguage(this, state);
+    const languageReminderBody =
+      querySourceForTask(this.config.taskType) === "main_turn" &&
+      this.latestContextBuildResult?.sections.some((section) => section.source === "env_info") ===
+        true
+        ? buildReplyLanguageAnnouncementBody(state.turnRequestState.entries, replyLanguage)
+        : undefined;
+    if (languageReminderBody !== undefined) {
+      commitTurnRequestEntries(this, state.turnRequestState, [
+        systemReminderAttachmentEntry("language", languageReminderBody),
+      ]);
+      await this.persistSyntheticUserNoticeForSession({
+        messageID: createMessageId(),
+        metadata: { runtimeMessage: systemReminderRuntimeMetadata("language") },
+        sessionId: this.sessionId,
+        source: "language",
+        text: languageReminderBody,
+        traceContext: state.turnTraceContext,
+      });
+    }
     const providerEntries = [...state.turnRequestState.entries];
     const requestEntries = providerEntries;
     // provider-visible user ordering projection 会改变最终 latest user 落点，
@@ -227,11 +252,40 @@ export async function runRegularTurnLoop(
   }
 }
 
+/**
+ * 回复语言只对主线程宣告，每次收集都向 Host 读当前设置（不推送、不缓存）。
+ * null 是没有设置；undefined 是不读或读取失败，只跳过本次公告，不影响本轮。
+ * 返回的 promise 不会 reject（docs/i18n/agent-reply-language.md）。
+ */
+async function readCurrentReplyLanguage(
+  runtime: AgentRuntimeInternal,
+  state: RegularTurnLoopState,
+): Promise<string | null | undefined> {
+  const read = runtime.readReplyLanguage;
+  if (!read || querySourceForTask(runtime.config.taskType) !== "main_turn") return undefined;
+  try {
+    // await 同时接住端口的同步 throw 与 reject。
+    return await read({
+      sessionId: runtime.sessionId,
+      signal: state.turnAbortSignal,
+      traceContext: state.turnTraceContext,
+    });
+  } catch (error) {
+    // 每次收集输入附件都会读一次，与消息流同量级：只记 debug，生产不落盘。
+    runtime.logger?.debug("Reply language read skipped", {
+      ...traceContextToLogContext(state.turnTraceContext),
+      event: "reply_language.read_skipped",
+      module: "core.runtime",
+      errorMessage: error instanceof Error ? error.message : String(error),
+    });
+    return undefined;
+  }
+}
+
 function buildTurnDisallowedTools(
   state: RegularTurnLoopState,
   extraDisallowed?: readonly string[],
-): Set<string> | null {
-  const tools = new Set(state.toolDisallowlist ?? []);
+): Set<string> | null {  const tools = new Set(state.toolDisallowlist ?? []);
   for (const toolName of extraDisallowed ?? []) tools.add(toolName);
   if (isAutomationMutationRestrictedTurn(state)) {
     // 定时任务执行轮只应运行任务 prompt，不能反过来管理自己的定义。

@@ -13,6 +13,8 @@ import {
   ListTreeIcon,
   NotepadTextIcon,
   PackageIcon,
+  SearchIcon,
+  CompassIcon,
   PaletteIcon,
   SquareTerminalIcon,
   TerminalIcon,
@@ -328,6 +330,14 @@ export function SidePaneTabIcon({ tab }: { tab: WorkspaceSidePaneTab }) {
     return <BugIcon className="size-3.5" />;
   }
 
+  if (tab.type === "search") {
+    return <SearchIcon className="size-3.5" />;
+  }
+
+  if (tab.type === "access") {
+    return <CompassIcon className="size-3.5" />;
+  }
+
   if (tab.type === "terminal" || tab.type === "bash-output") {
     return <SquareTerminalIcon className="size-3.5" />;
   }
@@ -534,6 +544,14 @@ export function getSidePaneTabTitle(
 
   if (tab.type === "developer-tools") {
     return formatMessage({ id: "developerTools.title" });
+  }
+
+  if (tab.type === "search") {
+    return formatMessage({ id: "sidePane.search" });
+  }
+
+  if (tab.type === "access") {
+    return formatMessage({ id: "sidePane.access" });
   }
 
   if (tab.type === "terminal" || tab.type === "bash-output") {

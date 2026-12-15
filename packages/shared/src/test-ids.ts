@@ -111,6 +111,8 @@ export const TID_BROWSER_RESPONSIVE_VIEWPORT = "browser-responsive-viewport";
 export const TID_BROWSER_RESPONSIVE_TOOLBAR = "browser-responsive-toolbar";
 /** 浏览器自由尺寸宽度输入框 */
 export const TID_BROWSER_RESPONSIVE_WIDTH_INPUT = "browser-responsive-width-input";
+export const TID_BROWSER_RESPONSIVE_PRESET_SELECT = "browser-responsive-preset-select";
+export const TID_BROWSER_RESPONSIVE_PRESET_OPTION = "browser-responsive-preset-option";
 /** 浏览器自由尺寸高度输入框 */
 export const TID_BROWSER_RESPONSIVE_HEIGHT_INPUT = "browser-responsive-height-input";
 /** 浏览器自由尺寸缩放选择器 */
@@ -146,6 +148,9 @@ export const TID_BROWSER_MORE_BUTTON = "browser-more-button";
 export const TID_BROWSER_OPEN_EXTERNAL_ITEM = "browser-open-external-item";
 /** 浏览器打开调试工具按钮 */
 export const TID_BROWSER_DEVTOOLS_BUTTON = "browser-devtools-button";
+export const TID_BROWSER_EXPORT_PNG_ITEM = "browser-export-png-item";
+export const TID_BROWSER_EXPORT_PDF_ITEM = "browser-export-pdf-item";
+export const TID_BROWSER_RECENT_VISITS = "browser-recent-visits";
 /** 浏览器网页视图 */
 export const TID_BROWSER_WEBVIEW = "browser-webview";
 /** 浏览器页面加载失败的可读错误态 */
@@ -399,6 +404,8 @@ export const TID_SETTINGS_PROMPT_LIBRARY_CONFIG_RESTORE = "settings-prompt-libra
 export const TID_SETTINGS_PROMPT_LIBRARY_SYNC_STATUS = "settings-prompt-library-sync-status";
 /** 常规设置中的增强 Find/Grep 开关 */
 export const TID_SETTINGS_NATIVE_SEARCH_SWITCH = "settings-native-search-switch";
+/** 行为与工具中的 Agent 回复语言输入框 */
+export const TID_SETTINGS_REPLY_LANGUAGE_INPUT = "settings-reply-language-input";
 /** 常规设置中的数据存储路径只读输入框 */
 export const TID_SETTINGS_DATA_BASE_DIR_INPUT = "settings-data-base-dir-input";
 /** 常规设置中的数据存储路径目录选择按钮 */
@@ -493,6 +500,8 @@ export const TID_MCP_SERVER_ROW = "mcp-server-row";
 export const TID_PLUGIN_MCP_SERVER_ROW = "plugin-mcp-server-row";
 /** MCP OAuth 授权按钮（动态后缀为 MCP runtime 名称） */
 export const TID_MCP_OPEN_AUTHORIZATION_BUTTON = "mcp-open-authorization-button";
+/** MCP 添加/编辑表单的「同项目会话共用进程」开关（isolation=workspace） */
+export const TID_MCP_FORM_ISOLATION_SWITCH = "mcp-form-isolation-switch";
 /** 子智能体列表行（动态后缀为子智能体名称） */
 export const TID_SUBAGENT_ROW = "subagent-row";
 /** 内置子智能体模型选择控件（动态后缀为子智能体名称） */

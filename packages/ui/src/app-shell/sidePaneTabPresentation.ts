@@ -19,6 +19,8 @@ export interface SidePaneTabPresentationLabels {
   workflowActorTitle: string;
   workflowScriptTitle: string;
   workflowArtifactTitle: string;
+  searchTitle?: string;
+  accessTitle?: string;
 }
 
 export function getSidePaneTabSearchHint(tab: WorkspaceSidePaneTab): string {
@@ -64,6 +66,8 @@ export function getSidePaneTabSearchHint(tab: WorkspaceSidePaneTab): string {
   if (tab.type === "developer-tools") {
     return "developer tools token debug network status request response headers";
   }
+  if (tab.type === "search") return "search find files features quick open";
+  if (tab.type === "access") return "access browser url recent visits quick open";
   if (tab.type === "terminal" || tab.type === "bash-output")
     return `${tab.title} terminal shell command`;
   return tab.source.path ?? tab.source.title;
@@ -91,6 +95,8 @@ export function getLocalizedSidePaneTabTitle(
       "sidePane.workflowActor": labels.workflowActorTitle,
       "sidePane.workflowScript": labels.workflowScriptTitle,
       "sidePane.workflowArtifact": labels.workflowArtifactTitle,
+      "sidePane.search": labels.searchTitle ?? "Search",
+      "sidePane.access": labels.accessTitle ?? "Access",
     };
     return titleByMessageId[descriptor.id] ?? descriptor.id;
   });
@@ -117,6 +123,8 @@ export function getSidePaneTabTypeLabel(
   if (tab.type === "whiteboard") return labels.whiteboardTitle;
   if (tab.type === "model-trajectory") return labels.modelTrajectoryTitle;
   if (tab.type === "developer-tools") return labels.developerToolsTitle;
+  if (tab.type === "search") return labels.searchTitle ?? "Search";
+  if (tab.type === "access") return labels.accessTitle ?? "Access";
   if (tab.type === "terminal" || tab.type === "bash-output") return labels.terminalTitle;
   return labels.codeViewerTitle;
 }

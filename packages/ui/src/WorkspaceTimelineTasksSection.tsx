@@ -23,6 +23,8 @@ import { useRemoteTimelineTaskStore } from "@/store/remoteTimelineTaskStore.js";
 import { useRemoteWorkspaceSessionStore } from "@/store/remoteWorkspaceSessionStore.js";
 import type { WorkspaceTabState } from "@/store/tabStore.js";
 import { applyTaskQueryCacheMutation } from "@/store/taskQueryCacheStore.js";
+import { offerTaskMembershipUndo } from "@/lib/taskActionUndo.js";
+import { filterUnreadTasks } from "@/lib/taskListUnreadFilter.js";
 
 function buildTimelineItemKey(workspacePath: string, taskId: string, workspaceIdentity?: string) {
   return `${buildTaskWorkspaceKey(workspacePath, workspaceIdentity)}:${taskId}`;
@@ -47,6 +49,7 @@ export function WorkspaceTimelineTasksSection({
   groupByDate = true,
   taskRowVariant = "timeline",
   emptyMessage,
+  unreadOnly = false,
   onSelectTask,
 }: {
   workspaceTabs: WorkspaceTabState[];
@@ -57,6 +60,7 @@ export function WorkspaceTimelineTasksSection({
   groupByDate?: boolean;
   taskRowVariant?: "default" | "timeline";
   emptyMessage?: string;
+  unreadOnly?: boolean;
   onSelectTask: (
     targetWorkspacePath: string,
     taskId: string,
@@ -177,7 +181,11 @@ export function WorkspaceTimelineTasksSection({
       compareZCodeTaskListItems(left, right, taskSortBy),
     );
   }, [localItems, remoteItems, taskSortBy]);
-  const items = sortedItems.slice(0, visibleTaskLimit);
+  const filteredSortedItems = useMemo(
+    () => (unreadOnly ? filterUnreadTasks(sortedItems) : sortedItems),
+    [sortedItems, unreadOnly],
+  );
+  const items = filteredSortedItems.slice(0, visibleTaskLimit);
   const itemByKey = useMemo(() => {
     const nextItemByKey = new Map<string, ZCodeTaskMeta>();
     for (const item of items) {
@@ -354,6 +362,16 @@ export function WorkspaceTimelineTasksSection({
             },
             nextState: { pinned: false, archived: true },
           });
+          offerTaskMembershipUndo({
+            target: {
+              task: meta,
+              taskService: workspaceServices.services.zcodeTaskService,
+              sortBy: taskSortByRef.current,
+              formatMessage: (id) => intlRef.current.formatMessage({ id }),
+            },
+            previous: { pinned: false, archived: false },
+            next: { pinned: false, archived: true },
+          });
         });
     },
     [getCurrentItemContext],
@@ -423,6 +441,16 @@ export function WorkspaceTimelineTasksSection({
             nextTask: meta,
             previousState: { pinned, archived: false },
             nextState: { pinned, archived: false },
+          });
+          offerTaskMembershipUndo({
+            target: {
+              task: meta,
+              taskService: workspaceServices.services.zcodeTaskService,
+              sortBy: taskSortByRef.current,
+              formatMessage: (id) => intlRef.current.formatMessage({ id }),
+            },
+            previous: { pinned: !pinned, archived: false },
+            next: { pinned, archived: false },
           });
         })
         .catch(() => {
@@ -596,7 +624,10 @@ export function WorkspaceTimelineTasksSection({
   if (items.length === 0) {
     return (
       <div className="px-3 py-2 text-ui-base text-foreground-subtle">
-        {emptyMessage ?? intl.formatMessage({ id: "taskList.noTasks" })}
+        {emptyMessage ??
+          intl.formatMessage({
+            id: unreadOnly ? "taskList.noUnreadTasks" : "taskList.noTasks",
+          })}
       </div>
     );
   }
@@ -784,6 +815,16 @@ export function WorkspaceTimelineTasksSection({
                     previousState: { pinned, archived: false },
                     nextState: { pinned, archived: false },
                   });
+                  offerTaskMembershipUndo({
+                    target: {
+                      task: meta,
+                      taskService: contextMenuWorkspaceServices.services.zcodeTaskService,
+                      sortBy: taskSortBy,
+                      formatMessage: (id) => intl.formatMessage({ id }),
+                    },
+                    previous: { pinned: !pinned, archived: false },
+                    next: { pinned, archived: false },
+                  });
                 })
                 .catch(() => {
                   if (contextMenuItem.workspaceIdentity && pinned) {
@@ -858,6 +899,16 @@ export function WorkspaceTimelineTasksSection({
                       archived: false,
                     },
                     nextState: { pinned: false, archived: true },
+                  });
+                  offerTaskMembershipUndo({
+                    target: {
+                      task: meta,
+                      taskService: contextMenuWorkspaceServices.services.zcodeTaskService,
+                      sortBy: taskSortBy,
+                      formatMessage: (id) => intl.formatMessage({ id }),
+                    },
+                    previous: { pinned: false, archived: false },
+                    next: { pinned: false, archived: true },
                   });
                 });
             }}

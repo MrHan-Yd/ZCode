@@ -129,26 +129,25 @@ export function normalizeRuntimeProcessEnv(
   baseEnv: NodeJS.ProcessEnv,
   platform: NodeJS.Platform = process.platform,
 ): NodeJS.ProcessEnv {
-  const normalized = { ...baseEnv };
-  if (platform !== "win32") {
-    return normalized;
-  }
-
+  // 修复原因（4.2.1）：Linux 启动桌面版时，合并本地 .env 与进程环境后可能出现
+  // PATH/Path 等大小写变体（桌面环境、包装脚本或 dotenv 来源不同），而 Linux 子进程环境是
+  // 大小写敏感的：只认大写 PATH，重复变体会让 shell/agent 拿到异常环境。这里对所有平台都
+  // 把 PATH 归一成唯一大写键，保留后出现的值（{...dotenv, ...process.env} 真实进程环境优先）。
+  const normalized: NodeJS.ProcessEnv = {};
   let pathValue: string | undefined;
   for (const [key, value] of Object.entries(baseEnv)) {
-    if (key.toUpperCase() === "PATH" && value !== undefined) {
-      // 后出现的值优先，使 {...dotenv, ...process.env} 保持真实进程环境优先语义。
-      pathValue = value;
-    }
-  }
-  for (const key of Object.keys(normalized)) {
+    if (value === undefined) continue;
     if (key.toUpperCase() === "PATH") {
-      delete normalized[key];
+      pathValue = value;
+      continue;
     }
+    normalized[key] = value;
   }
   if (pathValue !== undefined) {
     normalized.PATH = pathValue;
   }
+  // platform 参数保留用于调用方显式表达平台语义；当前归一规则在 POSIX/Windows 一致。
+  void platform;
   return normalized;
 }
 

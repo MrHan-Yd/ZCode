@@ -22,6 +22,7 @@ import {
   resolveWorkspaceKey,
   resolveZCodeRuntimeEnv,
   sanitizeZCodeRuntimeEnv,
+  truncateUtf16Safe,
 } from "@zcode/shared";
 import {
   findZCodeAgentRuntimeBinary,
@@ -272,9 +273,10 @@ function createAgentStderrTail(): {
     append(line) {
       lineCount += 1;
       const redacted = redactAgentDiagnostic(line);
+      // 4.2.1 修复：诊断行按字符数截断时不能切在代理对中间，否则中文/emoji 末字变成半个乱码。
       const bounded =
         redacted.length > AGENT_STDERR_LINE_MAX_CHARS
-          ? `${redacted.slice(0, AGENT_STDERR_LINE_MAX_CHARS)}…[truncated]`
+          ? `${truncateUtf16Safe(redacted, AGENT_STDERR_LINE_MAX_CHARS)}…[truncated]`
           : redacted;
       tail.push(bounded);
       if (tail.length > AGENT_STDERR_TAIL_MAX_LINES) {
@@ -1074,18 +1076,19 @@ export class ZCodeAgentProcessManager {
               diagnostic: {
                 ...diagnostic,
                 // 脱敏占位符可能比原文长，必须再次限长，避免 IPC schema 拒绝合法异常。
-                name: redactAgentDiagnostic(diagnostic.name).slice(
-                  0,
+                // 截断同样按代理对边界回退，避免异常中文/emoji 变半个字符。
+                name: truncateUtf16Safe(
+                  redactAgentDiagnostic(diagnostic.name),
                   ZCODE_PROCESS_DIAGNOSTIC_NAME_MAX_CHARS,
                 ),
-                message: redactAgentDiagnostic(diagnostic.message).slice(
-                  0,
+                message: truncateUtf16Safe(
+                  redactAgentDiagnostic(diagnostic.message),
                   ZCODE_PROCESS_DIAGNOSTIC_MESSAGE_MAX_CHARS,
                 ),
                 ...(diagnostic.stack !== undefined
                   ? {
-                      stack: redactAgentDiagnostic(diagnostic.stack).slice(
-                        0,
+                      stack: truncateUtf16Safe(
+                        redactAgentDiagnostic(diagnostic.stack),
                         ZCODE_PROCESS_DIAGNOSTIC_STACK_MAX_CHARS,
                       ),
                     }

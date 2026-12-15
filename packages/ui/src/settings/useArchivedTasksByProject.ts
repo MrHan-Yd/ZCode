@@ -14,6 +14,7 @@ import {
 import { deleteArchivedTaskSelection, purgeArchivedTaskSelection } from "@/lib/archivedTaskDeletion.js";
 import { getWorkspaceKey } from "@/lib/workspaceKey.js";
 import { applyTaskQueryCacheMutation } from "@/store/taskQueryCacheStore.js";
+import { offerTaskMembershipUndo } from "@/lib/taskActionUndo.js";
 import { useRemoteWorkspaceSessionStore } from "@/store/remoteWorkspaceSessionStore.js";
 import type { WorkspaceTabState } from "@/store/tabStore.js";
 
@@ -269,7 +270,11 @@ export function useArchivedTasksByProject(workspaceTabs: WorkspaceTabState[]) {
   }, []);
 
   const restoreTask = useCallback(
-    async (state: ProjectArchiveState, task: ZCodeTaskMeta) => {
+    async (
+      state: ProjectArchiveState,
+      task: ZCodeTaskMeta,
+      formatMessage?: (id: string) => string,
+    ) => {
       const resolved = serviceLookup.get(state.project.key);
       if (!resolved) return;
       const meta = await resolved.services.zcodeTaskService.unarchiveTask({
@@ -284,6 +289,17 @@ export function useArchivedTasksByProject(workspaceTabs: WorkspaceTabState[]) {
         nextState: { pinned: false, archived: false },
       });
       removeTaskLocally(state.project.key, task.taskId);
+      if (formatMessage) {
+        offerTaskMembershipUndo({
+          target: {
+            task: meta,
+            taskService: resolved.services.zcodeTaskService,
+            formatMessage,
+          },
+          previous: { pinned: false, archived: true },
+          next: { pinned: false, archived: false },
+        });
+      }
     },
     [removeTaskLocally, serviceLookup],
   );

@@ -1,6 +1,7 @@
 import { open } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { trimIncompleteUtf8Tail, trimLeadingUtf8Continuation } from "@zcode/shared";
 import { getDataBaseDir } from "#src/paths.js";
 
 // 32 MiB 足以覆盖常规最近调用，同时避免 64/256 MiB 诊断文件造成 Host 内存峰值。
@@ -45,7 +46,11 @@ export async function readTrajectoryFileTail(filePath: string): Promise<Trajecto
       bytesRead += result.bytesRead;
     }
 
-    let text = buffer.subarray(0, bytesRead).toString("utf8");
+    // 4.2.1 修复：从文件尾部按字节截取时，起点可能落在中文字符的 UTF-8 续字节上，
+    // 终点也可能落在正在写入的半截字符上；先按 UTF-8 边界裁剪再解码，避免整段尾部出现 U+FFFD 乱码。
+    const rawTail = trimIncompleteUtf8Tail(buffer.subarray(0, bytesRead));
+    const utf8Tail = start > 0 ? trimLeadingUtf8Continuation(rawTail) : rawTail;
+    let text = utf8Tail.toString("utf8");
     if (start > 0) {
       const firstNewline = text.indexOf("\n");
       text = firstNewline === -1 ? "" : text.slice(firstNewline + 1);

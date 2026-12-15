@@ -181,6 +181,7 @@ import {
   clearOAuthRoutesForWindow,
   handleDeepLink,
   handleOpenWorkspacePath,
+  handleOpenAttachmentPaths,
   registerDeepLinkProtocol,
   resolveExternalWorkspaceOpenDialogCopy,
 } from "./desktopOAuthDeepLink.js";
@@ -192,6 +193,8 @@ import {
   extractWorkspaceOpenPath,
   extractDeepLinkUrlFromArgs,
   extractOpenWorkspacePathFromArgs,
+  extractOpenAttachmentPathsFromArgs,
+  extractOpenAttachmentPathsFromSingleInstanceData,
   isWorkspaceOpenUrl,
 } from "./desktopDeepLinkUrl.js";
 import { createRemoteWorkspaceSessionManager } from "./desktopRemoteSessions.js";
@@ -208,6 +211,10 @@ import {
 } from "./resourceManagerWindow.js";
 import { createDesktopHelpConfigReader } from "./desktopHelpConfig.js";
 import { registerPlatformIpcHandlers } from "./desktopMainIpcPlatform.js";
+import {
+  forgetRendererCrashInfo,
+  handleRendererProcessGone,
+} from "./desktopCrashRecovery.js";
 import {
   loadCliMcpFromUserDirectory,
   migrateLegacyCommonMcp,
@@ -301,6 +308,11 @@ const linuxDesktopIntegrationIconPath =
       : join(import.meta.dirname, "../../build/icons/512x512.png")
     : iconPath;
 let currentApplicationLocale: Locale = DEFAULT_LOCALE;
+/**
+ * Agent 回复语言的实时值（docs/i18n/agent-reply-language.md）。每个窗口有自己的 Local Host，
+ * 所以由 Main 持有、写盘后推送给所有 Host；Host 只认 InitLocal 初值与 reply-language-changed。
+ */
+let currentReplyLanguage: string | null = null;
 let closeToTrayOnWindows = true;
 // keep-awake：全局开关 keepAwakeWhileRunning。打开后主进程持有
 // powerSaveBlocker("prevent-app-suspension")，阻止系统闲置休眠（防不了合盖/手动睡眠）。
@@ -684,6 +696,27 @@ const UPDATE_STATUS_WINDOW_READY_HEIGHT = UPDATE_STATUS_WINDOW_PROGRESS_HEIGHT -
 const UPDATE_STATUS_WINDOW_TRAFFIC_LIGHT_POSITION = { x: 10, y: 10 } as const;
 const mainSettingsLifecycle = createSettingServiceWithMigrations();
 const mainSettingService = mainSettingsLifecycle.service;
+
+async function applyReplyLanguage(raw: string): Promise<void> {
+  const trimmed = raw.trim();
+  const language = trimmed.length > 0 ? trimmed : null;
+  // 写盘校验由 setting schema 统一完成（trim/非空/≤256）；非法或写盘失败时内存保持不变。
+  await mainSettingService.update({ replyLanguage: language ?? undefined });
+  currentReplyLanguage = language;
+  for (const child of windowHostProcessMap.values()) {
+    child.postMessage({
+      type: HostMessageTypes.ReplyLanguageChanged,
+      replyLanguage: language,
+    });
+  }
+  for (const win of getApplicationWindowsExcludingCuaIndicator()) {
+    if (!win.isDestroyed()) {
+      win.webContents.send(PlatformChannels.SettingsChanged);
+    }
+  }
+  logger.info(`[settings] replyLanguage=${language ?? "<unset>"}`);
+}
+
 const appLaunchGate = createAppLaunchGate();
 const appLaunchCoordinator = createAppLaunchCoordinator(appLaunchGate);
 const appTelemetryCredentialService = createCredentialService();
@@ -1915,6 +1948,7 @@ function createWindowInstance(startupBootstrap: StartupWindowBootstrap = {}) {
     initialDesktopZoomLevel: currentDesktopZoomLevel,
     initialWindowSize: currentDesktopWindowSize,
     currentApplicationLocale: () => currentApplicationLocale,
+    currentReplyLanguage: () => currentReplyLanguage,
     resolveBrowserViewOwner: (webContentsId) =>
       browserGuestManager.getTabOwnerByWebContentsId(webContentsId),
     persistWindowSize: async (state) => {
@@ -1923,6 +1957,10 @@ function createWindowInstance(startupBootstrap: StartupWindowBootstrap = {}) {
     },
   });
   registerStabilityMainWindow(win);
+  // 只为主业务窗口提供崩溃恢复：记录原因后重载 renderer 显示恢复提示。
+  win.webContents.on("render-process-gone", (_event, details) => {
+    handleRendererProcessGone(win, details, logger);
+  });
   return win;
 }
 
@@ -1953,7 +1991,46 @@ const gotTheLock = app.requestSingleInstanceLock(createDeepLinkSingleInstanceDat
 if (!gotTheLock) {
   app.quit();
 }
+// 系统「用 ZCode 打开」文件：路径加入当前会话输入框（不自动发送），图片按附件预览。
+let lastFocusedMainWindow: BrowserWindow | null = null;
+app.on("browser-window-focus", (_event, win) => {
+  if (getMainApplicationWindows().includes(win)) lastFocusedMainWindow = win;
+});
+function resolveOpenAttachmentTargetWindow(): BrowserWindow | null {
+  const windows = getMainApplicationWindows();
+  const focused = BrowserWindow.getFocusedWindow();
+  if (focused && windows.includes(focused)) return focused;
+  if (lastFocusedMainWindow && windows.includes(lastFocusedMainWindow)) return lastFocusedMainWindow;
+  return windows[0] ?? null;
+}
+function routeOpenAttachmentPaths(paths: readonly string[], source: string): void {
+  if (paths.length === 0) return;
+  if (forceUpdateMainWindowCreationBlocked) {
+    logger.warn("[force-update] 已忽略强制升级期间的打开文件请求", { source });
+    focusForceUpdateGateWindow();
+    return;
+  }
+  if (app.isReady() && getApplicationWindowsExcludingCuaIndicator().length === 0) {
+    // macOS 关掉所有窗口后应用仍在运行，要先建窗口，附件等 renderer ready 后投递。
+    void primaryWindowCoordinator.ensurePrimaryWindow("open-file");
+  }
+  void handleOpenAttachmentPaths(paths, logger, {
+    resolveApplicationWindow: resolveOpenAttachmentTargetWindow,
+    authorizePreviewPath: localMediaPreviewPathRegistry.authorize,
+  });
+}
+// macOS 冷启动 open-file 早于 ready，必须在模块顶层注册，否则文件会丢。
+app.on("open-file", (event, path) => {
+  event.preventDefault();
+  routeOpenAttachmentPaths(extractOpenAttachmentPathsFromArgs(["", path]), "open-file");
+});
+// Windows / Linux 冷启动：文件关联把路径作为启动参数传入。
+routeOpenAttachmentPaths(extractOpenAttachmentPathsFromArgs(process.argv), "startup-argv");
+
 app.on("second-instance", (_event, argv, _workingDirectory, additionalData) => {
+  const openAttachmentPaths =
+    extractOpenAttachmentPathsFromSingleInstanceData(additionalData) ??
+    extractOpenAttachmentPathsFromArgs(argv);
   if (
     handleSecondInstanceWorkspaceRequest({
       additionalData,
@@ -1974,6 +2051,13 @@ app.on("second-instance", (_event, argv, _workingDirectory, additionalData) => {
       workspaceConfirmationCopy: resolveExternalWorkspaceConfirmationCopy(),
     })
   ) {
+    if (openAttachmentPaths.length > 0) {
+      routeOpenAttachmentPaths(openAttachmentPaths, "second-instance");
+    }
+    return;
+  }
+  if (openAttachmentPaths.length > 0) {
+    routeOpenAttachmentPaths(openAttachmentPaths, "second-instance");
     return;
   }
 
@@ -2031,6 +2115,7 @@ app.whenReady().then(async () => {
       loadedBootstrapLocale = true;
       currentApplicationLocale = bootstrapSettings.locale;
     }
+    currentReplyLanguage = bootstrapSettings.replyLanguage?.trim() || null;
     closeToTrayOnWindows = bootstrapSettings.closeToTrayOnWindows ?? true;
     keepAwakeWhileRunning = bootstrapSettings.keepAwakeWhileRunning ?? false;
     currentDesktopZoomLevel = clampDesktopZoomLevel(bootstrapSettings.desktopZoomLevel ?? 0);
@@ -2220,6 +2305,7 @@ app.whenReady().then(async () => {
     windowUnreadCountMap,
     resolveSystemLocale: resolveSystemApplicationLocale,
     currentApplicationLocale: () => currentApplicationLocale,
+    applyReplyLanguage,
     executeDesktopCommand: executeDesktopCommandForApp,
     acknowledgePostUpdateReleaseNotes: (version) =>
       acknowledgePostUpdateReleaseNotes(version, mainSettingService),
@@ -2404,6 +2490,7 @@ app.on("browser-window-created", (_, win) => {
     // 录制中关窗/崩溃时 renderer 不会发复位 IPC，这里按发起 webContents 复位录制态，
     // 防止菜单 accelerator 被永久摘除。
     resetShortcutRecordingForWebContents(windowWebContentsId);
+    forgetRendererCrashInfo(windowWebContentsId);
   });
   // 渲染进程崩溃但窗口存活时 closed 不会触发，崩溃路径同样按 owner 复位
   // （owner 不匹配时天然幂等）。

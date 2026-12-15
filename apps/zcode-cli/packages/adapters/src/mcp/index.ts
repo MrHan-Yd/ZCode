@@ -174,6 +174,7 @@ export function createMcpAdapterConnectionPool(
   });
 }
 
+export { createMcpTransportFetch } from "./network.js";
 export {
   createMcpConnectionPool,
   type McpConnectionPool,

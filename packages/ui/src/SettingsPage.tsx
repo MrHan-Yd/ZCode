@@ -70,6 +70,8 @@ import { AutomationsSection } from "@/settings/AutomationsSection.js";
 import { SegmentPill } from "@/settings/PluginStoreListView.js";
 import { PluginsSection } from "@/settings/PluginsSection.js";
 import { ArchiveManagementSection } from "@/settings/ArchiveManagementSection.js";
+import { WorktreesSettingsSection } from "@/settings/WorktreesSettingsSection.js";
+import { ProjectsSettingsSection } from "@/settings/ProjectsSettingsSection.js";
 import { HooksSection } from "@/settings/HooksSection.js";
 import {
   PromptLibrarySection,
@@ -348,6 +350,8 @@ export function SettingsPage({
   const setCodePreviewSettings = useZCodeStore((state) => state.setCodePreviewSettings);
   const uiFontSizePx = useZCodeStore((state) => state.uiFontSizePx);
   const setUiFontSizePx = useZCodeStore((state) => state.setUiFontSizePx);
+  const fontSmoothingEnabled = useZCodeStore((state) => state.fontSmoothingEnabled);
+  const setFontSmoothingEnabled = useZCodeStore((state) => state.setFontSmoothingEnabled);
   const notificationEnabled = useZCodeStore((state) => state.notificationEnabled);
   const setNotificationEnabled = useZCodeStore((state) => state.setNotificationEnabled);
   const notificationSoundEnabled = useZCodeStore((state) => state.notificationSoundEnabled);
@@ -689,6 +693,8 @@ export function SettingsPage({
   const askUserQuestionAutoResolutionEnabled =
     sharedSettings?.askUserQuestionAutoResolutionEnabled !== false;
   const modelIoFullRetentionEnabled = sharedSettings?.modelIoFullRetentionEnabled === true;
+  const pluginAutoRecommendationEnabled =
+    sharedSettings?.pluginAutoRecommendationEnabled === true;
   const [dataBaseDir, setDataBaseDir] = useState("");
   const [terminalInheritSystemProfile, setTerminalInheritSystemProfile] = useState(true);
   const [terminalFontFamily, setTerminalFontFamily] = useState("");
@@ -920,6 +926,21 @@ export function SettingsPage({
         action: "toggle_model_io_retention",
         trigger: "switch",
         operation: () => updateSharedSettings({ modelIoFullRetentionEnabled: enabled }),
+        completed: {
+          resultSource: "shared_settings",
+          stateAfter: enabled ? "enabled" : "disabled",
+        },
+      });
+    },
+    [updateSharedSettings],
+  );
+  const handlePluginAutoRecommendationEnabledChange = useCallback(
+    async (enabled: boolean) => {
+      await runSettingsActionAsync({
+        featureId: "settings.conversation",
+        action: "toggle_plugin_auto_recommendation",
+        trigger: "switch",
+        operation: () => updateSharedSettings({ pluginAutoRecommendationEnabled: enabled }),
         completed: {
           resultSource: "shared_settings",
           stateAfter: enabled ? "enabled" : "disabled",
@@ -1690,6 +1711,8 @@ export function SettingsPage({
                               askUserQuestionAutoResolutionEnabled
                             }
                             modelIoFullRetentionEnabled={modelIoFullRetentionEnabled}
+                            pluginAutoRecommendationEnabled={pluginAutoRecommendationEnabled}
+                            replyLanguage={sharedSettings?.replyLanguage ?? ""}
                             onDataBaseDirChange={handleDataBaseDirChange}
                             onSelectDataBaseDir={selectDirectory}
                             onTerminalInheritSystemProfileChange={
@@ -1702,6 +1725,9 @@ export function SettingsPage({
                             }
                             onModelIoFullRetentionEnabledChange={
                               handleModelIoFullRetentionEnabledChange
+                            }
+                            onPluginAutoRecommendationEnabledChange={
+                              handlePluginAutoRecommendationEnabledChange
                             }
                             onHttpProxyChange={handleHttpProxyChange}
                             onHttpProxyNoProxyChange={handleHttpProxyNoProxyChange}
@@ -1758,6 +1784,9 @@ export function SettingsPage({
                                 failureStage: "local_commit",
                               })
                             }
+                            isMacDesktop={Boolean(isMacDesktop)}
+                            fontSmoothingEnabled={fontSmoothingEnabled}
+                            setFontSmoothingEnabled={setFontSmoothingEnabled}
                           />
                         ) : activeSection === "shortcuts" ? (
                           <ShortcutSettingsSection isDesktop={Boolean(isDesktop)} />
@@ -1866,6 +1895,10 @@ export function SettingsPage({
                           />
                         ) : activeSection === "archive" ? (
                           <ArchiveManagementSection workspaceTabs={workspaceTabs} />
+                        ) : activeSection === "worktrees" ? (
+                          <WorktreesSettingsSection workspaceTabs={workspaceTabs} />
+                        ) : activeSection === "projects" ? (
+                          <ProjectsSettingsSection workspaceTabs={workspaceTabs} />
                         ) : activeSection === "subagents" ? (
                           <SubagentsSection
                             onManageModels={handleOpenModelProviderSettings}

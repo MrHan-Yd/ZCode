@@ -18,6 +18,7 @@ import {
 } from "@zcode/shared";
 import { Alert, AlertDescription } from "./components/ui/alert.js";
 import { Button } from "./components/ui/button.js";
+import { toast } from "./components/ui/toast.js";
 import { ZCodeAboutLogo } from "@/components/ui/ZCodeAboutLogo.js";
 import { useOAuth } from "./hooks/useOAuth.js";
 import { useZCodeIntl } from "./i18n/IntlProvider.js";
@@ -79,6 +80,7 @@ function LoginPanel({ active, onComplete }: LoginPanelProps) {
     providers,
     loadingProviders,
     pendingProvider,
+    authorizeUrl,
     refreshProviders,
   } = useOAuth();
   const user = useZCodeStore((s) => s.user);
@@ -247,6 +249,19 @@ function LoginPanel({ active, onComplete }: LoginPanelProps) {
     setLoginMode("providers");
   }, []);
 
+  const handleCopyLoginLink = useCallback(async () => {
+    if (!authorizeUrl || typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
+      toast(intl.formatMessage({ id: "login.oauth.copyLinkFailed" }));
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(authorizeUrl);
+      toast(intl.formatMessage({ id: "login.oauth.copyLinkSuccess" }));
+    } catch {
+      toast(intl.formatMessage({ id: "login.oauth.copyLinkFailed" }));
+    }
+  }, [authorizeUrl, intl]);
+
   useEffect(() => {
     if (active) {
       wasActiveRef.current = true;
@@ -391,6 +406,22 @@ function LoginPanel({ active, onComplete }: LoginPanelProps) {
             >
               {intl.formatMessage({ id: "login.oauth.cancel" })}
             </Button>
+            {/* 第三行固定占位，授权链接晚到时只替换内容，不改变卡片高度和按钮位置。 */}
+            <div className="flex h-7 items-center justify-center gap-1 text-center text-ui-sm text-foreground-subtle">
+              {authorizeUrl ? (
+                <>
+                  <span>{intl.formatMessage({ id: "login.oauth.browserNotOpened" })}</span>
+                  <button
+                    type="button"
+                    className="font-medium text-brand underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    data-testid="oauth-copy-login-link"
+                    onClick={() => void handleCopyLoginLink()}
+                  >
+                    {intl.formatMessage({ id: "login.oauth.copyLoginLink" })}
+                  </button>
+                </>
+              ) : null}
+            </div>
           </div>
         )}
 

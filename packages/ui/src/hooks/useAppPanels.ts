@@ -23,6 +23,8 @@ import {
   openWhiteboardSidePane,
   openModelTrajectorySidePane,
   openTerminalSidePane,
+  activateSearchSidePane,
+  activateAccessSidePane,
   openSubagentSessionSidePane,
   openSubagentDirectorySidePane,
   openSelectionSideChatPane,
@@ -785,6 +787,18 @@ export function useAppPanels(options: {
       return next;
     });
   }, [commitOpenedSidePaneState, revealSidePaneForCurrentOwner, workspaceAbsPath]);
+
+  const handleOpenSearchTab = useCallback(() => {
+    revealSidePaneForCurrentOwner();
+    commitOpenedSidePaneState((current) => activateSearchSidePane(current));
+  }, [commitOpenedSidePaneState, revealSidePaneForCurrentOwner]);
+
+  const handleOpenAccessTab = useCallback(() => {
+    revealSidePaneForCurrentOwner();
+    commitOpenedSidePaneState((current) =>
+      activateAccessSidePane(current, { remoteSessionId: workspaceRemoteSessionId }),
+    );
+  }, [commitOpenedSidePaneState, revealSidePaneForCurrentOwner, workspaceRemoteSessionId]);
 
   const handleOpenTerminalTab = useCallback(() => {
     if (isOfficeMode) return;
@@ -1582,6 +1596,8 @@ export function useAppPanels(options: {
     handleOpenBrowserUrl,
     handleToggleBrowser,
     handleOpenBrowserTab,
+    handleOpenSearchTab,
+    handleOpenAccessTab,
     handleToggleGit,
     handleOpenGit,
     handleOpenTreemapping,

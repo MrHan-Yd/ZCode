@@ -2,6 +2,7 @@ import type { MarkdownSelectionTarget } from "@/lib/conversationSelectionReferen
 /* eslint-disable max-lines -- PreviewPane 内容路由同时承载文本、图片、媒体、Office、PDF 和 PPTX 渲染。 */
 import type { BundledTheme } from "shiki";
 import { useMemo, type Ref, type SyntheticEvent, type UIEventHandler } from "react";
+import { Button } from "@/components/ui/button.js";
 import type { FileBinaryPreview, FileMediaPreview, FileTextSlice } from "@zcode/shared";
 import { inferCodeLanguage } from "@/lib/codeViewer.js";
 import type { CodeViewerSource } from "@/lib/codeViewer.js";
@@ -26,6 +27,8 @@ import type { PptxElementReferenceSource } from "@/lib/pptxElementReference.js";
 import type { MediaCodeViewerSource, PptxReferencePreviewNavigation } from "@/lib/codeViewer.js";
 import { resolveCodeReviewContentProjection } from "@/previewPaneCodeReview.js";
 import { resolveFileLineAnchorProjection } from "@/lib/codeViewerLineAnchor.js";
+import { getPathLeaf } from "@/lib/path.js";
+import { getWorkspaceFileRelativePath } from "@/workspace-file-tree/model.js";
 
 interface PreviewPaneContentProps {
   source: CodeViewerSource;
@@ -59,6 +62,8 @@ interface PreviewPaneContentProps {
   theme?: Theme;
   workspacePath?: string;
   onOpenBrowserUrl?: (url: string) => void;
+  /** 文件超过预览上限时，提供用外部编辑器打开原文件的入口。 */
+  onOpenFile?: () => void;
   markdownSelectionTarget?: MarkdownSelectionTarget;
   markdownViewMode: "preview" | "code";
   svgViewMode: "preview" | "code";
@@ -119,6 +124,7 @@ export function PreviewPaneContent({
   theme,
   workspacePath,
   onOpenBrowserUrl,
+  onOpenFile,
   markdownSelectionTarget,
   markdownViewMode,
   svgViewMode,
@@ -139,6 +145,18 @@ export function PreviewPaneContent({
     unavailable: intl.formatMessage({ id: "codeViewer.mediaUnavailable" }),
     unsupported: intl.formatMessage({ id: "codeViewer.mediaUnsupported" }),
   };
+  const imageFileReference = useMemo(() => {
+    if (!source.path || !workspacePath) return undefined;
+    return {
+      type: "file" as const,
+      workspacePath,
+      ...(source.workspaceIdentity ? { workspaceIdentity: source.workspaceIdentity } : {}),
+      path: source.path,
+      relativePath: getWorkspaceFileRelativePath(workspacePath, source.path),
+      name: getPathLeaf(source.path),
+    };
+  }, [source.path, source.workspaceIdentity, workspacePath]);
+
   const multiFileDiffFiles = useMemo(() => {
     if (source.type !== "multi-file-diff") {
       return null;
@@ -216,7 +234,14 @@ export function PreviewPaneContent({
     }
 
     if (isSvgSource && svgViewMode === "preview") {
-      return <SvgPreviewContent title={source.title} svgContent={source.content} />;
+      return (
+        <SvgPreviewContent
+          title={source.title}
+          svgContent={source.content}
+          sourcePath={source.path}
+          fileReference={imageFileReference}
+        />
+      );
     }
 
     return (
@@ -266,6 +291,7 @@ export function PreviewPaneContent({
         title={source.title}
         imageSource={`data:${imagePreview.mediaType};base64,${imagePreview.dataBase64}`}
         sourcePath={source.path}
+        fileReference={imageFileReference}
       />
     );
   }
@@ -378,8 +404,13 @@ export function PreviewPaneContent({
 
   if (fileTooLarge) {
     return (
-      <div className="p-3 text-ui-base text-foreground-subtle">
-        {intl.formatMessage({ id: "codeViewer.fileTooLarge" })}
+      <div className="flex flex-col items-start gap-3 p-3 text-ui-base text-foreground-subtle">
+        <span>{intl.formatMessage({ id: "codeViewer.fileTooLarge" })}</span>
+        {onOpenFile ? (
+          <Button type="button" variant="outline" size="sm" onClick={onOpenFile}>
+            {intl.formatMessage({ id: "codeViewer.openOriginal" })}
+          </Button>
+        ) : null}
       </div>
     );
   }
@@ -440,7 +471,14 @@ export function PreviewPaneContent({
   }
 
   if (source.type !== "code-review" && isSvgFile && svgViewMode === "preview") {
-    return <SvgPreviewContent title={source.title} svgContent={filePreview.content} />;
+    return (
+      <SvgPreviewContent
+        title={source.title}
+        svgContent={filePreview.content}
+        sourcePath={source.path}
+        fileReference={imageFileReference}
+      />
+    );
   }
 
   return (

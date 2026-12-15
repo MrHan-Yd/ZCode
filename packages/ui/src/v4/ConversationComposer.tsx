@@ -155,6 +155,11 @@ import { PptxElementReferenceChip } from "@/v4/composer/PptxElementReferenceChip
 import { useOpenPptxElementReference } from "@/v4/composer/useOpenPptxElementReference.js";
 import type { CodeViewerSource } from "@/lib/codeViewer.js";
 import { useConversationSelectionReferences } from "@/v4/composer/useConversationSelectionReferences.js";
+import {
+  dispatchConversationSelectionEdit,
+  recordSentConversationSelections,
+} from "@/lib/conversationSelectionReference.js";
+import { deleteConversationAnnotationWithUndo } from "@/selection-comment/index.js";
 import { ConversationBackgroundWorkTrigger } from "@/v4/composer/ConversationBackgroundWorkTrigger.js";
 import { V4ComposerCuaEntry } from "@/v4/composer/V4ComposerCuaEntry.js";
 import { OrchestrationTrigger } from "@/v4/composer/OrchestrationTrigger.js";
@@ -482,6 +487,8 @@ interface ConversationComposerProps {
   onComposerRestoreApplied?: (requestId: number) => void;
   /** 副屏会话不提供 goal 能力；协议层仍会拒绝直接调用。 */
   suppressGoalCommands?: boolean;
+  /** 当前会话支持注释评论时，注释列表提供“编辑/添加评论”入口（在正文编号处打开编辑浮层）。 */
+  selectionCommentEnabled?: boolean;
   /** App 层本地斜杠命令（如 `/side`），由 SessionPane 按门禁组装后透传。 */
   appSlashCommands?: readonly AppSlashCommand[];
   /** 把 composer 的 drop 路由暴露给整个对话 pane / 桌面草稿标题栏。 */
@@ -550,6 +557,7 @@ function ConversationComposerImpl({
   composerRestoreRequest = null,
   onComposerRestoreApplied,
   suppressGoalCommands = false,
+  selectionCommentEnabled = false,
   appSlashCommands,
   onDropTargetControllerChange,
   orchestrationControls,
@@ -760,7 +768,11 @@ function ConversationComposerImpl({
     limitReason: conversationSelectionLimitReason,
     removeReference: removeConversationSelectionReference,
     clearReferences: clearConversationSelectionReferences,
-  } = useConversationSelectionReferences({ sessionId, workspaceKey });
+  } = useConversationSelectionReferences({
+    sessionId,
+    workspaceKey,
+    liveSourceRows: sessionId ? (snapshot?.rows ?? null) : null,
+  });
   const hasConversationSelectionReferences = conversationSelectionReferences.length > 0;
 
   // ── 草稿 per-session 持久化（切会话/刷新不丢；mention pill 经 editorStateJson 保真）──
@@ -1434,6 +1446,10 @@ function ConversationComposerImpl({
         currentPptxElementReferences.forEach((reference) =>
           removePptxElementReference(reference.id),
         );
+        // 已发出的注释在正文里改画灰色“已发送”标记。
+        if (sessionId) {
+          recordSentConversationSelections(sessionId, workspaceKey, currentConversationSelections);
+        }
         currentConversationSelections.forEach((reference) =>
           removeConversationSelectionReference(reference.id),
         );
@@ -1487,6 +1503,7 @@ function ConversationComposerImpl({
       pptxElementReferences,
       workspaceIdentity,
       workspacePath,
+      workspaceKey,
     ],
   );
 
@@ -2007,7 +2024,23 @@ function ConversationComposerImpl({
             />
             <ConversationSelectionReferenceChip
               references={conversationSelectionReferences}
-              onRemove={removeConversationSelectionReference}
+              numbered
+              onRemove={(id) => {
+                deleteConversationAnnotationWithUndo({
+                  sessionId,
+                  workspaceKey,
+                  id,
+                  formatMessage: (messageId) => intl.formatMessage({ id: messageId }),
+                });
+                // 存储里已删除；这里只同步清掉 hook 内的超限/提示状态。
+                removeConversationSelectionReference(id);
+              }}
+              onEdit={
+                selectionCommentEnabled && sessionId
+                  ? (id, fallback) =>
+                      dispatchConversationSelectionEdit({ sessionId, workspaceKey, id, fallback })
+                  : undefined
+              }
               onRemoveAll={clearConversationSelectionReferences}
             />
           </div>
@@ -2037,6 +2070,9 @@ function ConversationComposerImpl({
     pptxElementReferences,
     onOpenCodeViewer,
     openPptxElementReference,
+    selectionCommentEnabled,
+    sessionId,
+    workspaceKey,
   ]);
 
   // 发送/停止控制簇（对齐旧 ChatViewComposer.submitControlNode 结构：

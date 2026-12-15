@@ -43,6 +43,23 @@ export const officialSeaPlugins = [
     // 导致发布产物不 seed browser-use，进而无法装配宿主 node_repl MCP。
     version: "0.5.1",
   },
+  {
+    marketplace: "zcode-plugins-official",
+    name: "design",
+    packageName: "@zcode/design-plugin",
+    requiresRuntime: false,
+    rootPath: join("packages", "design-plugin"),
+    version: "0.8.0",
+  },
+  {
+    marketplace: "zcode-plugins-official",
+    name: "zcode-site",
+    packageName: "@zcode/zcode-site-plugin",
+    requiresRuntime: true,
+    requiredRuntimePaths: ["dist/server.mjs", "dist/ui/panel.html"],
+    rootPath: join("packages", "zcode-site-plugin"),
+    version: "0.5.1",
+  },
 ];
 
 export const collectSeaOfficialPluginAssets = async ({

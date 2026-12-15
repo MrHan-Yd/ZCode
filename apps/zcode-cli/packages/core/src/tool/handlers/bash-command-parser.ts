@@ -56,6 +56,79 @@ const NO_UNSUPPORTED_NODE_TYPES: readonly string[] = Object.freeze([]);
 const BASH_ANALYSIS_CACHE_MAX_ENTRIES = 256;
 const bashAnalysisCache = new Map<string, BashCommandAnalysis>();
 
+/**
+ * unbash 4.0.1 的 readAnsiCQuoted 在 `$'...` 未闭合且最后一个字符是孤立反斜杠时
+ * （例如 `$'\\`）内层扫描不前进，解析会永久卡死。这里在调用 parser 前按 shell 引号
+ * 状态预检该形态，直接按语法错误返回，避免权限判定/工具调用线程被挂住。
+ */
+function hasUnterminatedAnsiCQuoteTrailingBackslash(command: string): boolean {
+  if (!command.endsWith("\\")) return false;
+  const len = command.length;
+  const scanAnsiC = (start: number): "closed" | "hang" | "unterminated" => {
+    let index = start;
+    while (index < len) {
+      const ch = command[index];
+      if (ch === "\\") {
+        if (index + 1 >= len) return "hang";
+        index += 2;
+        continue;
+      }
+      if (ch === "'") return "closed";
+      index += 1;
+    }
+    return "unterminated";
+  };
+  let index = 0;
+  let mode: "normal" | "single" | "double" = "normal";
+  while (index < len) {
+    const ch = command[index];
+    if (mode === "single") {
+      if (ch === "'") mode = "normal";
+      index += 1;
+      continue;
+    }
+    if (ch === "\\") {
+      index += 2;
+      continue;
+    }
+    if (mode === "double") {
+      if (ch === '"') {
+        mode = "normal";
+        index += 1;
+        continue;
+      }
+      if (ch === "$" && command[index + 1] === "'") {
+        const result = scanAnsiC(index + 2);
+        if (result === "hang") return true;
+        if (result === "unterminated") return false;
+        index += 2;
+        continue;
+      }
+      index += 1;
+      continue;
+    }
+    if (ch === "'") {
+      mode = "single";
+      index += 1;
+      continue;
+    }
+    if (ch === '"') {
+      mode = "double";
+      index += 1;
+      continue;
+    }
+    if (ch === "$" && command[index + 1] === "'") {
+      const result = scanAnsiC(index + 2);
+      if (result === "hang") return true;
+      if (result === "unterminated") return false;
+      index += 2;
+      continue;
+    }
+    index += 1;
+  }
+  return false;
+}
+
 export function analyzeBashCommand(command: string): BashCommandAnalysis {
   const cached = bashAnalysisCache.get(command);
   if (cached) {
@@ -77,6 +150,12 @@ function parseBashCommand(command: string): BashCommandAnalysis {
     return emptyAnalysis();
   }
   if (command.length > MAX_BASH_PARSE_LENGTH) {
+    return {
+      ...emptyAnalysis(),
+      hasParseErrors: true,
+    };
+  }
+  if (hasUnterminatedAnsiCQuoteTrailingBackslash(command)) {
     return {
       ...emptyAnalysis(),
       hasParseErrors: true,

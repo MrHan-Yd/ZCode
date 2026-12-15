@@ -7,6 +7,8 @@ export type SidebarTaskSortBy = "created" | "updated";
 interface SidebarTaskPreferences {
   organizeBy: SidebarTaskOrganizeBy;
   sortBy: SidebarTaskSortBy;
+  /** 仅看未读：从 task meta.unreadAt 派生，只影响当前端展示偏好。 */
+  unreadOnly: boolean;
 }
 
 const SIDEBAR_TASK_PREFERENCES_STORAGE_KEY = "zcode-sidebar-task-preferences";
@@ -14,6 +16,7 @@ const SIDEBAR_TASK_PREFERENCES_STORAGE_KEY = "zcode-sidebar-task-preferences";
 const DEFAULT_SIDEBAR_TASK_PREFERENCES: SidebarTaskPreferences = {
   organizeBy: "project",
   sortBy: "updated",
+  unreadOnly: false,
 };
 
 function isSidebarTaskOrganizeBy(value: unknown): value is SidebarTaskOrganizeBy {
@@ -46,6 +49,7 @@ export function readSidebarTaskPreferences(
       sortBy: isSidebarTaskSortBy(parsed.sortBy)
         ? parsed.sortBy
         : DEFAULT_SIDEBAR_TASK_PREFERENCES.sortBy,
+      unreadOnly: parsed.unreadOnly === true,
     };
   } catch {
     return DEFAULT_SIDEBAR_TASK_PREFERENCES;
@@ -65,6 +69,7 @@ export function persistSidebarTaskPreferences(
       JSON.stringify({
         organizeBy: preferences.organizeBy,
         sortBy: preferences.sortBy,
+        unreadOnly: preferences.unreadOnly,
       }),
     );
   } catch {

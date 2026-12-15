@@ -175,7 +175,14 @@ export class NodeFileSystemAdapter implements FileSystemPort {
       const maxBytes = request.maxBytes;
       const truncated = maxBytes !== undefined && info.size > maxBytes;
       const buffer = truncated ? await readFirstBytes(path, maxBytes) : await readFile(path);
-      const decoded = decodeTextBuffer({ buffer, encoding: request.encoding, path });
+      // 4.2.1 修复：截断读取可能切在中文 UTF-8 多字节序列中间；告知解码器按截断边界安全裁剪，
+      // 避免把半个字符解码成 U+FFFD 乱码或让编码探测误判成 GBK。
+      const decoded = decodeTextBuffer({
+        buffer,
+        encoding: request.encoding,
+        path,
+        truncated,
+      });
       const rawContent = decoded.content;
       const encoding = decoded.encoding;
       const isText = shouldNormalizeLineEndings(encoding);

@@ -6,12 +6,14 @@ import {
   type FileSystemTextEncoding,
 } from "@zcode/contracts";
 import iconv from "iconv-lite";
+import { trimIncompleteUtf8Tail } from "@zcode/shared";
 
 const UTF8_BOM = [0xef, 0xbb, 0xbf] as const;
 const UTF16LE_BOM = [0xff, 0xfe] as const;
 const LEGACY_CHINESE_ENCODINGS = ["gb2312", "gbk", "gb18030"] as const;
 const BINARY_CONTROL_BYTE_THRESHOLD = 0.3;
 const MAX_DETECTION_TRAILING_DROP_BYTES = 3;
+const MAX_UTF8_SEQUENCE_BYTES = 4;
 const NON_TEXT_ENCODINGS = new Set(["base64", "base64url", "hex"]);
 
 type LegacyChineseEncoding = (typeof LEGACY_CHINESE_ENCODINGS)[number];
@@ -26,7 +28,11 @@ interface StreamingTextDecoder {
   end(): string;
 }
 
-export function detectTextEncoding(buffer: Buffer, path?: string): FileSystemTextEncoding {
+export function detectTextEncoding(
+  buffer: Buffer,
+  path?: string,
+  options?: { truncated?: boolean },
+): FileSystemTextEncoding {
   if (buffer.length >= 3 && bytesStartWith(buffer, UTF8_BOM)) {
     return "utf8";
   }
@@ -38,6 +44,14 @@ export function detectTextEncoding(buffer: Buffer, path?: string): FileSystemTex
   }
   if (isValidUtf8(buffer)) {
     return "utf8";
+  }
+  // 4.2.1 修复：截断样本可能切在中文字符的 UTF-8 多字节序列中间，fatal 校验会失败并误判成 GBK。
+  // 仅在调用方明确告知 truncated 时裁掉不完整尾序列再校验，避免掩盖完整文件的非法字节。
+  if (options?.truncated) {
+    const trimmed = trimIncompleteUtf8Tail(buffer);
+    if (trimmed.length !== buffer.length && isValidUtf8(trimmed)) {
+      return "utf8";
+    }
   }
   for (const encoding of LEGACY_CHINESE_ENCODINGS) {
     if (roundTripsWithOptionalTrailingDrop(buffer, encoding)) {
@@ -51,10 +65,14 @@ export function decodeTextBuffer(request: {
   buffer: Buffer;
   encoding?: FileSystemTextEncoding;
   path?: string;
+  truncated?: boolean;
 }): DecodedTextBuffer {
-  const encoding = request.encoding ?? detectTextEncoding(request.buffer, request.path);
+  // 4.2.1 修复：截断读取的末尾可能包含半个 UTF-8 字符/奇数字节 UTF-16，直接解码会出现 U+FFFD 乱码。
+  const encoding =
+    request.encoding ??
+    detectTextEncoding(request.buffer, request.path, { truncated: request.truncated === true });
   return {
-    content: decodeBufferWithEncoding(request.buffer, encoding),
+    content: decodeBufferWithEncoding(request.buffer, encoding, request.truncated === true),
     encoding,
   };
 }
@@ -105,11 +123,50 @@ export function shouldNormalizeLineEndings(encoding: FileSystemTextEncoding): bo
   return !NON_TEXT_ENCODINGS.has(normalizeEncodingName(encoding));
 }
 
-function decodeBufferWithEncoding(buffer: Buffer, encoding: FileSystemTextEncoding): string {
+function decodeBufferWithEncoding(
+  buffer: Buffer,
+  encoding: FileSystemTextEncoding,
+  truncated = false,
+): string {
   if (isLegacyChineseEncoding(encoding)) {
+    if (!truncated) return iconv.decode(buffer, encoding);
+    // 截断处的最后一个 GBK 字符可能不完整，最多回退 3 字节寻找不产生替换符的解码结果。
+    const maxDrop = Math.min(MAX_DETECTION_TRAILING_DROP_BYTES, buffer.length);
+    for (let drop = 0; drop <= maxDrop; drop += 1) {
+      const candidate = drop === 0 ? buffer : buffer.subarray(0, buffer.length - drop);
+      const decoded = iconv.decode(candidate, encoding);
+      if (!decoded.endsWith("\uFFFD")) return decoded;
+    }
     return iconv.decode(buffer, encoding);
   }
+  if (truncated && normalizeEncodingName(encoding) === "utf8") {
+    const trimmed = trimIncompleteUtf8Tail(buffer);
+    if (trimmed.length !== buffer.length && isValidUtf8(trimmed)) {
+      return trimmed.toString(encoding);
+    }
+  }
+  if (truncated && normalizeEncodingName(encoding) === "utf16le") {
+    return buffer.subarray(0, buffer.length - (buffer.length % 2)).toString(encoding);
+  }
   return buffer.toString(encoding);
+}
+
+export function getUtf8CompletionBytes(buffer: Buffer): number {
+  // 这里只计算尾部候选所缺的字节；补齐后仍须严格校验，不能据此确认编码。
+  let start = buffer.length - 1;
+  const earliestStart = Math.max(0, buffer.length - MAX_UTF8_SEQUENCE_BYTES);
+  while (start > earliestStart && (buffer[start]! & 0xc0) === 0x80) start -= 1;
+  const lead = buffer[start];
+  if (lead === undefined) return 0;
+  const sequenceBytes =
+    lead >= 0xc2 && lead <= 0xdf
+      ? 2
+      : lead >= 0xe0 && lead <= 0xef
+        ? 3
+        : lead >= 0xf0 && lead <= 0xf4
+          ? 4
+          : 0;
+  return Math.max(0, sequenceBytes - (buffer.length - start));
 }
 
 function assertLegacyEncodingRoundTrip(request: {
@@ -145,6 +202,7 @@ function roundTripsWithOptionalTrailingDrop(
 
 function isValidUtf8(buffer: Buffer): boolean {
   try {
+    // stream 模式会把 GBK 的 D6 暂存为 UTF-8 候选；必须补齐后严格校验，拒绝 D6 D0 等非法序列。
     new TextDecoder("utf-8", { fatal: true }).decode(buffer);
     return true;
   } catch {

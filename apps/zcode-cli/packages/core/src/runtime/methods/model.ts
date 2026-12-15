@@ -274,8 +274,19 @@ export async function runModelTextRequest(
     }
   };
 
+  // 修复原因：重复回复/重复工具调用守卫会在流式回调里抛错结束读取；
+  // 原实现只 throw 出 for-await，没有 abort 传给 provider 的 AbortSignal，底层 HTTP 流
+  // 仍会继续接收直到自然结束，表现为“已拦截但请求没有及时中止”。这里把请求信号接到
+  // 内部 AbortController：回调抛错时立即 abort，上游 fetch/stream 同步取消。
+  const streamAbortController = new AbortController();
+  const parentAbortSignal = projectedOptions.abortSignal;
+  const forwardParentAbort = () => {
+    if (!streamAbortController.signal.aborted) streamAbortController.abort(parentAbortSignal?.reason);
+  };
+  if (parentAbortSignal?.aborted) forwardParentAbort();
+  else parentAbortSignal?.addEventListener("abort", forwardParentAbort, { once: true });
   const modelStream = runWithModelInvocationContext(modelInvocationContext, () =>
-    model.streamText(modelRequest),
+    model.streamText({ ...modelRequest, abortSignal: streamAbortController.signal }),
   );
   finishAssembly();
   try {
@@ -412,6 +423,8 @@ export async function runModelTextRequest(
         }
 
         case "tool_input_delta": {
+          // 先交给流式守卫检测重复输出；守卫抛错会在 catch 中立即 abort 请求。
+          options.onStreamToolInputDelta?.(event.id, event.delta);
           await appendToolInputDelta(event.id as ToolCallId, event.delta);
           break;
         }
@@ -517,8 +530,12 @@ export async function runModelTextRequest(
       }
     }
   } catch (error) {
+    // 回调/解析抛错（含重复回复守卫）时立刻中止仍在读取的上游流，避免请求继续消耗。
+    if (!streamAbortController.signal.aborted) streamAbortController.abort(error);
     await streamingEventQueue.drain();
     throw error;
+  } finally {
+    parentAbortSignal?.removeEventListener("abort", forwardParentAbort);
   }
   await streamingEventQueue.drain();
 

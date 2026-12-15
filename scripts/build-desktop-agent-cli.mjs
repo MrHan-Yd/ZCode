@@ -60,6 +60,11 @@ const requiredDevPluginRuntimeBuilds = [
     packageName: "@zcode/browser-use-plugin",
     artifactPath: "browser-use-plugin/scripts/browser-client.mjs",
   },
+  {
+    // ZCode Sites 官方鉴权 MCP server（访问统计/站点资源）。
+    packageName: "@zcode/zcode-site-plugin",
+    artifactPath: "zcode-site-plugin/dist/server.mjs",
+  },
 ];
 const defaultBuildFilters = [
   ...cliWorkspaceBuilds.map(({ packageName }) => packageName),

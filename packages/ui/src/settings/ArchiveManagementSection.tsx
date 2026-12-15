@@ -73,11 +73,11 @@ export function ArchiveManagementSection({ workspaceTabs }: { workspaceTabs: Wor
 
   const handleRestore = useCallback(
     (state: ProjectArchiveState, task: (typeof state.tasks)[number]) => {
-      void restoreTask(state, task).catch((error) => {
+      void restoreTask(state, task, (id) => intl.formatMessage({ id })).catch((error) => {
         logger.error("[ArchiveManagementSection] 取消归档失败", error);
       });
     },
-    [restoreTask],
+    [intl, restoreTask],
   );
 
   const handleRemove = useCallback(

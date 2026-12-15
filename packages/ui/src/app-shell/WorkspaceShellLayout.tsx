@@ -31,6 +31,7 @@ import {
 import { usePaneSessionPersistence } from "@/v4/usePaneSessionPersistence.js";
 import { requestV4ComposerDraftWorkspaceTransfer } from "@/v4/composer/composerDraftWorkspaceTransfer.js";
 import { ChatEmptyWorkspacePreviewMenu } from "@/ChatEmptyState.js";
+import { WorktreeComposerControls } from "@/managed-worktrees/WorktreeComposerControls.js";
 import { DesktopTopOverlay } from "@/DesktopTopOverlay.js";
 import { DesktopWindowFrame } from "@/DesktopWindowFrame.js";
 import { WorkspacePluginPreview } from "@/WorkspacePluginPreview.js";
@@ -305,6 +306,8 @@ export const WorkspaceShellLayout = memo(function WorkspaceShellLayoutComponent(
   handleToggleTerminal,
   handleToggleBrowser,
   handleOpenBrowserTab,
+  handleOpenSearchTab,
+  handleOpenAccessTab,
   handleOpenTreemapping,
   handleOpenWhiteboard,
   handleOpenDeveloperTools,
@@ -1232,18 +1235,36 @@ export const WorkspaceShellLayout = memo(function WorkspaceShellLayoutComponent(
             remoteSessionId={workspaceRemoteSessionId ?? undefined}
           />
         ) : !isOfficeMode && activeWorkspacePurpose === "project" ? (
-          <GitBranchSwitcher
-            workspacePath={workspaceAbsPath}
-            gitSummary={gitState.summary}
-            dirtyFileCount={gitDirtyFileCount}
-            onRefreshGit={handleRefreshGit}
-            className="px-0 pt-0"
-            popoverClassName="w-72"
-            branchListClassName="max-h-48"
-            // 输入框区域在底部，Radix 碰撞避让会把分支菜单翻到下方。
-            // 这里锁定上方弹出，避免菜单遮挡输入区并保持操作方向稳定。
-            avoidPopoverCollisions={false}
-          />
+          <>
+            <GitBranchSwitcher
+              workspacePath={workspaceAbsPath}
+              gitSummary={gitState.summary}
+              dirtyFileCount={gitDirtyFileCount}
+              onRefreshGit={handleRefreshGit}
+              className="px-0 pt-0"
+              popoverClassName="w-72"
+              branchListClassName="max-h-48"
+              // 输入框区域在底部，Radix 碰撞避让会把分支菜单翻到下方。
+              // 这里锁定上方弹出，避免菜单遮挡输入区并保持操作方向稳定。
+              avoidPopoverCollisions={false}
+            />
+            <WorktreeComposerControls
+              workspacePath={workspaceAbsPath}
+              workspaceIdentity={workspaceIdentity}
+              remoteSessionId={workspaceRemoteSessionId ?? undefined}
+              onSelectWorktree={(worktree) => {
+                // 复用既有 workspace 打开 + 草稿创建链路：先确保 worktree 成为当前窗口的
+                // workspace tab，再在它下面创建新草稿，不新建第二套 task 状态。
+                tabStoreApi.getState().addTab(worktree.path, { workspacePurpose: "project" });
+                handleStartDraftInWorkspaceInChat(
+                  worktree.path,
+                  undefined,
+                  "project",
+                  "project",
+                );
+              }}
+            />
+          </>
         ) : null}
       </>
     ),
@@ -1261,6 +1282,7 @@ export const WorkspaceShellLayout = memo(function WorkspaceShellLayoutComponent(
       handleSelectConversationWorkspace,
       handleStartDraftInWorkspaceInChat,
       isWindowsDesktop,
+      tabStoreApi,
       onCancelRemoteProject,
       onConnectRemote,
       onOpenFolderFromWorkspaceMenu,
@@ -1495,6 +1517,8 @@ export const WorkspaceShellLayout = memo(function WorkspaceShellLayoutComponent(
       onCloseAllTabs={handleCloseAllSidePaneTabs}
       onReopenClosedTab={handleReopenClosedSidePaneTab}
       onOpenBrowserTab={handleOpenBrowserTab}
+      onOpenSearchTab={handleOpenSearchTab}
+      onOpenAccessTab={handleOpenAccessTab}
       onOpenWhiteboard={handleOpenWhiteboard}
       onOpenDeveloperTools={handleOpenDeveloperTools}
       onOpenTerminalTab={handleOpenTerminalTab}
@@ -1596,6 +1620,8 @@ export const WorkspaceShellLayout = memo(function WorkspaceShellLayoutComponent(
                     workspacePath={workspaceAbsPath}
                     workspaceRemoteSessionId={workspaceRemoteSessionId}
                     activePreviewPath={activePreviewPath}
+                    gitSummary={gitState.summary}
+                    onRefreshGit={handleRefreshGit}
                     onSelectTask={handleSelectTaskInChat}
                     onStartDraftInWorkspace={handleCreateProjectDraft}
                     onOpenCodeViewer={handleOpenCodeViewer}

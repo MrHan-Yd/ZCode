@@ -16,7 +16,13 @@ import { createMathPlugin } from "@streamdown/math";
 import { lazyMermaidPlugin } from "@/lib/lazyMermaidPlugin.js";
 import type { EditorInfo, FileStat, OpenInEditorOptions } from "@zcode/shared";
 import type { UIMessage } from "ai";
-import { ChevronLeftIcon, ChevronRightIcon, CopyIcon, ExternalLinkIcon } from "lucide-react";
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  CopyIcon,
+  ExternalLinkIcon,
+  FolderOpenIcon,
+} from "lucide-react";
 import remarkCjkFriendlyGfmStrikethrough from "remark-cjk-friendly-gfm-strikethrough";
 import type {
   ComponentProps,
@@ -88,7 +94,10 @@ import { stripBalancedAssistantPathQuotes } from "@/lib/assistantPathQuotes.js";
 import { getPathLeaf } from "@/lib/path.js";
 import { getWorkspaceFileRelativePath } from "@/workspace-file-tree/model.js";
 import { resolveWorkspaceEditorSelection } from "@/lib/workspaceEditorSelection.js";
-import { sortInstalledEditorsForFileTree } from "@/workspace-file-tree/helpers.js";
+import {
+  getFileManagerLabel,
+  sortInstalledEditorsForFileTree,
+} from "@/workspace-file-tree/helpers.js";
 import type { CodePreviewSettings } from "@/lib/codePreviewSettings.js";
 import { DEFAULT_CODE_PREVIEW_SETTINGS } from "@/lib/codePreviewSettings.js";
 import { useZCodeStore } from "@/store/StoreProvider.js";
@@ -1139,11 +1148,16 @@ function MessageFileLink({ className, fileIconSrc, fileLink, onOpen }: MessageFi
   const { intl } = useZCodeIntl();
   const platform = usePlatform();
   const services = useOptionalServices();
-  const fileActions = useFileContextActions();
   const openInEditorContext = useWorkspaceOpenInEditorTarget({
     workspacePath: fileLink.workspacePath,
     workspaceIdentity: fileLink.workspaceIdentity,
     workspaceRemoteSessionId: fileLink.workspaceRemoteSessionId,
+  });
+  const fileActions = useFileContextActions({
+    canOpenLocalFileManager: true,
+    isRemoteWorkspace: openInEditorContext.isRemoteWorkspace,
+    remoteTarget: openInEditorContext.remoteTarget,
+    workspaceIdentity: fileLink.workspaceIdentity,
   });
   const [editors, setEditors] = useState<EditorInfo[]>([]);
   const [editorsLoaded, setEditorsLoaded] = useState(false);
@@ -1273,6 +1287,22 @@ function MessageFileLink({ className, fileIconSrc, fileLink, onOpen }: MessageFi
           <CopyIcon className="size-4" />
           {intl.formatMessage({ id: "fileActions.copyRelativePath" })}
         </ContextMenuItem>
+        {fileActions.canRevealInFileManager({
+          path: fileLink.path,
+          kind: fileLink.pathKind,
+        }) ? (
+          <ContextMenuItem
+            onSelect={() =>
+              void fileActions.revealInFileManager({
+                path: fileLink.path,
+                kind: fileLink.pathKind,
+              })
+            }
+          >
+            <FolderOpenIcon className="size-4" />
+            {getFileManagerLabel(intl)}
+          </ContextMenuItem>
+        ) : null}
       </ContextMenuContent>
     </ContextMenu>
   );

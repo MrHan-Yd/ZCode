@@ -29,6 +29,9 @@ export function BrowserViewportSurface({
   isResidencyRestore,
   formatMessage,
   isEmptyBrowserState,
+  recentVisits = [],
+  onOpenRecentVisit,
+  onRemoveRecentVisit,
   isComposed,
   isResponsiveMode,
   isViewportEmulated = isResponsiveMode,
@@ -49,6 +52,9 @@ export function BrowserViewportSurface({
   isResidencyRestore: boolean;
   formatMessage: (descriptor: { id: string }, values?: Record<string, number | string>) => string;
   isEmptyBrowserState: boolean;
+  recentVisits?: import("@/store/browserRecentVisitsStore.js").BrowserVisitRecord[];
+  onOpenRecentVisit?: (url: string) => void;
+  onRemoveRecentVisit?: (url: string) => void;
   isComposed: boolean;
   isResponsiveMode: boolean;
   isViewportEmulated?: boolean;
@@ -130,6 +136,9 @@ export function BrowserViewportSurface({
             browserState={browserState}
             formatMessage={formatMessage}
             isGuestStarting={shouldMountWebview && !browserState.isReady}
+            visits={recentVisits}
+            onOpenRecentVisit={onOpenRecentVisit}
+            onRemoveRecentVisit={onRemoveRecentVisit}
           />
         ) : null}
         {/* 自由尺寸开关只改变稳定 frame 的 CSS 宽高，不能条件替换 webview 的父层级；

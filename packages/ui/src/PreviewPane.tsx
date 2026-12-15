@@ -1506,6 +1506,28 @@ export function PreviewPane({
     }
   };
 
+  const handleOpenOriginal = async () => {
+    if (canOpenInEditor) {
+      await handleOpenInEditor();
+      return;
+    }
+    if (!source.path) return;
+    try {
+      const result = await platform.openInFileManager(source.path);
+      if (!result.success) {
+        logger.warn("[PreviewPane] 打开原文件失败", {
+          path: source.path,
+          error: result.error ?? "unknown-error",
+        });
+      }
+    } catch (openError) {
+      logger.warn("[PreviewPane] 打开原文件失败", {
+        path: source.path,
+        error: openError instanceof Error ? openError.message : String(openError),
+      });
+    }
+  };
+
   const handleOpenDiffFilePreview = () => {
     if (!diffFilePreviewSource) {
       return;
@@ -1776,6 +1798,7 @@ export function PreviewPane({
             theme={theme}
             workspacePath={sourceWorkspacePath}
             onOpenBrowserUrl={onOpenBrowserUrl}
+            onOpenFile={source.path ? () => void handleOpenOriginal() : undefined}
             markdownSelectionTarget={
               markdownSelectionTarget &&
               (source.workspaceIdentity?.trim() || sourceWorkspacePath) ===

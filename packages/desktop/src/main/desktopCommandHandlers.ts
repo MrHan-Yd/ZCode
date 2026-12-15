@@ -29,6 +29,7 @@ import {
   openResourceManager,
 } from "./resourceManagerWindow.js";
 import { createClearDataOperation } from "./desktopClearData.js";
+import { restartAppAfterCrash } from "./desktopCrashRecovery.js";
 import { resolveCuaOsSupport } from "./cuaOsSupport.js";
 import { syncWindowControlsOverlayForZoomLevel } from "./desktopWindowButtonPosition.js";
 import {
@@ -606,6 +607,9 @@ export async function executeDesktopCommand(options: {
       return;
     case DesktopCommandIds.RelaunchApp:
       await options.onRelaunchApp();
+      return;
+    case DesktopCommandIds.RestartAfterCrash:
+      restartAppAfterCrash(options.logger);
       return;
     case DesktopCommandIds.OpenFeedback:
       await openFeedback(options.logger, targetWindow, options.fetchHelpConfig);

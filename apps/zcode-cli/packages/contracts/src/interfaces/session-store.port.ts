@@ -60,6 +60,8 @@ export const SYNTHETIC_USER_MESSAGE_SOURCES = [
   "subagent",
   "subagent_message",
   "todo_reminder",
+  // Agent 回复语言公告：只在值变化时追加的一次性 system reminder。
+  "language",
   // 中枢直接启动已保存工作流时落的那条 user 消息的来源。
   // 它虽是 synthetic（GUI 用元数据画启动卡而非显示文本），语义上却是用户真实动作：
   // origin=real_user、kind=user_prompt，与其余「运行时注入的提醒」类来源不同档。

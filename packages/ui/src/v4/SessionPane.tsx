@@ -101,6 +101,7 @@ import { resolveAppFollowupMode } from "@/v4/composer/followupModeSettings.js";
 import { resolveOrchestrationInputForSend } from "@/v4/composer/orchestrationSendPolicy.js";
 import {
   createComposerSubmissionConfig,
+  resolveSessionModelUnavailable,
   type ComposerSubmissionConfig,
 } from "@/v4/composer/composerSubmissionConfig.js";
 import { useDraftSessionPrewarm } from "@/v4/composer/useDraftSessionPrewarm.js";
@@ -296,6 +297,7 @@ import {
   dispatchConversationSelectionAdd,
   type ConversationSelectionReference,
 } from "@/lib/conversationSelectionReference.js";
+import { useSelectionCommentSupport } from "@/selection-comment/index.js";
 
 export interface SessionPaneProps {
   paneId: string;
@@ -1034,6 +1036,9 @@ export function SessionPane({
   );
   const [dismissedErrorKeys, setDismissedErrorKeys] = useState<readonly string[]>([]);
   const [sendSubmissionError, setSendSubmissionError] = useState<ZCodeUiError | null>(null);
+  const [dismissedModelUnavailableKey, setDismissedModelUnavailableKey] = useState<string | null>(
+    null,
+  );
   // 状态面板由标题栏「会话状态」图标唤醒：开关意图存在 shell 与 pane 共享的
   // statusPanelOverlayStore 里，面板内容仍由本 pane 的会话投影提供。
   const statusPanelOpen = useStatusPanelOverlayOpen(sessionId);
@@ -1312,6 +1317,19 @@ export function SessionPane({
   const composerSubmissionReady = useMemo(
     () => createComposerSubmissionConfig(draftConfig, modelSelectionView) !== null,
     [draftConfig, modelSelectionView],
+  );
+  // 会话常驻模型已不在 Registry（套餐到期 / 切账号）时，View 只给出 selectionIssue、draftConfig 没有模型，
+  // 提交门禁会静默禁用发送；这里把同一个 selectionIssue 派生成一条可关闭的横幅，告诉用户去重选模型。
+  const sessionModelUnavailable = useMemo(
+    () =>
+      resolveSessionModelUnavailable({
+        sessionId,
+        // composerDraft.modelSelection 是会话原选择，也是 modelSelectionRead 的解析输入；
+        // draftConfig.modelSelection 是解析结果，失效时已经为空，不能用来标识是哪一个选择失效。
+        modelSelection: composerDraft.modelSelection,
+        modelSelectionState: modelSelectionRead.state,
+      }),
+    [composerDraft.modelSelection, modelSelectionRead.state, sessionId],
   );
 
   // ── 编排：草稿意图 + 运行时只读投影 ──
@@ -2060,8 +2078,8 @@ export function SessionPane({
   );
   const handleAddSelectionToCurrentTask = useCallback(
     (reference: ConversationSelectionReference) => {
-      if (!sessionId) return;
-      dispatchConversationSelectionAdd({
+      if (!sessionId) return undefined;
+      return dispatchConversationSelectionAdd({
         targetSessionId: sessionId,
         workspaceKey,
         reference,
@@ -4119,6 +4137,12 @@ export function SessionPane({
   // editUserQuery 已由 command 层防御 latest real user query，并在 running
   // 提交时先 stop barrier 再 rewind/rerun；UI 不应再用 completed gate 把入口整轮隐藏。
   const editActionsEnabled = !readOnly && !selectionSideChat && Boolean(sessionId);
+  // 辅助对话复用主对话的注释能力：注释写入本 pane（子会话）自己的 composer。
+  const selectionCommentSupported = useSelectionCommentSupport(
+    workspacePath,
+    workspaceIdentity,
+    Boolean(sessionId) && !readOnly,
+  );
   const isDraft = sessionId === null;
   // 消息区「无行可渲染」时的单一裁决：草稿空态 / 冷恢复加载占位 / 空（错误由错误面板接管）。
   const conversationEmptySlot = resolveConversationEmptySlot({ isDraft, connecting, errored });
@@ -4353,9 +4377,17 @@ export function SessionPane({
   const composerError =
     draftModelReadinessError ??
     sendSubmissionError ??
-    (quotaBanner.takesOverError ? null : projectedComposerError);
+    (sessionModelUnavailable && sessionModelUnavailable.key !== dismissedModelUnavailableKey
+      ? sessionModelUnavailable.error
+      : quotaBanner.takesOverError
+        ? null
+        : sessionModelUnavailable &&
+            projectedComposerError?.code === "ZCODE_RUNTIME_MODEL_UNAVAILABLE"
+          ? null
+          : projectedComposerError);
   useEffect(() => {
     setSendSubmissionError(null);
+    setDismissedModelUnavailableKey(null);
   }, [sessionId]);
   const handleDismissComposerError = useCallback(() => {
     if (draftModelReadinessError) {
@@ -4364,6 +4396,10 @@ export function SessionPane({
     }
     if (sendSubmissionError) {
       setSendSubmissionError(null);
+      return;
+    }
+    if (sessionModelUnavailable && sessionModelUnavailable.key !== dismissedModelUnavailableKey) {
+      setDismissedModelUnavailableKey(sessionModelUnavailable.key);
       return;
     }
     if (!controlLastErrorKey) return;
@@ -4375,8 +4411,10 @@ export function SessionPane({
   }, [
     controlLastErrorKey,
     dismissDraftModelReadinessError,
+    dismissedModelUnavailableKey,
     draftModelReadinessError,
     sendSubmissionError,
+    sessionModelUnavailable,
   ]);
   const handleOpenModelSettings = useCallback(() => {
     setPendingSettingsSectionIntent("modelProvider");
@@ -4765,6 +4803,7 @@ export function SessionPane({
       // Snapshot 仍服务用量、路由与运行态；工具栏的 mode/model 只读下方 Composer Draft。
       snapshot={snapshot}
       sessionId={sessionId}
+      selectionCommentEnabled={selectionCommentSupported}
       // 草稿 taskId 仍为 null，但 prewarm 已经拥有独立 AgentRuntime。
       // 只给目录请求下发 effective id：面板打开时由该 runtime 带 refresh 重新发现，
       // 不能让 UI 绕过 runtime 独立扫描出尚未生效的能力。
@@ -5235,15 +5274,21 @@ export function SessionPane({
                   : undefined
               }
               selectionActions={
-                !isDraft && sessionId && !readOnly && !selectionSideChat
+                !isDraft && sessionId && !readOnly
                   ? {
                       enabled: resolveConversationSelectionTooltipEnabled({
                         selectionActionsEnabled: focused && !blockingInteractionId,
                         partialShareActive: shareActive,
                       }),
-                      sideActionDisabled: selectionSideActionBlocked,
+                      commentEnabled: selectionCommentSupported,
+                      annotationWorkspaceKey: workspaceKey,
                       onAddToCurrentTask: handleAddSelectionToCurrentTask,
-                      onAskInSideChat: handleOpenSelectionSideConversation,
+                      ...(selectionSideChat
+                        ? {}
+                        : {
+                            sideActionDisabled: selectionSideActionBlocked,
+                            onAskInSideChat: handleOpenSelectionSideConversation,
+                          }),
                     }
                   : undefined
               }

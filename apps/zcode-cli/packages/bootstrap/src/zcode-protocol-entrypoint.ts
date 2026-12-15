@@ -1,9 +1,11 @@
 import { createConfig } from "@zcode/adapters/config";
+import { completeNewModelSelection } from "@zcode/provider";
 import { createNodeModelSelectionFacade } from "@zcode/provider-node";
 import { createNodeLoggerFactory } from "@zcode/adapters/logging";
 import {
   createMcpAdapterConnectionPool,
   createMcpTelemetryTracker,
+  createMcpTransportFetch,
   type McpConnectionPool,
   type McpTelemetryTracker,
 } from "@zcode/adapters/mcp";
@@ -35,9 +37,14 @@ import { scheduleStartupLogRetentionCleanup } from "./log-retention.js";
 import { StartupTimer, startupNow } from "./startup-logging.js";
 import { installZCodeProtocolAiSdkWarningLogger } from "./zcode-protocol/ai-sdk-warning-logger.js";
 import {
+  createOfficialCommandAuthHeadersPort,
   createOfficialMcpAuthHeadersPort,
   type OfficialMcpAuthRequestContext,
 } from "./zcode-protocol/official-mcp-auth-port.js";
+import {
+  createOfficialCommandEndpoint,
+  type OfficialCommandEndpoint,
+} from "./official-command-endpoint/index.js";
 import {
   createOfficialMcpTrustedOriginRegistry,
   OFFICIAL_MCP_DEV_TRUSTED_ORIGINS_ENV,
@@ -136,6 +143,7 @@ export async function runZCodeProtocolAgent(
   let providerRegistryRuntime:
     | Awaited<ReturnType<typeof startProcessProviderRegistryRuntime>>
     | undefined;
+  let officialCommandEndpoint: OfficialCommandEndpoint | undefined;
   try {
     // 数据库准备先于账号、Registry 和遥测，不把远端材料等待混进迁移门禁。
     const configResult = createConfig({ env: options.env });
@@ -233,6 +241,20 @@ export async function runZCodeProtocolAgent(
         resolveZCodeApiOrigin,
       }),
     };
+    // 官方插件命令进程的代理端点（技术方案 5.8）：CLI 不持有凭证，端点每个请求向 host 现取
+    // 身份头后转发给 zcode-server。和官方 MCP 用同一个 origin 表达式与网络配置。
+    const endpointEnv = options.env ?? process.env;
+    const activeOfficialCommandEndpoint = createOfficialCommandEndpoint({
+      resolveHeaders: createOfficialCommandAuthHeadersPort({
+        resolveContext: () => officialMcpAuthContext,
+        logger,
+      }).resolveHeaders,
+      resolveZCodeApiOrigin,
+      appVersion: endpointEnv.ZCODE_APP_VERSION?.trim() || options.version,
+      fetch: createMcpTransportFetch({ env: endpointEnv, network: configResult.config.network }),
+      logger,
+    });
+    officialCommandEndpoint = activeOfficialCommandEndpoint;
     mcpConnectionPool =
       configResult.config.features.mcp === false
         ? undefined
@@ -264,8 +286,21 @@ export async function runZCodeProtocolAgent(
             activeProviderRegistryRuntime.configuredDefaultModelSelection,
           ),
           // 只读同进程已应用快照；不为子任务另发 Host RPC，也不在 ModelFactory 偷换模型。
-          resolveEffectiveModelSelection: (selection) => {
-            const view = modelSelectionFacade.getView(undefined, undefined, { selection });
+          // 缺档位默认不补；只有系统替用户选的模型（内置子智能体默认换 Flash）声明
+          // completeMissingReasoningLevel 时，才按「用户主动选模型」的同一规则补档位并重新解析。
+          resolveEffectiveModelSelection: (selection, resolverOptions) => {
+            let view = modelSelectionFacade.getView(undefined, undefined, { selection });
+            if (
+              resolverOptions?.completeMissingReasoningLevel &&
+              view.selectionIssue === "reasoning-level-missing" &&
+              view.effectiveSelection
+            ) {
+              // 用解析后的 Provider 身份找档位表：账号套餐的 Provider 可能在解析时被换成当前生效的那个。
+              const completed = completeNewModelSelection(view, view.effectiveSelection);
+              if (completed) {
+                view = modelSelectionFacade.getView(undefined, undefined, { selection: completed });
+              }
+            }
             return {
               effectiveSelection: view.effectiveSelection ?? null,
               selectionIssue: view.selectionIssue,
@@ -277,6 +312,8 @@ export async function runZCodeProtocolAgent(
             ...(telemetryDeviceMid ? { ZCODE_TELEMETRY_DEVICE_MID: telemetryDeviceMid } : {}),
           },
           ...(nodeReplBrowserBroker ? { nodeReplBrowserBroker } : {}),
+          officialCommandEnv: (sessionId, workspace, observer) =>
+            activeOfficialCommandEndpoint.envForSession(sessionId, workspace, observer),
           ...(mcpConnectionPool
             ? {
                 mcpPortFactory: () =>
@@ -375,6 +412,12 @@ export async function runZCodeProtocolAgent(
       mcpConnectionPool,
       sessionStore,
       providerRegistryRuntime,
+    });
+    await officialCommandEndpoint?.close().catch((error: unknown) => {
+      logger.warn("Official command endpoint close failed", {
+        error: error instanceof Error ? error.message : String(error),
+        event: "zcode_protocol.official_command_endpoint.close_failed",
+      });
     });
     logger.info("ZCode Protocol agent shutdown completed", {
       ...traceContextToLogContext(traceContext),

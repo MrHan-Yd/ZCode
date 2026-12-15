@@ -22,6 +22,8 @@ import {
   SlidersHorizontal,
   LibraryBig,
   ScrollText,
+  FolderGit2,
+  FolderMinus,
 } from "lucide-react";
 import { isSettingsSectionEnabled, type SettingsSectionId } from "@/lib/settingsNavigation.js";
 import type { Theme } from "@/useTheme.js";
@@ -188,6 +190,19 @@ const BASE_SETTINGS_SECTIONS: SettingsSectionDefinition[] = [
     id: "archive",
     icon: Archive,
     titleId: "settings.archiveTitle",
+    groupId: "dataAndStats",
+  },
+  // Worktree 并行开发入口按项目分组管理；项目批量管理同属数据管理。
+  {
+    id: "worktrees",
+    icon: FolderGit2,
+    titleId: "settings.worktrees.title",
+    groupId: "dataAndStats",
+  },
+  {
+    id: "projects",
+    icon: FolderMinus,
+    titleId: "settings.projects.title",
     groupId: "dataAndStats",
   },
 ];

@@ -2,6 +2,8 @@ const MIN_PREVIEW_PANE_HEAVY_CONTENT_VISIBLE_INLINE_SIZE_PX = 96;
 
 export type OpenTabLauncherItemId =
   | "selection-side-conversation"
+  | "search"
+  | "access"
   | "review"
   | "terminal"
   | "browser"
@@ -23,6 +25,10 @@ export function resolveOpenTabLauncherItemIds({
   if (canOpenSelectionSideConversation) {
     itemIds.push("selection-side-conversation");
   }
+
+  itemIds.push("search");
+
+  itemIds.push("access");
 
   if (!hasReviewTab) {
     itemIds.push("review");

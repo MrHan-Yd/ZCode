@@ -56,6 +56,7 @@ import type {
   WorkspaceForkResult,
 } from "../types.js";
 import { cloneModelSelection } from "../model-selection.js";
+import { buildForkedSessionTitle } from "./fork-session-title.js";
 import type { ModelSelection } from "@zcode/contracts";
 
 function stableForkError(message: string, context: Record<string, unknown> = {}): Error {
@@ -162,7 +163,7 @@ function buildForkedSessionInput(
     directory: parentSession.directory,
     path: parentSession.path,
     title:
-      kind === "selection_side_chat" ? "Selection side chat" : `Fork of ${parentSession.title}`,
+      kind === "selection_side_chat" ? "Selection side chat" : buildForkedSessionTitle(parentSession.title),
     titleSource: "generated",
     version: parentSession.version,
     permission: parentSession.permission,

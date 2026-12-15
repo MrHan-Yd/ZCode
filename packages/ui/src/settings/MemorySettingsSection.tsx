@@ -17,6 +17,7 @@ import {
   MemorySettingsViewer,
   type MemoryViewerLoadingState,
 } from "@/settings/MemorySettingsViewer.js";
+import { resolveMemoryDisplayWorkspaces } from "@/settings/memoryWorkspaceDisplay.js";
 import { SettingsGroupCard, SettingsRow } from "@/settings/SettingsPageParts.js";
 
 /** 目录 + 只读正文 + 删除单条记忆；不提供编辑与批量写入。 */
@@ -27,33 +28,6 @@ type MemoryCatalogService = Pick<
   | "readProjectMemoryFile"
   | "deleteProjectMemoryFile"
 >;
-
-function normalizeWorkspaceDisplayName(value: string): string {
-  const slug = value
-    .toLowerCase()
-    .replace(/[^a-z0-9._-]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 48);
-  return slug || "project";
-}
-
-function buildWorkspaceDisplayNameMap(names: readonly string[]): ReadonlyMap<string, string> {
-  const matches = new Map<string, string>();
-  const ambiguous = new Set<string>();
-  for (const candidate of names) {
-    const displayName = candidate.trim();
-    const slug = normalizeWorkspaceDisplayName(displayName);
-    if (!displayName || !slug || ambiguous.has(slug)) continue;
-    const existing = matches.get(slug);
-    if (existing && existing !== displayName) {
-      matches.delete(slug);
-      ambiguous.add(slug);
-      continue;
-    }
-    matches.set(slug, displayName);
-  }
-  return matches;
-}
 
 function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -140,28 +114,10 @@ export function MemorySettingsSection({
     setRootsDescription(null);
   }, [memoryEnabled, projectMemoryViewerAvailable, refreshCatalog]);
 
-  const displayWorkspaces = useMemo(() => {
-    const displayNameBySlug = buildWorkspaceDisplayNameMap(workspaceDisplayNames);
-    const orderBySlug = new Map<string, number>();
-    for (const [index, name] of workspaceDisplayNames.entries()) {
-      const slug = normalizeWorkspaceDisplayName(name);
-      if (!orderBySlug.has(slug)) orderBySlug.set(slug, index);
-    }
-    return workspaces
-      .map((workspace, catalogIndex) => {
-        const slug = normalizeWorkspaceDisplayName(workspace.label);
-        return {
-          catalogIndex,
-          order: orderBySlug.get(slug) ?? Number.POSITIVE_INFINITY,
-          workspace: {
-            ...workspace,
-            label: displayNameBySlug.get(slug) ?? workspace.label,
-          },
-        };
-      })
-      .sort((left, right) => left.order - right.order || left.catalogIndex - right.catalogIndex)
-      .map(({ workspace }) => workspace);
-  }, [workspaceDisplayNames, workspaces]);
+  const displayWorkspaces = useMemo(
+    () => resolveMemoryDisplayWorkspaces(workspaces, workspaceDisplayNames),
+    [workspaceDisplayNames, workspaces],
+  );
   const selectedWorkspace = useMemo(
     () => displayWorkspaces.find((workspace) => workspace.id === selectedWorkspaceId),
     [displayWorkspaces, selectedWorkspaceId],

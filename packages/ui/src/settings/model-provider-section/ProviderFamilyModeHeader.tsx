@@ -74,7 +74,9 @@ export function ProviderFamilyHeader({
   }
 
   return (
-    <div className="flex h-8 min-w-0 flex-wrap items-center justify-between gap-2">
+    // Bug 原因：容器允许 flex-wrap 却固定 h-8，标题与连接方式在窄面板换行后会溢出盖住下方卡片。
+    // 改为 min-h-8：不换行时仍是 32px，换行时按内容撑高。
+    <div className="flex min-h-8 min-w-0 flex-wrap items-center justify-between gap-2">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <ProviderLogo logo={resolveModelProviderNavLogo(selectedNavItem)} className="size-5" />
         <h3 className="truncate text-ui-lg font-medium text-foreground">

@@ -11,7 +11,13 @@
 // 都由 driver 侧的 runtime 工厂在造 AgentRuntime 时展开。
 
 import type { ModelSelection } from "@zcode/shared/model-selection";
+import { formatModelPickerValue } from "@zcode/shared/model-selection";
 import { parseProviderQualifiedModelSelection } from "./provider-registry-selection.js";
+
+/** actor 实际执行的模型选择 → journal pin 串（含 reasoning 档位）。 */
+export function formatWorkflowActorResolvedModel(selection: ModelSelection): string {
+  return formatModelPickerValue(selection);
+}
 
 /** 解析模型面需要的宿主侧事实。 */
 interface WorkflowActorModelHost {
@@ -113,29 +119,52 @@ export function workflowActorModelPolicy(
   }
   if (pinnedModel === undefined) return { configOverrides: {} };
   const pinned = parsePinnedModel(pinnedModel);
-  // 钉的就是父会话现在的模型：交给 child runtime 的基线自己表达。「不覆盖」是**更强**的
-  // 表达——基线连 reasoning 选项一起继承，而按身份覆盖会把选项换成一个少了 options 的等价物。
-  if (host.parentSelection !== undefined && sameModelIdentity(pinned, host.parentSelection)) {
-    return { configOverrides: {} };
+  // 修复原因（4.2.1 工作流自动恢复后推理档位变化）：journal 的 resolvedModel 曾只保存
+  // `providerId/modelId`，resume 时同身份走「继承父会话」分支，父会话期间改过思考档位后
+  // actor 的档位被悄悄换掉；换过模型时又因缺少 options 被解析器重算默认档位。现在新记录
+  // 携带 `$reasoningLevel`，恢复时以 pin 的完整选择为准（run 选择显式改动仍在上方优先）。
+  // 旧 journal 没有档位时保留原「同身份继承基线」语义，兼容升级前数据。
+  if (host.parentSelection !== undefined) {
+    if (pinned.options?.reasoningLevel === undefined) {
+      // 兼容旧 pin：钉的就是父会话现在的模型时交给 child runtime 基线继承。
+      if (sameModelIdentity(pinned, host.parentSelection)) {
+        return { configOverrides: {} };
+      }
+    } else if (sameModelSelection(pinned, host.parentSelection)) {
+      return { configOverrides: {} };
+    }
   }
-  // 父会话在两次运行之间换了主模型。仍然钉住 pin——静默换模型正是 pin 要防的事；要换，
-  // 走 AmendWorkflow 的 subagent_model（上面那一支）。
-  // reasoning 选项在这条路径上不重算：pin 守的是**模型身份**（providerId/modelId），journal 里也只记这两段。
   return { configOverrides: { modelSelection: pinned } };
 }
 
-/** pin 比对只看身份两段：journal 只记 `providerId/modelId`，options 不是身份的一部分。 */
+/** pin 比对：旧 pin 只比身份两段；新 pin 含档位时连 reasoning 一起比。 */
 function sameModelIdentity(a: ModelSelection, b: ModelSelection): boolean {
   return a.providerId === b.providerId && a.modelId === b.modelId;
 }
 
+function sameModelSelection(a: ModelSelection, b: ModelSelection): boolean {
+  return (
+    sameModelIdentity(a, b) &&
+    a.options?.reasoningLevel === b.options?.reasoningLevel
+  );
+}
+
 /**
- * 解析 journal 里的 pin。**不带默认 provider**：pin 是本机写出的 `providerId/modelId`，
- * 缺了 provider 段就说明这条记录不是这个格式写的（或被改过），此时拿父会话的 provider 去补
- * 等于猜出一个新身份——正是 pin 要防的事。宁可大声失败。
+ * 解析 journal 里的 pin。**不带默认 provider**：pin 是本机写出的
+ * `providerId/modelId[$reasoningLevel]`，缺了 provider 段就说明这条记录不是这个格式写的
+ * （或被改过），此时拿父会话的 provider 去补等于猜出一个新身份——正是 pin 要防的事。
+ * 宁可大声失败。旧的 `providerId/modelId` 记录继续按无档位选择解析。
  */
 function parsePinnedModel(pinnedModel: string): ModelSelection {
   const parsed = parseProviderQualifiedModelSelection(pinnedModel);
   if (parsed === undefined) throw new WorkflowActorPinnedModelError(pinnedModel);
-  return parsed;
+  const reasoningSeparator = parsed.modelId.indexOf("$");
+  if (reasoningSeparator <= 0 || reasoningSeparator >= parsed.modelId.length - 1) {
+    return parsed;
+  }
+  return {
+    providerId: parsed.providerId,
+    modelId: parsed.modelId.slice(0, reasoningSeparator),
+    options: { reasoningLevel: parsed.modelId.slice(reasoningSeparator + 1) },
+  };
 }

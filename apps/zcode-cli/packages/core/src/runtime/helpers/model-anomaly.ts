@@ -112,7 +112,7 @@ function buildRepeatedToolCallSignature(toolName: string, input: unknown): strin
   return `${JSON.stringify(toolName)}:${stableJson(input)}`;
 }
 
-function stableJson(value: unknown): string {
+export function stableJson(value: unknown): string {
   if (Array.isArray(value)) {
     return `[${value.map((item) => stableJson(item)).join(",")}]`;
   }

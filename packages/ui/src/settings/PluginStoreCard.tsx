@@ -248,6 +248,43 @@ export function PluginStoreUpdateBadge({
   );
 }
 
+/** 已安装分组头部「全部更新（N）」：仅在存在可更新插件时出现，口径与行内更新按钮一致。 */
+export function PluginUpdateAllButton({
+  items,
+  actions,
+  pending,
+  onUpdateAll,
+}: {
+  items: readonly StorePluginItem[];
+  actions: Pick<PluginStoreActions, "operationId">;
+  pending: boolean;
+  onUpdateAll: (pluginIds: string[]) => void;
+}) {
+  const { intl } = useZCodeIntl();
+  const pluginIds = items.filter(canUpdatePluginItem).map((item) => item.id);
+  if (pluginIds.length === 0) return null;
+  const updating = pending || (actions.operationId?.startsWith("plugin:update:") ?? false);
+  return (
+    <Button
+      type="button"
+      data-testid="plugin-settings-update-all"
+      variant="outline"
+      disabled={updating}
+      onClick={() => onUpdateAll(pluginIds)}
+    >
+      {updating ? (
+        <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+      ) : (
+        <Download className="size-3.5" aria-hidden="true" />
+      )}
+      {intl.formatMessage(
+        { id: "settings.plugins.updateAll" },
+        { count: String(pluginIds.length) },
+      )}
+    </Button>
+  );
+}
+
 /** 行内「更新」胶囊：已安装且可更新的条目原地触发更新，不必进详情页。 */
 export function PluginStoreUpdateButton({
   item,

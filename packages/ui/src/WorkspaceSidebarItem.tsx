@@ -69,6 +69,7 @@ import {
   applyTaskQueryCacheMutation,
   invalidateTaskQueryCacheByScopes,
 } from "@/store/taskQueryCacheStore.js";
+import { offerTaskMembershipUndo } from "@/lib/taskActionUndo.js";
 import { useRemotePinnedTaskStore } from "@/store/remotePinnedTaskStore.js";
 import { useRemoteTimelineTaskStore } from "@/store/remoteTimelineTaskStore.js";
 import { logger } from "@/logger.js";
@@ -590,6 +591,15 @@ export const WorkspaceSidebarItem = memo(function WorkspaceSidebarItem({
           previousState: { pinned, archived: false },
           nextState: { pinned, archived: false },
         });
+        offerTaskMembershipUndo({
+          target: {
+            task: meta,
+            taskService: zcodeTaskService,
+            formatMessage: (id) => intl.formatMessage({ id }),
+          },
+          previous: { pinned: !pinned, archived: false },
+          next: { pinned, archived: false },
+        });
         return meta;
       } catch (error) {
         if (previousTask) {
@@ -616,6 +626,7 @@ export const WorkspaceSidebarItem = memo(function WorkspaceSidebarItem({
       }
     },
     [
+      intl,
       removeOptimisticTaskListItem,
       readOnlyReason,
       tab.workspaceIdentity,
@@ -651,9 +662,19 @@ export const WorkspaceSidebarItem = memo(function WorkspaceSidebarItem({
         previousState: { pinned: false, archived: false },
         nextState: { pinned: false, archived: true },
       });
+      offerTaskMembershipUndo({
+        target: {
+          task: meta,
+          taskService: zcodeTaskService,
+          formatMessage: (id) => intl.formatMessage({ id }),
+        },
+        previous: { pinned: false, archived: false },
+        next: { pinned: false, archived: true },
+      });
       return meta;
     },
     [
+      intl,
       removeTaskState,
       readOnlyReason,
       tab.workspaceIdentity,

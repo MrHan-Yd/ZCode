@@ -1,9 +1,10 @@
 /* oxlint-disable eslint(max-lines) -- 附件采集、分 scope 上传调度和生命周期必须在同一 hook 中原子收口。 */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast.js";
 import { nanoid } from "nanoid";
 import type { AttachmentRef } from "@zcode/shared/zcode-protocol-v4";
 import { WORKSPACE_FILE_DRAG_MIME } from "@/lib/workspaceFileDrag.js";
+import { registerImageComposerTarget } from "@/image-preview-editor/index.js";
 import {
   MAX_CHAT_ATTACHMENTS,
   MissingInlinePdfContentError,
@@ -14,6 +15,8 @@ import {
   createClipboardTextAttachmentFilenameForDate,
   createClipboardTextPathComposerAttachment,
   formatAttachmentSize,
+  isMediaChatComposerAttachment,
+  isPdfChatComposerAttachment,
   normalizeComposerMimeType,
   revokeChatComposerAttachment,
   serializeChatComposerAttachment,
@@ -627,14 +630,14 @@ export function useComposerAttachments(
   }, [intl, scopeKey]);
 
   const addPreparedAttachments = useCallback(
-    (selectedAttachments: ChatComposerAttachment[]) => {
-      if (selectedAttachments.length === 0) return;
+    (selectedAttachments: ChatComposerAttachment[]): string[] => {
+      if (selectedAttachments.length === 0) return [];
       const current = readComposerAttachmentScope(scopeKey);
       const remainingSlots = MAX_CHAT_ATTACHMENTS - current.length;
       if (remainingSlots <= 0) {
         selectedAttachments.forEach(revokeChatComposerAttachment);
         showAttachmentLimitWarning();
-        return;
+        return [];
       }
       const accepted = selectedAttachments.slice(0, remainingSlots);
       selectedAttachments.slice(remainingSlots).forEach(revokeChatComposerAttachment);
@@ -674,13 +677,14 @@ export function useComposerAttachments(
       for (const item of items) {
         if (item.uploadStatus === "queued") enqueueUpload(scopeKey, item.id);
       }
+      return items.map((item) => item.id);
     },
     [commitScope, enqueueUpload, scopeKey, showAttachmentLimitWarning],
   );
 
   const addAttachmentFiles = useCallback(
-    (selectedFiles: File[]) => {
-      addPreparedAttachments(
+    (selectedFiles: File[]): string[] => {
+      return addPreparedAttachments(
         selectedFiles.map((file) => {
           let localPath: string | undefined;
           try {
@@ -696,6 +700,14 @@ export function useComposerAttachments(
     },
     [addPreparedAttachments, platform],
   );
+
+  useLayoutEffect(() => {
+    if (!listenAddToChatEvents || disabled) return;
+    // 图片预览编辑导出是异步的；在 commit 阶段释放旧接收方，避免导出完成时写入旧草稿。
+    return registerImageComposerTarget({
+      append: (file) => addAttachmentFiles([file]).length >= 1,
+    });
+  }, [listenAddToChatEvents, disabled, addAttachmentFiles, scopeKey]);
 
   const addAttachmentLocalPaths = useCallback(
     (selectedPaths: string[]) => {
@@ -884,6 +896,25 @@ export function useComposerAttachments(
     async (boardId: string) => addWhiteboardToChat(boardId),
     [addWhiteboardToChat],
   );
+  useEffect(() => {
+    if (!listenAddToChatEvents || disabled || !platform.onOpenAttachmentPaths) return;
+    // 系统「用 ZCode 打开」的文件只进聚焦会话的输入框，按本地路径加成附件、不发送。
+    // 没有聚焦输入框时 preload 先缓存，订阅后回放；图片/视频/PDF 补本地预览地址以便直接预览。
+    return platform.onOpenAttachmentPaths((paths) => {
+      logger.info("[v4-composer-attachments] 收到系统打开的文件", { count: paths.length });
+      addPreparedAttachments(
+        paths.map((path) => {
+          const attachment = createChatComposerPathAttachment(path);
+          const previewable =
+            isMediaChatComposerAttachment(attachment) || isPdfChatComposerAttachment(attachment);
+          return previewable && platform.createLocalMediaPreviewUrl
+            ? { ...attachment, objectUrl: platform.createLocalMediaPreviewUrl(path) }
+            : attachment;
+        }),
+      );
+    });
+  }, [addPreparedAttachments, disabled, listenAddToChatEvents, platform]);
+
   useEffect(() => {
     // 与 useWebElementContexts 等同款早退。SidePane forceMount 使非聚焦
     // 会话的 SessionPane 常驻，只有聚焦 composer（listenAddToChatEvents）才允许消费

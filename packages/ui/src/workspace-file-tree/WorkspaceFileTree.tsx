@@ -31,6 +31,8 @@ import {
 import { toast } from "@/components/ui/toast.js";
 import { ControlHintTooltip } from "@/ControlHintTooltip.js";
 import { usePlatform } from "@/hooks/usePlatform.js";
+import { GitActionMenu } from "@/GitActionMenu.js";
+import type { GitRepositorySummary } from "@zcode/shared";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import {
   TID_WORKSPACE_FILE_TREE_PANEL,
@@ -94,6 +96,8 @@ export function WorkspaceFileTree({
   temporaryExternalDirectory = false,
   canOpenLocalFileManager = false,
   activePreviewPath,
+  gitSummary,
+  onRefreshGit,
   onClose,
   onOpenBrowserUrl,
   onOpenPreview,
@@ -663,6 +667,15 @@ export function WorkspaceFileTree({
             {workspaceTitle}
           </h3>
         </div>
+        {gitSummary?.isRepository && onRefreshGit ? (
+          <GitActionMenu
+            workspacePath={gitSummary.repoRoot || workspacePath}
+            workspaceIdentity={workspaceIdentity}
+            gitSummary={gitSummary}
+            onRefreshGit={onRefreshGit}
+            triggerIconOnly
+          />
+        ) : null}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button

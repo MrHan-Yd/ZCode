@@ -11,6 +11,7 @@ import {
   hasKnownBashWriteOption,
   isSedInPlaceOption,
 } from "./bash-readonly-policy.js";
+import { findGitWorkspaceEscape } from "./bash-git-workspace-scope.js";
 const BASH_SEMANTIC_NEUTRAL_COMMANDS = new Set(["", ":", "echo", "false", "printf", "true"]);
 const BASH_SILENT_COMMANDS = new Set([
   "cd",
@@ -44,6 +45,8 @@ export function isRuntimeReadOnlyBashCommand(
   if (!isBashCommandPermissionSafe(analysis)) return false;
   if (analysis.commands.length === 0) return false;
   if (analysisContainsGitAndDirectoryChange(analysis.commands)) return false;
+  // 修复原因（4.2.1）：git -C / cd + git / GIT_DIR 等不能把仓库操作带出当前 workspace。
+  if (findGitWorkspaceEscape(analysis.commands, context)) return false;
   if (analysisContainsGitCommand(analysis.commands) && isGitRuntimeContextUnsafe(context))
     return false;
 

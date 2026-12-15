@@ -659,10 +659,15 @@ function synthesizeTextPart(
 function synthesizeReasoningPart(
   part: Extract<MessagePart, { type: "reasoning" }>,
   assistantMessageId: string,
+  assistantMessageCreatedAtMs: number | undefined,
   push: PushEvent,
   turnId: string,
 ): void {
   if (part.text.length === 0) return;
+  // 冷恢复用 reasoning part 自身的起止时间作为事件时间，收口时才能算出与 live 一致的思考耗时；
+  // 缺少 part.time 时才退回所属 assistant message 的创建时间。
+  const startedAt = finiteTimeMs(part.time?.start) ?? assistantMessageCreatedAtMs;
+  const endedAt = finiteTimeMs(part.time?.end) ?? startedAt;
   push(
     SessionEventType.ModelStreaming,
     {
@@ -673,6 +678,7 @@ function synthesizeReasoningPart(
       partId: part.id,
     },
     turnId,
+    startedAt,
   );
   push(
     SessionEventType.ModelStreaming,
@@ -683,11 +689,13 @@ function synthesizeReasoningPart(
       partId: part.id,
     },
     turnId,
+    startedAt,
   );
   push(
     SessionEventType.ModelStreaming,
     { kind: "reasoning_end", delta: "", done: false, partId: part.id },
     turnId,
+    endedAt,
   );
 }
 
@@ -1199,7 +1207,13 @@ function synthesizeAssistantParts(
       case "reasoning":
         // cold hydration 过去没有把 transcript assistant message 身份带到
         // reasoning_start，导致恢复后的 ReasoningRow 无法复用 live projection 的 response 边界。
-        synthesizeReasoningPart(part, String(message.info.id), push, turnId);
+        synthesizeReasoningPart(
+          part,
+          String(message.info.id),
+          messageCreatedAtMs(message),
+          push,
+          turnId,
+        );
         break;
       case "tool": {
         const state = synthesizeToolPart(part, String(message.info.id), push, turnId);

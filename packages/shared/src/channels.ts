@@ -47,6 +47,8 @@ import type {
   SaveFileRequest,
   SaveFileResult,
   PrintPageToPdfResult,
+  CaptureBrowserGuestPageRequest,
+  CaptureBrowserGuestPageResult,
   OpenInEditorOptions,
   PostUpdateReleaseNotesPayload,
   RemoteSessionClosedEvent,
@@ -355,6 +357,8 @@ export const PlatformChannels = {
   ExportLogs: "zcode:export-logs",
   /** Renderer → Main：截取当前窗口作为反馈附件 */
   CaptureWindowScreenshot: "zcode:capture-window-screenshot",
+  /** Renderer → Main：在 main 截取内置浏览器 guest 当前视口为 PNG */
+  CaptureBrowserGuestPage: "zcode:capture-browser-guest-page",
   /**
    * Renderer → Main：`<webview>` guest dom-ready 后上报 webContentsId，
    * main 用 BrowserGuestManager attach 该 guest（fire-and-forget）。CDP-on-guest pivot。
@@ -432,12 +436,22 @@ export const PlatformChannels = {
   ExecuteDesktopCommand: "zcode:execute-desktop-command",
   /** Renderer → Main：同步应用菜单语言，用于重建原生菜单 */
   SetApplicationLocale: "zcode:set-application-locale",
+  /** Renderer → Main：保存 Agent 回复语言（空串清除）；Main 写盘后推送给各窗口 Host */
+  SetReplyLanguage: "zcode:set-reply-language",
   /** Renderer → Main：同步标题栏亮暗色，用于原生窗口控制按钮配色 */
   SetTitleBarTheme: "zcode:set-title-bar-theme",
   /** Renderer → Main：迁移旧版 Common MCP 配置 */
   MigrateLegacyCommonMcp: "zcode:migrate-legacy-common-mcp",
   /** Renderer → Main：获取当前设备的稳定标识符（deviceMid） */
   GetDeviceId: "zcode:get-device-id",
+  /** Main → Renderer：系统「用 ZCode 打开」的文件路径列表 */
+  OpenAttachmentPaths: "zcode:open-attachment-paths",
+  /** Renderer → Main：读取本窗口刚发生的渲染进程崩溃信息（用于恢复提示） */
+  GetRecoverableRendererCrash: "zcode:get-recoverable-renderer-crash",
+  /** Renderer → Main：关闭恢复提示后清除崩溃信息 */
+  DismissRecoverableRendererCrash: "zcode:dismiss-recoverable-renderer-crash",
+  /** Renderer → Main：崩溃后一键紧急重启应用 */
+  RestartAppAfterCrash: "zcode:restart-app-after-crash",
 } as const;
 
 export type PlatformChannelName = (typeof PlatformChannels)[keyof typeof PlatformChannels];
@@ -576,6 +590,8 @@ export const HostMessageTypes = {
   /** main → host：资源管理器请求 Host 采样其后代进程（Agent / MCP / 终端）的 CPU 与内存 */
   ResourceUsageSnapshotRequest: "resource-usage-snapshot-request",
   ResourceUsageSnapshotCancel: "resource-usage-snapshot-cancel",
+  /** main → host：Agent 回复语言变化（Host 内存持有，应答 CLI 的 session/readReplyLanguage） */
+  ReplyLanguageChanged: "reply-language-changed",
 } as const;
 
 /** host process → main process 的反馈消息类型 */
@@ -703,6 +719,10 @@ export interface PlatformChannelMap {
   [PlatformChannels.PrintToPdf]: {
     request: void;
     response: PrintPageToPdfResult;
+  };
+  [PlatformChannels.CaptureBrowserGuestPage]: {
+    request: CaptureBrowserGuestPageRequest;
+    response: CaptureBrowserGuestPageResult;
   };
   [PlatformChannels.RemoteConnectionLog]: {
     request: {
@@ -1179,8 +1199,28 @@ export interface PlatformChannelMap {
     request: Locale;
     response: void;
   };
+  [PlatformChannels.SetReplyLanguage]: {
+    request: string;
+    response: void;
+  };
   [PlatformChannels.SetTitleBarTheme]: {
     request: DesktopTitleBarTheme;
+    response: void;
+  };
+  [PlatformChannels.OpenAttachmentPaths]: {
+    request: string[];
+    response: void;
+  };
+  [PlatformChannels.GetRecoverableRendererCrash]: {
+    request: void;
+    response: import("./platform.js").RendererCrashInfo | null;
+  };
+  [PlatformChannels.DismissRecoverableRendererCrash]: {
+    request: void;
+    response: void;
+  };
+  [PlatformChannels.RestartAppAfterCrash]: {
+    request: void;
     response: void;
   };
 }

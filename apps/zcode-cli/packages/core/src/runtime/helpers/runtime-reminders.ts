@@ -169,6 +169,9 @@ export function runtimeMetadataForSyntheticUserMessageSource(
   if (source === "goal-continuation") {
     return systemReminderRuntimeMetadata("target_continuation");
   }
+  if (source === "language") {
+    return systemReminderRuntimeMetadata("language");
+  }
   return systemReminderRuntimeMetadata("rewind_notice");
 }
 
@@ -269,6 +272,99 @@ export function buildRuntimeOutputStyleReminderBody(
   }
 
   return `${outputStyle.name} output style is active. Remember to follow the specific guidelines for this style.`;
+}
+
+/** 回复语言设置被清空时的清除公告；与 output style 的重置同一形态。 */
+export const LANGUAGE_CLEARED_REMINDER =
+  "The language preference was cleared. Match the user's language.";
+
+const LANGUAGE_REMINDER_HEAD = "# Language\nAlways respond in ";
+
+/**
+ * 回复语言公告正文；language 是用户在设置里输入的原文（docs/i18n/agent-reply-language.md）。
+ * 插入前转义：用户输入不能破坏 <system-reminder> 标签，也不能换行插入额外的段落。
+ */
+export function buildLanguageReminderBody(language: string): string {
+  return languageReminderBody(escapeLanguage(language));
+}
+
+/**
+ * 由公告正文找回（已转义的）语言。语言在正文里出现三次，模板其余部分固定，所以能由长度反推；
+ * 再用它重建正文，逐字相等才算。附件 metadata 只有来源名，不另存语言。不是公告正文时返回 undefined。
+ */
+export function languageOfReminderBody(body: string): string | undefined {
+  const languageLength = (body.length - languageReminderBody("").length) / 3;
+  if (!Number.isInteger(languageLength) || languageLength <= 0) return undefined;
+  const start = LANGUAGE_REMINDER_HEAD.length;
+  const language = body.slice(start, start + languageLength);
+  return languageReminderBody(language) === body ? language : undefined;
+}
+
+// & < > 转命名实体，控制字符（\p{Cc} 即 U+0000–U+001F、U+007F–U+009F）与 U+2028/2029 转数字实体；引号不转。
+function escapeLanguage(language: string): string {
+  return language
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replace(/[\p{Cc}\u2028\u2029]/gu, (char) => `&#${char.charCodeAt(0)};`);
+}
+
+function languageReminderBody(language: string): string {
+  return [
+    `${LANGUAGE_REMINDER_HEAD}${language}. Use ${language} for all explanations, comments, and communications with the user. Technical terms and code identifiers should remain in their original form.`,
+    `Maintain full orthographic correctness for ${language}, including all required diacritical marks, accents, and special characters. Never substitute accented characters with their ASCII equivalents (e.g., never write "nao" for "não", "fur" for "für", or "loeschen" for "löschen").`,
+  ].join("\n");
+}
+
+function latestLanguageAttachmentContent(
+  entries: readonly RuntimeMessageEntry[],
+): string | undefined {
+  for (let index = entries.length - 1; index >= 0; index--) {
+    const entry = entries[index]!;
+    if (entry.kind === "attachment" && entry.metadata?.source === "language") {
+      return entry.content;
+    }
+  }
+  return undefined;
+}
+
+/** 历史中最近一次回复语言公告的语言（已转义，标题生成用）；没有公告或最近一次是清除时为 undefined。 */
+export function latestAnnouncedLanguage(
+  entries: readonly RuntimeMessageEntry[],
+): string | undefined {
+  const latest = latestLanguageAttachmentContent(entries);
+  return latest === undefined || latest === LANGUAGE_CLEARED_REMINDER
+    ? undefined
+    : languageOfReminderBody(latest);
+}
+
+/**
+ * 当前设置对应的 language 公告正文；与历史中最近一条 language 公告相同则不追加。
+ * replyLanguage 为 null 表示没有设置：若最近一条是语言公告则返回清除公告；undefined 表示读取失败/未读，跳过。
+ */
+export function buildReplyLanguageAnnouncementBody(
+  entries: readonly RuntimeMessageEntry[],
+  replyLanguage: string | null | undefined,
+): string | undefined {
+  const previous = latestLanguageAttachmentContent(entries);
+  const next =
+    replyLanguage
+      ? buildLanguageReminderBody(replyLanguage)
+      : replyLanguage === null && previous !== undefined
+        ? LANGUAGE_CLEARED_REMINDER
+        : undefined;
+  return next !== undefined && next !== previous ? next : undefined;
+}
+
+/** compaction 重述回复语言：保留段已有 language 公告或最近一次是清除公告时不重述。 */
+export function buildPostCompactLanguageReminderBody(
+  preCompactEntries: readonly RuntimeMessageEntry[],
+  keptEntries: readonly RuntimeMessageEntry[],
+): string | undefined {
+  if (latestLanguageAttachmentContent(keptEntries) !== undefined) return undefined;
+  const previous = latestLanguageAttachmentContent(preCompactEntries);
+  if (previous === undefined || previous === LANGUAGE_CLEARED_REMINDER) return undefined;
+  return previous;
 }
 
 function formatTodoListForReminder(todos: readonly TodoItem[]): string[] {

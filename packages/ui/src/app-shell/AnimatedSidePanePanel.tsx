@@ -40,6 +40,8 @@ import {
 import { ResizableHandle, ResizablePanel } from "@/components/ui/resizable.js";
 import { Tabs, TabsContent, TabsList } from "@/components/ui/tabs.js";
 import { SidePaneTabOverview } from "@/app-shell/SidePaneTabOverview.js";
+import { SearchSidePaneContent } from "@/app-shell/SearchSidePaneContent.js";
+import { AccessSidePaneContent } from "@/app-shell/AccessSidePaneContent.js";
 import { SubagentSessionSidePane } from "@/app-shell/SubagentSessionSidePane.js";
 import { SubagentDirectorySidePane } from "@/app-shell/SubagentDirectorySidePane.js";
 import { SelectionSideChatPane } from "@/app-shell/SelectionSideChatPane.js";
@@ -91,8 +93,10 @@ import { getVisibleSidePaneTabs } from "@/lib/workspaceSidePane.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import {
   BugIcon,
+  CompassIcon,
   FileDiffIcon,
   GlobeIcon,
+  SearchIcon,
   MessageSquareTextIcon,
   PlusIcon,
   SquareTerminalIcon,
@@ -311,6 +315,8 @@ export function AnimatedSidePanePanel({
   onCloseAllTabs,
   onReopenClosedTab,
   onOpenBrowserTab,
+  onOpenSearchTab,
+  onOpenAccessTab,
   onOpenWhiteboard: _onOpenWhiteboard,
   onOpenDeveloperTools,
   onOpenTerminalTab,
@@ -376,6 +382,8 @@ export function AnimatedSidePanePanel({
   onCloseAllTabs: () => void;
   onReopenClosedTab: (tabId: string) => void;
   onOpenBrowserTab: () => void;
+  onOpenSearchTab: () => void;
+  onOpenAccessTab: () => void;
   onOpenWhiteboard: () => void;
   onOpenDeveloperTools: () => void;
   onOpenTerminalTab: () => void;
@@ -696,6 +704,20 @@ export function AnimatedSidePanePanel({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">
+        <DropdownMenuItem
+          data-side-pane-add-item="search"
+          onSelect={onOpenSearchTab}
+        >
+          <SearchIcon className="size-4" />
+          <span>{intl.formatMessage({ id: "sidePane.search" })}</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          data-side-pane-add-item="access"
+          onSelect={onOpenAccessTab}
+        >
+          <CompassIcon className="size-4" />
+          <span>{intl.formatMessage({ id: "sidePane.access" })}</span>
+        </DropdownMenuItem>
         {canOpenSelectionSideConversation ? (
           <DropdownMenuItem
             data-side-pane-add-item="selection-side-conversation"
@@ -766,6 +788,18 @@ export function AnimatedSidePanePanel({
       label: intl.formatMessage({ id: "sidePane.selectionChat" }),
       icon: MessageSquareTextIcon,
       onOpen: onOpenSelectionSideConversation,
+    },
+    search: {
+      id: "search",
+      label: intl.formatMessage({ id: "sidePane.search" }),
+      icon: SearchIcon,
+      onOpen: onOpenSearchTab,
+    },
+    access: {
+      id: "access",
+      label: intl.formatMessage({ id: "sidePane.access" }),
+      icon: CompassIcon,
+      onOpen: onOpenAccessTab,
     },
     review: {
       id: "review",
@@ -899,6 +933,8 @@ export function AnimatedSidePanePanel({
         workflowActorTitle: intl.formatMessage({ id: "sidePane.workflowActor" }),
         workflowScriptTitle: intl.formatMessage({ id: "sidePane.workflowScript" }),
         workflowArtifactTitle: intl.formatMessage({ id: "sidePane.workflowArtifact" }),
+        searchTitle: intl.formatMessage({ id: "sidePane.search" }),
+        accessTitle: intl.formatMessage({ id: "sidePane.access" }),
       }}
       onActivateTab={onActivateTab}
       onCloseTab={onCloseTab}
@@ -1253,6 +1289,128 @@ export function AnimatedSidePanePanel({
                               enabled={isVisible && tab.id === visibleActiveTabId}
                             />
                           </ServiceProvider>
+                        ) : tab.type === "search" ? (
+                          <ServiceProvider services={services}>
+                            <SearchSidePaneContent
+                              workspacePath={workspaceAbsPath}
+                              workspaceIdentity={workspaceIdentity}
+                              features={[
+                                {
+                                  id: "terminal",
+                                  label: intl.formatMessage({ id: "terminal.title" }),
+                                  description: intl.formatMessage({
+                                    id: "sidePane.search.feature.terminal",
+                                  }),
+                                  onOpen: onOpenTerminalTab,
+                                },
+                                ...(!hasReviewTab
+                                  ? [
+                                      {
+                                        id: "review",
+                                        label: intl.formatMessage({ id: "sidePane.review" }),
+                                        description: intl.formatMessage({
+                                          id: "sidePane.search.feature.review",
+                                        }),
+                                        onOpen: onOpenReviewTab,
+                                      },
+                                    ]
+                                  : []),
+                                ...(supportsEmbeddedBrowser
+                                  ? [
+                                      {
+                                        id: "browser",
+                                        label: intl.formatMessage({ id: "browser.title" }),
+                                        description: intl.formatMessage({
+                                          id: "sidePane.search.feature.browser",
+                                        }),
+                                        onOpen: onOpenBrowserTab,
+                                      },
+                                    ]
+                                  : []),
+                                ...(developerToolsEnabled
+                                  ? [
+                                      {
+                                        id: "developer-tools",
+                                        label: intl.formatMessage({
+                                          id: "developerTools.title",
+                                        }),
+                                        description: intl.formatMessage({
+                                          id: "sidePane.search.feature.developerTools",
+                                        }),
+                                        onOpen: onOpenDeveloperTools,
+                                      },
+                                    ]
+                                  : []),
+                              ]}
+                              onOpenFile={(path) => {
+                                const label = path.split(/[\/]/).pop() || path;
+                                if (onOpenFileLink) {
+                                  onOpenFileLink({ path, label });
+                                } else {
+                                  onOpenCodeViewer({ type: "file", path, title: label });
+                                }
+                              }}
+                            />
+                          </ServiceProvider>
+                        ) : tab.type === "access" ? (
+                          <AccessSidePaneContent
+                            workspaceKey={workspaceKey}
+                            remoteSessionId={tab.remoteSessionId ?? workspaceRemoteSessionId}
+                            supportsBrowser={supportsEmbeddedBrowser}
+                            onOpenBrowserUrl={onOpenBrowserUrl}
+                            entries={[
+                              ...(supportsEmbeddedBrowser
+                                ? [
+                                    {
+                                      id: "browser",
+                                      label: intl.formatMessage({ id: "browser.title" }),
+                                      description: intl.formatMessage({
+                                        id: "sidePane.access.entry.browser",
+                                      }),
+                                      onOpen: onOpenBrowserTab,
+                                    },
+                                  ]
+                                : []),
+                              ...(!isOfficeMode
+                                ? [
+                                    {
+                                      id: "terminal",
+                                      label: intl.formatMessage({ id: "terminal.title" }),
+                                      description: intl.formatMessage({
+                                        id: "sidePane.access.entry.terminal",
+                                      }),
+                                      onOpen: onOpenTerminalTab,
+                                    },
+                                  ]
+                                : []),
+                              ...(!hasReviewTab
+                                ? [
+                                    {
+                                      id: "review",
+                                      label: intl.formatMessage({ id: "sidePane.review" }),
+                                      description: intl.formatMessage({
+                                        id: "sidePane.access.entry.review",
+                                      }),
+                                      onOpen: onOpenReviewTab,
+                                    },
+                                  ]
+                                : []),
+                              ...(developerToolsEnabled
+                                ? [
+                                    {
+                                      id: "developer-tools",
+                                      label: intl.formatMessage({
+                                        id: "developerTools.title",
+                                      }),
+                                      description: intl.formatMessage({
+                                        id: "sidePane.access.entry.developerTools",
+                                      }),
+                                      onOpen: onOpenDeveloperTools,
+                                    },
+                                  ]
+                                : []),
+                            ]}
+                          />
                         ) : tab.type === "terminal" ? (
                           <SidePaneTerminalPane
                             services={services}

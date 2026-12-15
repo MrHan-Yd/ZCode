@@ -214,9 +214,35 @@ test("新增模型在对应模板中默认启用", async () => {
   }
 });
 
+test("内置 GLM-5.4 预置模型规则与智谱模板默认启用", async () => {
+  const rules = await readBuiltinRules();
+  for (const modelId of ["GLM-5.4", "glm-5.4"]) {
+    const resolved = rules.resolve({ providerId: "p", modelId });
+    assert.equal(resolved.properties?.contextWindow, 500000, modelId);
+    assert.equal(resolved.optionSpecs?.maxOutputTokens?.max, 128000, modelId);
+    assert.equal(resolved.properties?.inputFormat?.supportsImage, true, modelId);
+    assert.equal(resolved.properties?.inputFormat?.supportsVideo, true, modelId);
+    assert.equal(resolved.properties?.inputFormat?.supportsPdf, true, modelId);
+    assert.deepEqual(resolved.optionSpecs?.reasoningLevel?.values, ["low", "high", "max"], modelId);
+  }
+  for (const templateId of [
+    "zai-api",
+    "bigmodel-api",
+    "zai-standard-api",
+    "bigmodel-standard-api",
+  ]) {
+    const resolved = rules.resolve({
+      providerId: "p",
+      templateId,
+      modelId: "GLM-5.4",
+    });
+    assert.equal(resolved.enabled, true, `${templateId}:GLM-5.4`);
+  }
+});
+
 test("内置 release revision 随内容递增", async () => {
   const release = decodeZCodeBuiltinRelease(JSON.parse(await readFile(BUILTIN_PATH, "utf8")));
-  assert.equal(release.revision, 40);
+  assert.equal(release.revision, 41);
 });
 
 test("gemini 已验证家族规则声明原生输入输出与 JSON Schema 能力", async () => {

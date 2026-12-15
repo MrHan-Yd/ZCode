@@ -1,5 +1,7 @@
+/* eslint-disable max-lines -- MCP 表单聚合普通字段、JSON 模式、Scope 切换与共享进程开关，拆分会增加跨状态传递复杂度。 */
 import { useEffect, useRef, useState } from "react";
 import type { McpSource, ZCodeMcpServer } from "@zcode/shared";
+import { TID_MCP_FORM_ISOLATION_SWITCH } from "@zcode/shared";
 import { Button } from "@/components/ui/button.js";
 import { Input } from "@/components/ui/input.js";
 import {
@@ -9,6 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select.js";
+import { Switch } from "@/components/ui/switch.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { PluginScopeMenu } from "@/settings/PluginScopeMenu.js";
 import type { WorkspaceTabState } from "@/store/tabStore.js";
@@ -332,6 +335,22 @@ export function McpServerForm({
               </Select>
             </div>
           )}
+
+          <div className="space-y-1">
+            <label className="flex items-center gap-2">
+              <Switch
+                checked={form.isolation === "workspace"}
+                onCheckedChange={(checked) => update({ isolation: checked ? "workspace" : "" })}
+                data-testid={TID_MCP_FORM_ISOLATION_SWITCH}
+              />
+              <span className="text-ui-base font-medium text-foreground-subtle">
+                {intl.formatMessage({ id: "settings.mcp.form.shareProcess" })}
+              </span>
+            </label>
+            <p className="text-ui-sm text-foreground-subtle">
+              {intl.formatMessage({ id: "settings.mcp.form.shareProcessHint" })}
+            </p>
+          </div>
 
           {form.type === "stdio" ? (
             <>

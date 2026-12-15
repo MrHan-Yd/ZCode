@@ -22,6 +22,7 @@ import {
   defaultCompactPhaseForTrigger,
   defaultCompactReasonForTrigger,
   buildPostCompactReadStateReminderEntries,
+  buildPostCompactLanguageReminderBody,
   countCompactPreservedRuntimeMessages,
   buildPostCompactRuntimeEntries,
   compactFailureReasonFromError,
@@ -49,6 +50,7 @@ import type { Model } from "../deps.js";
 import type { AgentRuntimeInternal } from "../internal.js";
 import type { CompactAttemptOutcome } from "./turn-loop-state.js";
 import {
+  systemReminderAttachmentEntry,
   legacySyntheticRuntimeMetadata,
   type RuntimeMessageEntry,
 } from "../../agent/message-history.js";
@@ -491,12 +493,19 @@ async function compactActiveConversationImpl(
             workspaceRoot: this.workspaceRoot,
           })
         : undefined;
+      const languageRestatedBody = buildPostCompactLanguageReminderBody(
+        activeEntries,
+        preservedEntries,
+      );
       const postCompactReminderEntries = [
         ...(planFileReferenceEntry ? [planFileReferenceEntry] : []),
         ...buildPostCompactReadStateReminderEntries({
           preservedEntries,
           readFileState: this.readFileState,
         }),
+        ...(languageRestatedBody === undefined
+          ? []
+          : [systemReminderAttachmentEntry("language", languageRestatedBody)]),
       ];
 
       const modelCompleteEvent = this.createEvent(
