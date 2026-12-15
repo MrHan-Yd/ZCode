@@ -28,6 +28,13 @@ export function readWorld(
   args: unknown[],
 ): Promise<unknown> {
   if (state.isRunSettled()) return Promise.reject(state.runError());
+  if (op === "run") {
+    const denied = undeclaredWorldRun(state, siteId, args);
+    if (denied !== undefined) {
+      state.failRun(denied);
+      return Promise.reject(denied);
+    }
+  }
   const ordinal = state.nextOrdinal(siteId);
   const instance: InstanceRef = { siteId, ordinal };
   // inputHash 覆盖 `{op, args}`（而非单实参的 `{op, arg}`）。这是**有意的载荷形变**：
@@ -130,6 +137,37 @@ export function readWorld(
       });
     },
   );
+}
+
+/**
+ * world.run 的准入核验：脚本声明的命令集只来自同一次编译的 `collectWorldRunCommands().commands`。
+ * 它排在铸 ordinal、落 journal、问导入缓存、进 driver 之前——被拒的请求不留行、不发事件、不占序号。
+ *
+ * 修复原因（官方 2026-12-01）：以前这里不复验，授权只靠编译期字面量扫描，但 workflow 脚本是任意
+ * TypeScript，cell 不是安全边界：代码能绕过 lowering 直接拿到宿主桥发 `run`（`__host` 挂在
+ * globalThis 上）。运行期只认用户批准过的命令集；缺席即空集 fail-closed。
+ */
+function undeclaredWorldRun(
+  state: EngineState,
+  siteId: string,
+  args: unknown[],
+): WorkflowError | undefined {
+  const command = args[0];
+  if (state.worldRunCommands().has(command as string)) return undefined;
+  return new WorkflowError(
+    "UndeclaredWorldRun",
+    `world.run request received at site ${echo(siteId)} with command ${echo(command)}; ` +
+      `the compiled script does not declare that command. This request was blocked.`,
+  );
+}
+
+const UNDECLARED_RUN_ECHO_MAX_CHARS = 120;
+
+function echo(value: unknown): string {
+  const text = canonicalJson(value);
+  return text.length > UNDECLARED_RUN_ECHO_MAX_CHARS
+    ? `${text.slice(0, UNDECLARED_RUN_ECHO_MAX_CHARS)}…`
+    : text;
 }
 
 function settleWorldRead(

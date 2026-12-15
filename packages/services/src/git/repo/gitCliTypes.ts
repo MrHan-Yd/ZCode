@@ -56,6 +56,8 @@ export interface GitStatusSnapshot {
   stagedStats: Map<string, GitLineStat>;
   unstagedStats: Map<string, GitLineStat>;
   untrackedStats: Map<string, GitLineStat>;
+  /** 冲突文件相对 HEAD 的行数；与冲突文件预览的比较范围一致。 */
+  conflictedStats: Map<string, GitLineStat>;
 }
 
 export interface GitBranchComparisonSnapshot {

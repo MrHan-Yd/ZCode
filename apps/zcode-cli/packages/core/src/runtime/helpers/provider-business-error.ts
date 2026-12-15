@@ -185,8 +185,15 @@ function normalizeProviderBusinessCode(value: unknown): string | undefined {
   }
 
   const normalized = value.trim();
-  return normalized.length > 0 ? normalized : undefined;
+  // 上游曾在 499 响应体的 code 字段里放一整段多行脚本，原样当业务码会让报错详情显示成
+  // provider_code=<脚本>，也会被误判成业务错误。业务码只可能是数字或短标识符，其余当作没有码。
+  if (!PROVIDER_CODE_SHAPE.test(normalized)) return undefined;
+  // ProviderBusinessError 的外层包装码不是真实业务码；跳过它后还能继续读取 providerCode。
+  return normalized.toUpperCase() === PROVIDER_BUSINESS_ERROR_WRAPPER_CODE ? undefined : normalized;
 }
+
+const PROVIDER_CODE_SHAPE = /^[A-Za-z0-9_.:-]{1,64}$/;
+const PROVIDER_BUSINESS_ERROR_WRAPPER_CODE = "PROVIDER_BUSINESS_ERROR";
 
 function normalizeProviderBusinessMessage(value: unknown): string | undefined {
   if (typeof value !== "string") {

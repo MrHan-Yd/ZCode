@@ -176,7 +176,15 @@ export async function hydrateMessageHistoryFromSession(input: {
               )
             : undefined;
         const content = projectedMediaContent ?? part.state.output;
-        input.history.addToolResult(part.callID, providerToolName, content, true);
+        // 修复原因：completed part 也可能是错误结果（Bash 非零退出、超时、取消，MCP isError）。
+        // 按结算时存下的 providerIsError 还原 is_error；旧 part 没有这个标记，按成功结果回放。
+        input.history.addToolResult(
+          part.callID,
+          providerToolName,
+          content,
+          true,
+          part.state.metadata?.providerIsError === true,
+        );
         continue;
       }
 

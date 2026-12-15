@@ -58,7 +58,8 @@
     "test/fixtures/statusPanelSendAutoOpenLifecycleScenarios.ts",
     "test/modelProviderApiFormat.test.ts",
     "test/modelProviderApiFormat.browser.test.ts",
-    "test/fixtures/modelProviderGeminiFormatFixture.tsx"
+    "test/fixtures/modelProviderGeminiFormatFixture.tsx",
+    "test/upstreamUiFixes.test.ts"
   ],
   "references": [
     { "path": "../provider" },

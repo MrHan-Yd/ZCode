@@ -885,9 +885,13 @@ export class TaskIndexRepo {
       "pinned = 0",
       "unread_at IS NULL",
       "updated_at < ?",
+      // Bug 根因：自动归档判据只看 CLI 最后活动时间，取消归档不改它；超期任务被手动
+      // 取消归档后，下一轮扫描立刻又写回 archived=1。把真实 1→0 取消归档记为一次用户活动，
+      // 自动归档同时要求它早于保留期。
+      "coalesce(unarchived_at, 0) < ?",
       "task_status = 'completed'",
     ];
-    const args: Array<string | number> = [workspaceKey(params), cutoff];
+    const args: Array<string | number> = [workspaceKey(params), cutoff, cutoff];
     if (params.provider) {
       appendZCodeAgentIndexedProviderFilter(where, args, params.provider);
     }
@@ -1173,20 +1177,21 @@ export class TaskIndexRepo {
   }
 
   private writeRecord(record: TaskIndexWriteRecord): ZCodeTaskMeta {
-    // searchable_text 传 undefined 表示"不动现有值"。读一次 row 拿到当前值，
-    // 否则 ON CONFLICT 时 excluded.searchable_text 会被赋成空字符串，把已索引正文清空。
-    const existing =
-      record.searchableText === undefined
-        ? this.getTaskRow({
-            workspacePath: record.meta.workspacePath,
-            workspaceIdentity: record.meta.workspaceIdentity,
-            taskId: record.meta.taskId,
-          })
-        : null;
+    // searchable_text 传 undefined 表示"不动现有值"；同时读取当前 archived 判断取消归档转换。
+    const existing = this.getTaskRow({
+      workspacePath: record.meta.workspacePath,
+      workspaceIdentity: record.meta.workspaceIdentity,
+      taskId: record.meta.taskId,
+    });
     const searchableText =
       record.searchableText !== undefined
         ? record.searchableText.slice(0, TASK_SEARCH_TEXT_MAX_CHARS)
         : (existing?.searchable_text ?? "");
+    // Bug 根因：取消归档不改 updated_at，自动归档下一轮会把超期任务再次写回 archived=1。
+    // 修法：把真实的 1→0 取消归档记为一次用户活动，自动归档查询同时要求它早于保留期；
+    // 所有写路径（updateTaskState / syncTaskMeta 重导入）都经这里，转换与行写入同一语句原子提交。
+    const unarchivedAt =
+      existing?.archived === 1 && !record.archived ? Date.now() : null;
     this.getDatabase()
       .prepare(
         `INSERT INTO tasks (
@@ -1209,6 +1214,7 @@ export class TaskIndexRepo {
           last_unread_at,
           pinned,
           archived,
+          unarchived_at,
           deleted,
           title_overridden,
           searchable_text,
@@ -1233,6 +1239,7 @@ export class TaskIndexRepo {
           @last_unread_at,
           @pinned,
           @archived,
+          @unarchived_at,
           @deleted,
           @title_overridden,
           @searchable_text,
@@ -1263,6 +1270,7 @@ export class TaskIndexRepo {
           ),
           pinned = excluded.pinned,
           archived = excluded.archived,
+          unarchived_at = COALESCE(excluded.unarchived_at, tasks.unarchived_at),
           deleted = excluded.deleted,
           title_overridden = excluded.title_overridden,
           searchable_text = excluded.searchable_text,
@@ -1291,6 +1299,7 @@ export class TaskIndexRepo {
         write_unread_at: record.writeUnreadAt ? 1 : 0,
         pinned: record.pinned ? 1 : 0,
         archived: record.archived ? 1 : 0,
+        unarchived_at: unarchivedAt,
         deleted: record.deleted ? 1 : 0,
         title_overridden: record.titleOverridden ? 1 : 0,
         searchable_text: searchableText,

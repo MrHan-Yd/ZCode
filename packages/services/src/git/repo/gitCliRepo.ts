@@ -31,6 +31,7 @@ import {
   DEFAULT_GIT_PUSH_OUTPUT_BYTES,
   DEFAULT_GIT_PUSH_TIMEOUT_MS,
   getGitNullDevicePath,
+  isPathInWorkspaceScope,
   normalizeGitPath,
   normalizeWorkspaceInRepoPath,
 } from "../config.js";
@@ -57,6 +58,7 @@ import { queryGitCommitGraph, queryGitCommitGraphFilterOptions } from "./gitComm
 import {
   buildUntrackedTextDiffResult,
   buildUntrackedStats,
+  dropIncompleteNumstatRecord,
   ensureGitCommandSucceeded,
   ensureRepositoryAvailable,
   fileExists,
@@ -77,7 +79,9 @@ import {
   type GitBranchComparisonSnapshot,
   type GitCliRepo,
   type GitCommitGraphSnapshot,
+  type GitLineStat,
   type GitResolvedRepository,
+  type GitStatusEntry,
   type GitStatusSnapshot,
 } from "./gitCliTypes.js";
 
@@ -118,6 +122,73 @@ function toCompleteDiffContents(
   }
 
   return { beforeContent, afterContent };
+}
+
+const CONFLICTED_STATS_BATCH_SIZE = 50;
+
+function toLiteralPathspec(repoRelativePath: string): string {
+  return `:(top,literal)${repoRelativePath}`;
+}
+
+/** 分支对比的 Git pathspec：仓库根目录不限定，子目录 workspace 只看该目录。 */
+function toWorkspacePathspec(workspaceInRepoPath: string): string[] {
+  return workspaceInRepoPath === "." ? [] : [toLiteralPathspec(workspaceInRepoPath)];
+}
+
+async function resolveBranchComparisonBase(
+  commandProvider: GitCommandProvider,
+  repoRoot: string,
+  trackingBranchName: string,
+): Promise<string> {
+  const result = await commandProvider.run({
+    cwd: repoRoot,
+    args: ["merge-base", trackingBranchName, "HEAD"],
+    timeoutMs: DEFAULT_GIT_COMMAND_TIMEOUT_MS,
+    maxOutputBytes: DEFAULT_GIT_OUTPUT_BYTES,
+  });
+  if (result.timedOut || result.outputTruncated || result.exitCode !== 0) {
+    ensureGitCommandSucceeded("git merge-base upstream HEAD", result);
+  }
+  const base = result.stdout.trim();
+  if (!base) {
+    throw new Error(
+      `Branch ${trackingBranchName} has no common history with HEAD (git merge-base returned empty).`,
+    );
+  }
+  return base;
+}
+
+async function readConflictedStats(
+  commandProvider: GitCommandProvider,
+  repoRoot: string,
+  entries: readonly GitStatusEntry[],
+): Promise<Map<string, GitLineStat>> {
+  const conflictedPaths = entries.filter((entry) => entry.isConflicted).map((entry) => entry.path);
+  if (conflictedPaths.length === 0) {
+    return new Map();
+  }
+
+  // 只统计冲突路径：整仓 numstat 在工作区改动很大时会超过输出上限，冲突文件又退回 0/0。
+  const stats = new Map<string, GitLineStat>();
+  for (let start = 0; start < conflictedPaths.length; start += CONFLICTED_STATS_BATCH_SIZE) {
+    const batch = conflictedPaths.slice(start, start + CONFLICTED_STATS_BATCH_SIZE);
+    const result = await commandProvider.run({
+      cwd: repoRoot,
+      args: ["diff", "HEAD", "--numstat", "-z", "--", ...batch.map(toLiteralPathspec)],
+      timeoutMs: DEFAULT_GIT_COMMAND_TIMEOUT_MS,
+      maxOutputBytes: DEFAULT_GIT_OUTPUT_BYTES,
+    });
+    if (result.timedOut || result.outputTruncated || result.exitCode !== 0) {
+      // 行数只是辅助信息；读取失败时这一批保持 0/0，不能让整个 status 快照失败。
+      log.warn(
+        undefined,
+        `conflicted numstat unavailable; keep zero stats repoRoot=${repoRoot} exitCode=${result.exitCode} truncated=${result.outputTruncated} timedOut=${result.timedOut}`,
+      );
+      continue;
+    }
+    for (const [path, stat] of parseNumstat(result.stdout)) stats.set(path, stat);
+  }
+  return stats;
 }
 
 const GIT_OPERATION_MARKERS = [
@@ -925,6 +996,7 @@ export function createGitCliRepo(options?: { commandProvider?: GitCommandProvide
             stagedStats: new Map(),
             unstagedStats: new Map(),
             untrackedStats: new Map(),
+            conflictedStats: new Map(),
           };
         }
 
@@ -951,6 +1023,11 @@ export function createGitCliRepo(options?: { commandProvider?: GitCommandProvide
 
         const parsedStatus = parseStatusPorcelain(statusResult.stdout);
         const untrackedStats = await buildUntrackedStats(resolution.repoRoot, parsedStatus.entries);
+        const conflictedStats = await readConflictedStats(
+          commandProvider,
+          resolution.repoRoot,
+          parsedStatus.entries,
+        );
 
         return {
           resolution,
@@ -972,6 +1049,7 @@ export function createGitCliRepo(options?: { commandProvider?: GitCommandProvide
           stagedStats: parseNumstat(stagedStatsResult.stdout),
           unstagedStats: parseNumstat(unstagedStatsResult.stdout),
           untrackedStats,
+          conflictedStats,
         };
       });
     },
@@ -1415,6 +1493,14 @@ export function createGitCliRepo(options?: { commandProvider?: GitCommandProvide
         };
       }
 
+      // 固定共同基点，避免一次查询中上游引用移动导致列表与补充路径使用不同版本；
+      // 同时直接比较工作目录，使未提交修改也进入未推送改动统计。
+      const baseRef = await resolveBranchComparisonBase(
+        commandProvider,
+        status.resolution.repoRoot,
+        status.summary.trackingBranchName,
+      );
+      // workspace 是仓库子目录时把范围交给 Git，输出预算只花在当前 workspace。
       const result = await commandProvider.run({
         cwd: status.resolution.repoRoot,
         args: [
@@ -1422,15 +1508,30 @@ export function createGitCliRepo(options?: { commandProvider?: GitCommandProvide
           "--numstat",
           "-z",
           "--find-renames",
-          `${status.summary.trackingBranchName}...HEAD`,
+          baseRef,
           "--",
+          ...toWorkspacePathspec(status.resolution.workspaceInRepoPath),
         ],
         timeoutMs: DEFAULT_GIT_COMMAND_TIMEOUT_MS,
         maxOutputBytes: DEFAULT_GIT_OUTPUT_BYTES,
       });
-      ensureGitCommandSucceeded("git diff --numstat upstream...HEAD", result);
+      // 分支落后上游很多时 numstat 会超过输出上限：保留已读到的完整记录并截断，
+      // 不再把整个分支对比面板报成失败；超时仍按失败处理。
+      const truncated = result.outputTruncated && !result.timedOut;
+      if (!truncated) {
+        ensureGitCommandSucceeded("git diff --numstat merge-base", result);
+      }
+      const stats = parseNumstat(truncated ? dropIncompleteNumstatRecord(result.stdout) : result.stdout);
+      for (const [path, stat] of status.untrackedStats) {
+        if (
+          !stats.has(path) &&
+          isPathInWorkspaceScope(path, status.resolution.workspaceInRepoPath)
+        ) {
+          stats.set(path, { added: stat.added, removed: stat.removed, kind: "added" });
+        }
+      }
 
-      const changes = Array.from(parseNumstat(result.stdout).entries()).map(
+      const changes = Array.from(stats.entries()).map(
         ([path, stat]): GitBranchComparisonChange => ({
           path,
           originalPath: stat.originalPath ?? null,

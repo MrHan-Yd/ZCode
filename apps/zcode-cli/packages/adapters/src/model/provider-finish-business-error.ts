@@ -1,7 +1,8 @@
 import type { AiSdkProviderKind, ProviderBusinessErrorOptions } from "./model-execution.js";
-import { ProviderBusinessError } from "./model-execution.js";
+import { isProviderCodeShaped, ProviderBusinessError } from "./model-execution.js";
 import { getHttpResponseStatus, getResponseHeaders } from "./failure-inspection.js";
 import { asRecord, stringProperty } from "./runner-record.js";
+import { isAiSdkLoadApiKeyError, isLocalProviderConfigurationError } from "./errors.js";
 
 const BIGMODEL_BRACKETED_BUSINESS_CODE_PATTERN = /^\[(\d{4})\](?=\[)/;
 const PROVIDER_BUSINESS_ERROR_WRAPPER_CODE = "PROVIDER_BUSINESS_ERROR";
@@ -20,13 +21,22 @@ export function detectProviderBusinessFinishError(
     return undefined;
   }
 
+  // 修复原因：请求发出前的本地配置错误会被 AI SDK 放进 stream error chunk；
+  // 它自带 provider_not_configured 或 AI_LoadAPIKeyError，不能在这里重建成供应商业务错误。
+  if (
+    isLocalProviderConfigurationError(record.error) ||
+    isAiSdkLoadApiKeyError(record.error)
+  ) {
+    return undefined;
+  }
+
   const rawFinishReason = readRawFinishReason(record);
   const extracted = extractBusinessFailurePayload(record);
   const errorPayload = asRecord(record.error);
   const providerCode =
     extracted.providerCode ??
-    normalizeStringish(record.providerCode) ??
-    normalizeStringish(errorPayload?.code);
+    normalizeProviderCode(record.providerCode) ??
+    normalizeProviderCode(errorPayload?.code);
 
   // AI SDK 的 error chunk 常带普通 Error.message（如 rate limited），没有业务码；
   // 仅凭 providerMessage 命中会把可重试限流误判成 ProviderBusinessError。
@@ -244,6 +254,10 @@ function normalizeStringish(value: unknown): string | undefined {
 
 function normalizeProviderCode(value: unknown): string | undefined {
   const normalized = normalizeStringish(value);
+  // 不像码值的字符串（如整段脚本）不能当 providerCode，原因见 model-execution.ts 的 isProviderCodeShaped。
+  if (normalized !== undefined && !isProviderCodeShaped(normalized)) {
+    return undefined;
+  }
   return normalized?.toUpperCase() === PROVIDER_BUSINESS_ERROR_WRAPPER_CODE
     ? undefined
     : normalized;

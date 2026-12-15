@@ -1,3 +1,4 @@
+import type { UnparsedToolInput } from "@zcode/contracts";
 import type { RuntimeInputValidationIssue } from "./input-normalization.js";
 import {
   createCustomIssue,
@@ -8,6 +9,18 @@ import {
   type ToolInputValidationPath,
 } from "./tool-input-validation-issues.js";
 import type { ToolEntry } from "./types.js";
+
+/** 工具入参不是合法 JSON 时给模型的文字（docs/model-tool-call-validation.md「Malformed tool input JSON」）。 */
+export function createUnparsedToolInputModelContent(
+  toolName: string,
+  unparsed: UnparsedToolInput,
+): string {
+  return [
+    `<tool_use_error>InputValidationError: ${toolName} was called with input that could not be parsed as JSON.`,
+    `You sent (first ${unparsed.preview.length} of ${unparsed.length} bytes): ${unparsed.preview}`,
+    "Common causes: unescaped backslashes in file paths (use / or \\\\), unescaped control characters, or truncated output. Retry with valid JSON.</tool_use_error>",
+  ].join("\n");
+}
 
 export function createInitialInputValidationModelContent(
   entry: ToolEntry,

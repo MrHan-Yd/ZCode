@@ -383,6 +383,14 @@ export function inferKindFromNumstat(stat: GitLineStat): GitChangeKind {
   return "modified";
 }
 
+/**
+ * 输出被截断时，末尾可能是半条 `-z` 记录（路径只读到一半）。只保留最后一个 NUL 之前的内容。
+ * rename 记录占 3 个 NUL 字段；若只剩前两个字段，parseNumstat 会因新路径为空而跳过。
+ */
+export function dropIncompleteNumstatRecord(stdout: string): string {
+  return stdout.slice(0, stdout.lastIndexOf("\0") + 1);
+}
+
 export function parseNumstat(stdout: string): Map<string, GitLineStat> {
   const records = stdout.split("\0");
   const stats = new Map<string, GitLineStat>();

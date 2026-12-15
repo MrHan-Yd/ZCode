@@ -121,6 +121,12 @@ export interface EngineConfig {
    */
   inheritedTokens?: number;
   /**
+   * 脚本声明的 world.run 命令集：就是 `collectWorldRunCommands().commands`，确认窗展示、用户批准的那一份。
+   * 引擎在一条 `run` 请求落 journal、进 driver 之前核验命令在集合里，不在即 `UndeclaredWorldRun`。
+   * 缺席等于空集（fail-closed）。
+   */
+  worldRunCommands?: ReadonlySet<string>;
+  /**
    * amend-resume 的导入缓存（{@link ImportedRunCache}）。**纯数据注入**——核心因此仍是
    * 零 I/O 的确定性状态机：读前驱 journal、走 `resumed_from` 链、解析转录源，全部发生在
    * run service，引擎只拿到一张构建好的表并按运行期身份（actor 名 + persona、
@@ -149,6 +155,7 @@ export class WorkflowEngine implements WorkflowHostApi, WorkflowReportSink {
   private caps: Caps;
   private readonly askSpecs: ReadonlyMap<string, AskSpec>;
   private readonly validate: ValidateFn;
+  private readonly worldRunCommands: ReadonlySet<string>;
   private readonly scheduler: AskScheduler;
 
   /** 每站点执行序号计数器（ask / world-read / actor 共用，站点 id 互不相同）。 */
@@ -231,6 +238,8 @@ export class WorkflowEngine implements WorkflowHostApi, WorkflowReportSink {
     this.caps = { maxConcurrency: config.caps.maxConcurrency };
     this.askSpecs = config.askSpecs;
     this.validate = config.validate;
+    // 缺席即空集：不带命令集的 run 一条命令也不能跑（fail-closed），而不是「忘了传就放开」。
+    this.worldRunCommands = config.worldRunCommands ?? new Set();
     this.importedCache = config.importedCache;
     this.importedWorld = new ImportedWorldQueue(config.importedCache?.world ?? new Map());
 
@@ -255,6 +264,7 @@ export class WorkflowEngine implements WorkflowHostApi, WorkflowReportSink {
       holdForReplay: (instance, release) => {
         this.replaySettleOrder.hold(instance, release);
       },
+      worldRunCommands: () => this.worldRunCommands,
       reportCount: () => this.reportCount,
       countReport: () => {
         this.reportCount++;

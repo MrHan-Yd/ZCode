@@ -8,7 +8,10 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const groups = [
   "apps/zcode-cli/packages/core",
   "apps/zcode-cli/packages/adapters",
+  "apps/zcode-cli/packages/dynamic-workflow",
+  "apps/zcode-cli/packages/dynamic-workflow-runtime",
   "packages/services",
+  "packages/ui",
   "packages/desktop",
 ];
 

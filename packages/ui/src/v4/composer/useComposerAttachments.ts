@@ -14,6 +14,7 @@ import {
   createClipboardTextAttachmentFilenameForDate,
   createClipboardTextPathComposerAttachment,
   formatAttachmentSize,
+  normalizeComposerMimeType,
   revokeChatComposerAttachment,
   serializeChatComposerAttachment,
   shouldCreateClipboardTextAttachment,
@@ -1002,15 +1003,17 @@ export function useComposerAttachments(
       if (readComposerAttachmentScope(scopeKey).length > 0) return false;
       const restored: ComposerAttachmentUploadItem[] = attachmentRefs.map((attachmentRef) => {
         const id = nanoid();
+        // 历史或远端 queue 里的旧 AttachmentRef 可能仍带 video/mp2t 的 .ts 类型，恢复时重算一次。
+        const mime = normalizeComposerMimeType(attachmentRef.mime, attachmentRef.fileName);
         return {
           id,
           filename: attachmentRef.fileName,
-          mimeType: attachmentRef.mime,
+          mimeType: mime,
           sizeBytes: attachmentRef.bytes,
           referenceOwnership: "session",
           uploadStatus: "ready",
           uploadProgress: 100,
-          attachmentRef: { ...attachmentRef },
+          attachmentRef: { ...attachmentRef, mime },
           operationId: `session-owned-${id}`,
           autoRetryCount: 0,
           runtimeRebuildRetryCount: 0,

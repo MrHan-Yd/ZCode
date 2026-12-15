@@ -4,6 +4,11 @@ import {
   createGitEnvironmentProvider,
   type GitEnvironmentProvider,
 } from "./gitEnvironmentProvider.js";
+import {
+  detectSupportsGitConfigCount,
+  mergeGitConfigEnv,
+  runProbeProcess,
+} from "./gitFilterGuard.js";
 
 export interface GitCommandExecutionOptions {
   cwd: string;
@@ -34,6 +39,99 @@ export interface GitCommandExecutionResult {
 export interface GitCommandProvider {
   resolveGitBinary(): Promise<string | null>;
   run(options: GitCommandExecutionOptions): Promise<GitCommandExecutionResult>;
+}
+
+// 自动与只读查询会对比工作树与 index，可能触发 .gitattributes 声明的 filter.<driver>.clean / process。
+// 显式写操作（add / restore / commit / switch / push / worktree / apply）不在此集合中，保留正常 filter 流程。
+const FILTER_DISABLED_SUBCOMMANDS = new Set([
+  "status",
+  "diff",
+  "diff-files",
+  "diff-index",
+  "diff-tree",
+  "show",
+  "log",
+]);
+// --includes 防止 [include]/[includeIf] 隐藏配置；--name-only 只读键名，避免超大配置值触发截断绕过。
+const FILTER_CONFIG_DISCOVERY_ARGS = [
+  "config",
+  "--includes",
+  "--null",
+  "--name-only",
+  "--get-regexp",
+  "^filter\\..*\\.(clean|smudge|process|required)$",
+] as const;
+const FILTER_DRIVER_KEY_PREFIX = "filter.";
+
+export function shouldDisableGitFilters(args: readonly string[]): boolean {
+  const subcommand = args[0];
+  return subcommand !== undefined && FILTER_DISABLED_SUBCOMMANDS.has(subcommand);
+}
+
+/**
+ * 解析 `git config --includes --null --name-only --get-regexp` 输出的 filter 驱动名。
+ * Git 会把 section 与 variable 归一为小写，但 driver 名（subsection）保留原大小写且允许含 '.' 或 '='。
+ * 遇到非预期格式返回 null，由调用方 fail-closed。
+ */
+export function parseGitFilterDriverNames(stdout: string): string[] | null {
+  const drivers = new Set<string>();
+  for (const rawKey of stdout.split("\0")) {
+    if (rawKey.length === 0) continue;
+    const lastDot = rawKey.lastIndexOf(".");
+    if (
+      !rawKey.toLowerCase().startsWith(FILTER_DRIVER_KEY_PREFIX) ||
+      lastDot <= FILTER_DRIVER_KEY_PREFIX.length
+    ) {
+      return null;
+    }
+    drivers.add(rawKey.slice(FILTER_DRIVER_KEY_PREFIX.length, lastDot));
+  }
+  return [...drivers];
+}
+
+export function buildDisabledFilterConfigEntries(
+  drivers: readonly string[],
+): Array<readonly [string, string]> {
+  const entries: Array<readonly [string, string]> = [];
+  for (const driver of drivers) {
+    // 同时置空 clean/process/smudge 并将 required 设为 false，
+    // 防止 required=true 导致只读 status/diff 以退出码 128 失败。
+    entries.push([`filter.${driver}.clean`, ""]);
+    entries.push([`filter.${driver}.process`, ""]);
+    entries.push([`filter.${driver}.smudge`, ""]);
+    entries.push([`filter.${driver}.required`, "false"]);
+  }
+  return entries;
+}
+
+export type FilterOverrideInjection =
+  | { ok: true; envEntries: Array<readonly [string, string]>; configArgs: string[] }
+  | { ok: false; error: string };
+
+export function buildFilterOverrideInjection(
+  drivers: readonly string[],
+  supportsConfigCount: boolean,
+): FilterOverrideInjection {
+  if (drivers.length === 0) return { ok: true, envEntries: [], configArgs: [] };
+  const entries = buildDisabledFilterConfigEntries(drivers);
+  if (supportsConfigCount) {
+    // GIT_CONFIG_COUNT：键和值放在独立环境变量中，避免 `-c key=value` 按首个 `=` 切分
+    // 导致含 `=` 的 driver 名绕过，也避免 Windows 命令行长度限制。
+    return { ok: true, envEntries: entries, configArgs: [] };
+  }
+  // Git < 2.31 会忽略 GIT_CONFIG_COUNT，只能回退到 `-c`；含 `=` 的 driver 名无法安全表达，必须 fail-closed。
+  if (drivers.some((driver) => driver.includes("="))) {
+    return {
+      ok: false,
+      error:
+        "Refusing to run read-only Git command: filter driver name contains '=' and Git < 2.31 does not support GIT_CONFIG_COUNT.",
+    };
+  }
+  return {
+    ok: true,
+    envEntries: [],
+    configArgs: entries.flatMap(([key, value]) => ["-c", `${key}=${value}`]),
+  };
 }
 
 const DEFAULT_TIMEOUT_KILL_GRACE_MS = 2_000;
@@ -92,11 +190,86 @@ export function createGitCommandProvider(options?: {
 
       const timeoutMs = command.timeoutMs ?? DEFAULT_GIT_COMMAND_TIMEOUT_MS;
       const maxOutputBytes = command.maxOutputBytes ?? DEFAULT_GIT_OUTPUT_BYTES;
-      const env = {
+      const baseEnv: NodeJS.ProcessEnv = {
         ...(await environmentProvider.createCommandEnv()),
         ...command.env,
       };
       const startedAt = Date.now();
+      let effectiveEnv = baseEnv;
+      let extraConfigArgs: string[] = [];
+
+      if (shouldDisableGitFilters(command.args)) {
+        // 漏洞修复：自动/只读 status、diff 等命令会触发 .gitattributes 声明的 Git filter（clean/process），
+        // 执行本地或全局 Git 配置中的任意命令。执行前先纯读取配置列出全部 filter driver，再覆写为空实现。
+        const probe = await runProbeProcess(
+          binaryPath,
+          FILTER_CONFIG_DISCOVERY_ARGS,
+          command.cwd,
+          baseEnv,
+          timeoutMs,
+        );
+        if (
+          probe.timedOut ||
+          probe.outputTruncated ||
+          (probe.exitCode !== 0 && probe.exitCode !== 1)
+        ) {
+          return {
+            binaryPath,
+            cwd: command.cwd,
+            args: command.args,
+            stdout: "",
+            stderr:
+              probe.exitCode === -2
+                ? probe.stderr
+                : probe.stderr.trim() ||
+                  "Failed to inspect Git filter configuration before read-only Git command.",
+            exitCode: probe.exitCode,
+            signal: null,
+            durationMs: Date.now() - startedAt,
+            timedOut: probe.timedOut,
+            outputTruncated: probe.outputTruncated,
+          };
+        }
+        const drivers = probe.exitCode === 0 ? parseGitFilterDriverNames(probe.stdout) : [];
+        if (drivers === null) {
+          return {
+            binaryPath,
+            cwd: command.cwd,
+            args: command.args,
+            stdout: "",
+            stderr: "Failed to parse Git filter configuration output.",
+            exitCode: -1,
+            signal: null,
+            durationMs: Date.now() - startedAt,
+            timedOut: false,
+            outputTruncated: false,
+          };
+        }
+        if (drivers.length > 0) {
+          const supportsConfigCount = await detectSupportsGitConfigCount(
+            binaryPath,
+            command.cwd,
+            baseEnv,
+          );
+          const injection = buildFilterOverrideInjection(drivers, supportsConfigCount);
+          if (!injection.ok) {
+            return {
+              binaryPath,
+              cwd: command.cwd,
+              args: command.args,
+              stdout: "",
+              stderr: injection.error,
+              exitCode: -1,
+              signal: null,
+              durationMs: Date.now() - startedAt,
+              timedOut: false,
+              outputTruncated: false,
+            };
+          }
+          effectiveEnv = mergeGitConfigEnv(baseEnv, injection.envEntries);
+          extraConfigArgs = injection.configArgs;
+        }
+      }
 
       return await new Promise<GitCommandExecutionResult>((resolve) => {
         let stdout = "";
@@ -110,9 +283,9 @@ export function createGitCommandProvider(options?: {
         let outputTruncated = false;
         let settled = false;
 
-        const child = spawn(binaryPath, command.args, {
+        const child = spawn(binaryPath, [...extraConfigArgs, ...command.args], {
           cwd: command.cwd,
-          env,
+          env: effectiveEnv,
           stdio: ["ignore", "pipe", "pipe"],
           windowsHide: true,
         });

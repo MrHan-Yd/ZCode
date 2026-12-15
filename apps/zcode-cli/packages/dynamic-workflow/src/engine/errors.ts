@@ -49,6 +49,7 @@ export type WorkflowErrorCode =
   | "InputHashMismatch"
   | "UnknownActor"
   | "MissingAskSpec"
+  | "UndeclaredWorldRun"
   | "DuplicateActorName"
   | "ScriptHashMismatch"
   | "Interrupted"

@@ -1002,15 +1002,22 @@ function ConversationComposerImpl({
         }),
       );
     };
+    // 修复前（官方 4.1.2）：复用编辑器还留着 A 的正文时，scope 切换先改保存目标再等一帧恢复，
+    // 晚到的空草稿会覆盖用户在新 scope 的输入。已就绪的编辑器同步恢复；恢复帧执行前若正文版本号
+    // 已变化，说明用户已输入，旧草稿恢复作废，当前输入继续由编辑器和原保存链路持有。
+    const scheduledRevision = contentRevisionRef.current;
+    const restoreSynchronously = Boolean(inputApiRef.current);
     const applyDraft = () => {
       const api = inputApiRef.current;
       if (!api) return;
+      const editedSinceScheduled = contentRevisionRef.current !== scheduledRevision;
+      if (editedSinceScheduled) return;
       restoreDraftInto(api);
       // 草稿恢复后把光标交还输入框（切会话/切草稿/挂载）；连接中会话待可编辑后兑现。
       requestComposerFocus();
     };
     // Lexical root 可能晚一帧就绪；draft 恢复排到下一帧（与旧 initialValue 回填同款时序）。
-    if (typeof requestAnimationFrame === "function") {
+    if (!restoreSynchronously && typeof requestAnimationFrame === "function") {
       const frame = requestAnimationFrame(applyDraft);
       return () => cancelAnimationFrame(frame);
     }

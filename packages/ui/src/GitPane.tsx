@@ -42,6 +42,7 @@ interface GitDiffLoadState {
 
 const GIT_PANE_CHANGE_ROW_ESTIMATE_PX = 32;
 const GIT_PANE_CHANGE_ROW_OVERSCAN = 14;
+const EMPTY_EXPANDED_PATHS: ReadonlySet<string> = new Set();
 
 export function GitPane({
   workspacePath,
@@ -93,7 +94,9 @@ export function GitPane({
   });
   const confirmDialog = useConfirmDialog();
   const resolvedTheme = resolveTheme(theme);
-  const [expandedPath, setExpandedPath] = useState<string | null>(null);
+  // 原来只存一个 expandedPath，展开 g 会把 f 收起（初版简化实现，没有对应的产品规则）。
+  // 改为路径集合：每个文件独立展开/收起；列表是虚拟滚动，只挂载可见行，同时展开多个不会全量渲染。
+  const [expandedPaths, setExpandedPaths] = useState<ReadonlySet<string>>(EMPTY_EXPANDED_PATHS);
   // 只用于禁用"正在执行"的那个文件的写操作，避免同一文件并发提交两次动作。
   const [pendingChangePath, setPendingChangePath] = useState<string | null>(null);
   const [diffStateByKey, setDiffStateByKey] = useState<Record<string, GitDiffLoadState>>({});
@@ -176,14 +179,14 @@ export function GitPane({
   }, [gitState.revision, workspacePath]);
 
   useEffect(() => {
-    if (!expandedPath) {
-      return;
-    }
-
-    if (!currentChanges.some((change) => change.path === expandedPath)) {
-      setExpandedPath(null);
-    }
-  }, [currentChanges, expandedPath]);
+    // 刷新后消失的文件从集合中移除；仍存在的文件保持展开。
+    setExpandedPaths((current) => {
+      if (current.size === 0) return current;
+      const present = new Set(currentChanges.map((change) => change.path));
+      const next = new Set([...current].filter((path) => present.has(path)));
+      return next.size === current.size ? current : next;
+    });
+  }, [currentChanges]);
 
   const loadDiffForChange = useCallback(
     (change: GitPaneFileChange, sourceId: GitChangeSourceId) => {
@@ -273,17 +276,13 @@ export function GitPane({
   );
 
   useEffect(() => {
-    if (!expandedPath) {
-      return;
+    // 刷新清空 diff 缓存后，已展开的文件需要重新加载；已有缓存的由 loadDiffForChange 跳过。
+    for (const change of currentChanges) {
+      if (expandedPaths.has(change.path)) {
+        loadDiffForChange(change, currentDataset.id);
+      }
     }
-
-    const expandedChange = currentChanges.find((change) => change.path === expandedPath);
-    if (!expandedChange) {
-      return;
-    }
-
-    loadDiffForChange(expandedChange, currentDataset.id);
-  }, [currentChanges, currentDataset.id, expandedPath, loadDiffForChange]);
+  }, [currentChanges, currentDataset.id, expandedPaths, loadDiffForChange]);
 
   const fileChangeFindTargets = useMemo(
     () =>
@@ -322,13 +321,6 @@ export function GitPane({
   }, [fileChangeFindState.total, onFileChangeFindMatchCountChange]);
 
   useEffect(() => {
-    // Review 面板打开时会把数百个未跟踪文件同步挂载，CDP trace 里 click
-    // 事件因此出现 600ms+ long task。这里只挂载可视行；展开 diff 后高度变化时重测，
-    // 避免后续虚拟行继续沿用折叠态高度。
-    changeRowVirtualizer.measure();
-  }, [changeRowVirtualizer, currentDataset.id, expandedPath]);
-
-  useEffect(() => {
     if (!normalizedFileChangeFindQuery) {
       return;
     }
@@ -352,17 +344,18 @@ export function GitPane({
       return;
     }
 
-    if (expandedPath !== activeFileChangeFindMatch.path) {
+    if (!expandedPaths.has(activeFileChangeFindMatch.path)) {
       // 当前命中可能位于折叠文件内。
-      // 先展开目标文件，再由文本高亮 hook 在真实 DOM 渲染后滚动到命中行。
-      setExpandedPath(activeFileChangeFindMatch.path);
+      // 先展开目标文件（其他已展开文件保持不变），再由文本高亮 hook 在真实 DOM 渲染后滚动到命中行。
+      const path = activeFileChangeFindMatch.path;
+      setExpandedPaths((current) => new Set(current).add(path));
     }
     loadDiffForChange(activeChange, currentDataset.id);
   }, [
     activeFileChangeFindMatch,
     currentChanges,
     currentDataset.id,
-    expandedPath,
+    expandedPaths,
     fileChangeFindNavigationRequestId,
     loadDiffForChange,
   ]);
@@ -390,14 +383,19 @@ export function GitPane({
   const handleSelectSource = (nextSourceId: string) => {
     logger.info(`[GitPane] 切换来源 workspace=${workspacePath} source=${nextSourceId}`);
     onSelectSource(nextSourceId as GitChangeSourceId);
-    setExpandedPath(null);
+    setExpandedPaths(EMPTY_EXPANDED_PATHS);
   };
 
   const handleExpandChange = (change: GitPaneFileChange, nextOpen: boolean) => {
     logger.info(
       `[GitPane] 切换文件展开 workspace=${workspacePath} source=${currentSourceOption.id} path=${change.path} expanded=${nextOpen}`,
     );
-    setExpandedPath(nextOpen ? change.path : null);
+    setExpandedPaths((current) => {
+      const next = new Set(current);
+      if (nextOpen) next.add(change.path);
+      else next.delete(change.path);
+      return next;
+    });
     if (nextOpen) {
       loadDiffForChange(change, currentDataset.id);
     }
@@ -575,7 +573,7 @@ export function GitPane({
                   return null;
                 }
 
-                const isExpanded = expandedPath === change.path;
+                const isExpanded = expandedPaths.has(change.path);
                 const diffCacheKey = getDiffCacheKey(currentDataset.id, change.path);
                 const cachedDiffState = diffStateByKey[diffCacheKey];
                 const diffState = change.diff ?? cachedDiffState?.diff ?? null;
@@ -592,6 +590,10 @@ export function GitPane({
                 return (
                   <div
                     key={virtualRow.key}
+                    // Review 面板打开时会把数百个未跟踪文件同步挂载，CDP trace 里 click 事件因此出现
+                    // 600ms+ long task，所以只挂载可视行。行高由 measureElement 的 ResizeObserver 跟踪，
+                    // 展开、收起、diff 加载完成都会触发重测。原来在展开状态变化时调用 virtualizer.measure()
+                    // 会清空所有行尺寸缓存，高度没变的行不会重新触发 ResizeObserver，退回估算高度导致行序错位。
                     ref={changeRowVirtualizer.measureElement}
                     className="absolute left-0 w-full min-w-0"
                     data-git-pane-change-virtual-row

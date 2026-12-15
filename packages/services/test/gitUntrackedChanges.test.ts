@@ -61,6 +61,7 @@ function createSnapshot(input: {
     stagedStats: new Map(input.stagedStats ?? []),
     unstagedStats: new Map(input.unstagedStats ?? []),
     untrackedStats: new Map(input.untrackedStats ?? []),
+    conflictedStats: new Map(),
   };
 }
 

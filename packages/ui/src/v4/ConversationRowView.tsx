@@ -49,6 +49,7 @@ import type {
 } from "@zcode/shared/zcode-protocol-v4";
 import { AssistantPreviewCards } from "@/AssistantPreviewCards.js";
 import { AssistantCodeCommentCards } from "@/AssistantCodeCommentCards.js";
+import { normalizeComposerMimeType } from "@/lib/chatAttachments.js";
 import { useAssistantCodeCommentFeatureEnabled } from "@/AssistantCodeCommentFeatureProvider.js";
 import {
   Attachment,
@@ -854,6 +855,11 @@ const UserInputAttachmentList = memo(function UserInputAttachmentList({
   );
 });
 
+function normalizeAttachmentRefMime(attachment: AttachmentRef): AttachmentRef {
+  const mime = normalizeComposerMimeType(attachment.mime, attachment.fileName);
+  return mime === attachment.mime ? attachment : { ...attachment, mime };
+}
+
 const UserInputRowView = memo(function UserInputRowView({
   row,
   context,
@@ -886,16 +892,20 @@ const UserInputRowView = memo(function UserInputRowView({
     () => parseConversationShareContext(parsedPrompt.visibleContent),
     [parsedPrompt.visibleContent],
   );
+  const rowAttachments = useMemo(
+    () => row.attachments?.map(normalizeAttachmentRefMime),
+    [row.attachments],
+  );
   const [editing, setEditing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [draft, setDraft] = useState(row.text);
   const [editAttachments, setEditAttachments] = useState<AttachmentRef[]>(() => [
-    ...(row.attachments ?? []),
+    ...(rowAttachments ?? []),
   ]);
   // 编辑态删除附件后，持久 FilePart 列表仍保留全部附件；序号数组把可见列表
   // 映射回原 index，避免 video 预览等按 attachmentIndex 的读取指错分块。
   const [editAttachmentIndices, setEditAttachmentIndices] = useState<number[]>(() =>
-    (row.attachments ?? []).map((_, index) => index),
+    (rowAttachments ?? []).map((_, index) => index),
   );
   const [editPromptContexts, setEditPromptContexts] = useState(() => parsedPrompt);
   const [conflictPreview, setConflictPreview] =
@@ -923,13 +933,13 @@ const UserInputRowView = memo(function UserInputRowView({
   const webElementContexts = parsedPrompt.webElements;
   const pptxElementReferences = parsedPrompt.pptxElements;
   const conversationSelections = parsedPrompt.conversationSelections;
-  const hasAttachments = (row.attachments?.length ?? 0) > 0;
+  const hasAttachments = (rowAttachments?.length ?? 0) > 0;
   const hasMediaAttachments =
-    row.attachments?.some(
+    rowAttachments?.some(
       (attachment) => attachment.mime.startsWith("image/") || attachment.mime.startsWith("video/"),
     ) ?? false;
   const hasFileAttachments =
-    row.attachments?.some(
+    rowAttachments?.some(
       (attachment) =>
         !attachment.mime.startsWith("image/") && !attachment.mime.startsWith("video/"),
     ) ?? false;
@@ -953,8 +963,8 @@ const UserInputRowView = memo(function UserInputRowView({
   useEffect(() => {
     if (!editing) {
       setDraft(parsedShareContext.visibleContent);
-      setEditAttachments([...(row.attachments ?? [])]);
-      setEditAttachmentIndices((row.attachments ?? []).map((_, index) => index));
+      setEditAttachments([...(rowAttachments ?? [])]);
+      setEditAttachmentIndices((rowAttachments ?? []).map((_, index) => index));
       setEditPromptContexts(parsedPrompt);
       return;
     }
@@ -964,7 +974,7 @@ const UserInputRowView = memo(function UserInputRowView({
       return;
     }
     focusEditor();
-  }, [editing, parsedPrompt, row.attachments]);
+  }, [editing, parsedPrompt, rowAttachments]);
 
   useEffect(() => {
     if (!onEdit) {
@@ -977,19 +987,19 @@ const UserInputRowView = memo(function UserInputRowView({
     // v4 迁移时把 user query 编辑误接成“直接读取主 composer 提交”，
     // 主 composer 为空时点击只会 warn。这里恢复旧行内编辑态。
     setDraft(parsedShareContext.visibleContent);
-    setEditAttachments([...(row.attachments ?? [])]);
-    setEditAttachmentIndices((row.attachments ?? []).map((_, index) => index));
+    setEditAttachments([...(rowAttachments ?? [])]);
+    setEditAttachmentIndices((rowAttachments ?? []).map((_, index) => index));
     setEditPromptContexts(parsedPrompt);
     setEditing(true);
-  }, [parsedPrompt, parsedShareContext, row.attachments]);
+  }, [parsedPrompt, parsedShareContext, rowAttachments]);
 
   const handleCancelEdit = useCallback(() => {
     setDraft(parsedShareContext.visibleContent);
-    setEditAttachments([...(row.attachments ?? [])]);
-    setEditAttachmentIndices((row.attachments ?? []).map((_, index) => index));
+    setEditAttachments([...(rowAttachments ?? [])]);
+    setEditAttachmentIndices((rowAttachments ?? []).map((_, index) => index));
     setEditPromptContexts(parsedPrompt);
     setEditing(false);
-  }, [parsedPrompt, parsedShareContext, row.attachments]);
+  }, [parsedPrompt, parsedShareContext, rowAttachments]);
 
   const handleRemoveEditAttachment = useCallback((index: number) => {
     setEditAttachments((current) => current.filter((_, itemIndex) => itemIndex !== index));
@@ -1211,7 +1221,7 @@ const UserInputRowView = memo(function UserInputRowView({
               className="flex max-w-full flex-wrap justify-end gap-2"
             >
               <UserInputAttachmentList
-                attachments={row.attachments}
+                attachments={rowAttachments}
                 entityId={row.entityId}
                 attachmentKind="media"
                 directItems
@@ -1231,7 +1241,7 @@ const UserInputRowView = memo(function UserInputRowView({
             >
               {hasFileAttachments ? (
                 <UserInputAttachmentList
-                  attachments={row.attachments}
+                  attachments={rowAttachments}
                   entityId={row.entityId}
                   attachmentKind="file"
                   directItems
@@ -1273,7 +1283,7 @@ const UserInputRowView = memo(function UserInputRowView({
             <ConversationUserInputBody contentText={visibleText} rowId={row.rowId}>
               <ConversationUserInputContent
                 text={visibleText}
-                attachments={row.attachments}
+                attachments={rowAttachments}
                 contextAttachmentCount={countComposerPromptContexts(parsedPrompt)}
               />
             </ConversationUserInputBody>

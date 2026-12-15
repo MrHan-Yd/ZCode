@@ -18,6 +18,7 @@ export * from "./model-result.js";
 export * from "./model-result-schema.js";
 export * from "./model-usage.js";
 export * from "./model-tool.js";
+export * from "./unparsed-tool-input.js";
 
 export type JsonSchema = Record<string, unknown>;
 

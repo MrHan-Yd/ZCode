@@ -3,9 +3,10 @@
 // ============================================================
 
 import {
+  ModelErrorCode,
   ModelFailureReason,
   type ErrorAttribution,
-  type ModelErrorCode,
+  type ModelErrorCode as ModelErrorCodeType,
   type ModelId,
 } from "@zcode/contracts";
 
@@ -45,11 +46,11 @@ export interface AiSdkModelAdapterErrorOptions {
 }
 
 export class AiSdkModelAdapterError extends Error {
-  readonly code: ModelErrorCode;
+  readonly code: ModelErrorCodeType;
   readonly cause?: unknown;
   readonly context?: Record<string, unknown>;
 
-  constructor(code: ModelErrorCode, message: string, options?: AiSdkModelAdapterErrorOptions) {
+  constructor(code: ModelErrorCodeType, message: string, options?: AiSdkModelAdapterErrorOptions) {
     super(message);
     this.name = "AiSdkModelAdapterError";
     this.code = code;
@@ -61,4 +62,50 @@ export class AiSdkModelAdapterError extends Error {
     Object.assign(this, { context });
     return this;
   }
+}
+
+/**
+ * 是否为请求发出前的本地 provider 配置错误（码为 provider_not_configured、runtime 归因）。
+ * 这类错误可能经 AI SDK 的 stream error chunk 回到 runner，不能被当成供应商业务码重建。
+ */
+export function isLocalProviderConfigurationError(error: unknown): error is AiSdkModelAdapterError {
+  return (
+    error instanceof AiSdkModelAdapterError &&
+    error.code === ModelErrorCode.ProviderNotConfigured &&
+    error.context?.reason === ModelFailureReason.ProviderNotConfigured &&
+    error.context.source === ModelErrorSource.Runtime
+  );
+}
+
+/** 沿 cause 链找第一个本地 provider 配置错误；判定与 isLocalProviderConfigurationError 相同。 */
+export function findLocalProviderConfigurationError(
+  error: unknown,
+  seen = new WeakSet<object>(),
+): AiSdkModelAdapterError | undefined {
+  if (isLocalProviderConfigurationError(error)) return error;
+  if (error === null || typeof error !== "object" || seen.has(error)) return undefined;
+  seen.add(error);
+  const cause = (error as { cause?: unknown }).cause;
+  return cause && cause !== error ? findLocalProviderConfigurationError(cause, seen) : undefined;
+}
+
+/**
+ * AI SDK 在构造 provider 请求头时发现 API Key 为空/类型错误会抛 AI_LoadAPIKeyError；
+ * 它同样属于请求发出前的本地配置错误，不能落到 model_request_failed / unknown。
+ */
+export function isAiSdkLoadApiKeyError(error: unknown): error is Error {
+  if (error === null || typeof error !== "object") return false;
+  const record = error as { name?: unknown; message?: unknown };
+  return record.name === "AI_LoadAPIKeyError" && typeof record.message === "string";
+}
+
+export function findAiSdkLoadApiKeyError(
+  error: unknown,
+  seen = new WeakSet<object>(),
+): Error | undefined {
+  if (isAiSdkLoadApiKeyError(error)) return error;
+  if (error === null || typeof error !== "object" || seen.has(error)) return undefined;
+  seen.add(error);
+  const cause = (error as { cause?: unknown }).cause;
+  return cause && cause !== error ? findAiSdkLoadApiKeyError(cause, seen) : undefined;
 }

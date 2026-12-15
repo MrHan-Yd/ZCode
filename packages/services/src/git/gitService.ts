@@ -82,7 +82,9 @@ function toChangeForSource(
   }
 
   if (entry.isConflicted) {
-    return buildFileChange(snapshot, entry, "conflicted", 0, 0);
+    // 原来固定 0/0；现在与冲突文件预览一样按 HEAD → 工作目录统计。
+    const stat = snapshot.conflictedStats.get(entry.path) ?? { added: 0, removed: 0 };
+    return buildFileChange(snapshot, entry, "conflicted", stat.added, stat.removed);
   }
 
   if (entry.isUntracked) {

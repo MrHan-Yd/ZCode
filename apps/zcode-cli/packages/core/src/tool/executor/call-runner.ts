@@ -57,7 +57,12 @@ import {
 } from "./turn-control.js";
 import { mergeToolExecutionTelemetry, readToolExecutionTelemetry } from "../handlers/tool-perf.js";
 import type { ToolExecuteOptions, ToolExecutorDeps } from "./types.js";
-import { validateInitialModelToolInput, validateInput, validateOutput } from "./validation.js";
+import {
+  createUnparsedToolInputError,
+  validateInitialModelToolInput,
+  validateInput,
+  validateOutput,
+} from "./validation.js";
 import type { ExecutableToolCall } from "../types.js";
 import { resolveEmbeddedSearchBranchCapability } from "../../embedded-search/capability.js";
 import { resolveToolEntryModelContract } from "../model-contract.js";
@@ -152,6 +157,28 @@ async function executeToolCallImpl(
     return result;
   }
 
+  if (options?.signal?.aborted) {
+    const result = createErrorResult(
+      canonicalToolCall,
+      createCoreError(CoreErrorType.ToolCancelled, "Tool execution cancelled"),
+    );
+    telemetry?.finishCancelled("abort_signal");
+    return result;
+  }
+
+  // 入参不是合法 JSON 时在编排策略、runtime schema、validateInput、hook 与权限之前结束：
+  // 必须看模型原始 input，避免 runtime schema 先运行或把解析错误报成策略拒绝。
+  const unparsedInputValidation = createUnparsedToolInputError(
+    canonicalToolCall.name,
+    canonicalToolCall.input,
+  );
+  if (unparsedInputValidation) {
+    const result = createErrorResult(canonicalToolCall, unparsedInputValidation);
+    await emitToolCallError(deps, canonicalToolCall.id, traceContext, turnId, result.error);
+    telemetry?.finishFailed("validation", "parse", result.error);
+    return result;
+  }
+
   const mode = deps.getMode();
 
   // 编排模式的执行边界：provider 边界已经把白名单之外的工具隐藏，但模型仍可能幻觉调用。
@@ -177,15 +204,6 @@ async function executeToolCallImpl(
       toolName: canonicalToolCall.name,
     });
     telemetry?.finishDenied("policy_denied");
-    return result;
-  }
-
-  if (options?.signal?.aborted) {
-    const result = createErrorResult(
-      canonicalToolCall,
-      createCoreError(CoreErrorType.ToolCancelled, "Tool execution cancelled"),
-    );
-    telemetry?.finishCancelled("abort_signal");
     return result;
   }
 

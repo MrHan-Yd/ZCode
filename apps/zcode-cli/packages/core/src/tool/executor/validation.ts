@@ -1,6 +1,9 @@
-import { CoreErrorType, createCoreError, isCoreError } from "@zcode/contracts";
+import { CoreErrorType, createCoreError, isCoreError, readUnparsedToolInput } from "@zcode/contracts";
 import type { RuntimeInputValidationIssue } from "../input-normalization.js";
-import { createInitialInputValidationModelContent } from "../input-validation-model-content.js";
+import {
+  createInitialInputValidationModelContent,
+  createUnparsedToolInputModelContent,
+} from "../input-validation-model-content.js";
 import { validateJsonSchemaValue } from "../json-schema.js";
 import type { ToolEntry } from "../types.js";
 
@@ -66,6 +69,34 @@ export function validateInput(input: unknown, entry: ToolEntry): Error | undefin
   if (validation.valid) return undefined;
 
   return createInputValidationError(entry, validation.errors);
+}
+
+/**
+ * 模型发出的入参不是合法 JSON（adapter 留下的标记）时返回错误：
+ * 在 schema 校验、validateInput、hook 与权限之前，工具不执行。必须看模型原始的 input 对象：
+ * runtime schema 解析后会得到新对象，标记就没有了。
+ */
+export function createUnparsedToolInputError(
+  toolName: string,
+  modelInput: unknown,
+): Error | undefined {
+  const unparsed = readUnparsedToolInput(modelInput);
+  if (!unparsed) return undefined;
+  return createCoreError(
+    CoreErrorType.ToolExecutionFailed,
+    "Tool input could not be parsed as JSON",
+    {
+      context: {
+        inputLength: unparsed.length,
+        toolName,
+        [INITIAL_INPUT_VALIDATION_MODEL_CONTENT_KEY]: createUnparsedToolInputModelContent(
+          toolName,
+          unparsed,
+        ),
+      },
+      recoverable: true,
+    },
+  );
 }
 
 export function validateInitialModelToolInput(
