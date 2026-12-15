@@ -34,7 +34,7 @@ CLI 里有一批**辅助一次性生成**调用：提交消息、提示词增强
 
 5. **失败语义不变**：流式 `error` 事件经 `normalizeStreamError` 归一后抛出，与 `generateText` 一样是带 `code` / `reason` / `retryable` / `providerCode` 的 adapter 错误；依赖错误内容做重试判断的调用点（如目标验证的 Start Plan busy 重试）行为不变。流在未发出 `finish` 的情况下结束，沿用既有流式消费（WebSearch）的宽松语义：`finishReason` 记为 `unknown`，不额外抛错；空正文由各自调用点的既有校验处理（例如提交消息的空/不合规校验）。
 
-6. **`git_commit_message` 的能力绑定不变**：仍使用 `auxiliaryModelOptions`（最低推理档 + 辅助输出预算），本次只换传输方式，不改模型、不改预算、不改提示词。
+6. **`git_commit_message` 只保留辅助输出预算**：推理档位沿用外层当前选择（模型与档位按模型配置校验，缺失/不受支持时回退模型默认档），不再由 `auxiliaryModelOptions` 改写成最低档；本次只换传输方式，不改模型、不改提示词。
 
 ## 状态所有者
 

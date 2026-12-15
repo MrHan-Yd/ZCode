@@ -21,7 +21,8 @@ AppUsagePanel（两个 hook：range=7d 与 range=all 并行）
 
 ## 产品规则
 
-1. 快照内容与口径完全不变：`buildAppUsageSnapshot`、协议字段、UI 展示、range 语义都不改。
+1. 既有快照字段与统计口径不变；项目排行新增的 `projects` / `projects[].models` 字段与 UI 展示由
+   `specs/app-usage-project-ranking.md` 定义。
 2. 首次打开只做必要的少量查询：`model_usage` 单遍聚合（totals / models / days / dayModels）、
    `tool_usage` 单遍聚合，以及两条 `model_usage join session` 的项目排行聚合（项目会话数 /
    项目内模型拆分）；项目 Token 与请求数从模型拆分结果求和，三者天然一致。
@@ -36,7 +37,7 @@ AppUsagePanel（两个 hook：range=7d 与 range=all 并行）
    `range + timeZone` 缓存 30s；同一 scope 的并发挂载共享同一个 in-flight promise；
    「刷新」按钮强制跳过缓存。缓存条目数有上限（8），不做无限增长。
 5. `turn_usage` 的三条查询（totals / longest / 按日）本身是毫秒级，本次不合并，避免语义漂移。
-6. 不做定时刷新、不改协议、不改写入路径。
+6. 不做定时刷新、不改写入路径；项目排行的只读投影字段不改变任何写入行为。
 
 ## 状态所有者
 
