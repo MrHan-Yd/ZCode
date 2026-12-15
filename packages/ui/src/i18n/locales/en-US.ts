@@ -2340,7 +2340,7 @@ const enUS: Record<string, string> = {
     "Keep complete model requests and responses without compression, size limits, or automatic deletion.",
   "settings.gitCommitMessageModel": "Commit message model",
   "settings.gitCommitMessageModelDescription":
-    "Model used to generate Git commit messages. Defaults to the model of the current session.",
+    "Model and reasoning level used to generate Git commit messages. Defaults to the current session's model and reasoning level.",
   "settings.gitCommitMessageModel.followSession": "Follow current session",
   "settings.performanceMode": "Performance mode",
   "settings.performanceModeDescription": "Simplify rendered output to improve performance.",

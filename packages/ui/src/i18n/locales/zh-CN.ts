@@ -2195,7 +2195,7 @@ const zhCN: Record<string, string> = {
     "保留完整的模型请求和响应，不自动压缩、限制大小或删除旧记录。",
   "settings.gitCommitMessageModel": "提交消息模型",
   "settings.gitCommitMessageModelDescription":
-    "生成 Git 提交消息使用的模型。默认跟随当前会话使用的模型。",
+    "生成 Git 提交消息使用的模型与思考等级。默认跟随当前会话使用的模型和思考等级。",
   "settings.gitCommitMessageModel.followSession": "跟随当前会话",
   "settings.performanceMode": "性能模式",
   "settings.performanceModeDescription": "精简渲染输出，提高性能。",

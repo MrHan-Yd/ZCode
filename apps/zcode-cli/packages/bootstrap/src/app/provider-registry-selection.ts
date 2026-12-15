@@ -57,6 +57,31 @@ export function completeAuxiliaryRegistryModelSelection(
   };
 }
 
+/**
+ * 提交消息沿用外层窗口当前选择（模型 + 推理档位），不强行改写成最低档。
+ * 只有档位缺失或不在该模型配置里时，才回退到模型配置的默认档位（values 末项，
+ * 与主动选模型的默认一致），保证发出去的档位一定是模型声明支持的。
+ */
+export function completeCommitMessageRegistryModelSelection(
+  registry: ProviderRegistryModelSource,
+  selection: ModelSelection,
+): ModelSelection {
+  const model = registry.getModel(selection.providerId, selection.modelId);
+  const values = model?.config.optionSpecs.reasoningLevel.values;
+  if (!values || values.length === 0) return selection;
+  const requested = selection.options?.reasoningLevel;
+  const reasoningLevel = requested && values.includes(requested) ? requested : values.at(-1);
+  if (!reasoningLevel) return selection;
+  return {
+    providerId: selection.providerId,
+    modelId: selection.modelId,
+    options: {
+      ...selection.options,
+      reasoningLevel,
+    },
+  };
+}
+
 export function resolveRegistryOwnedSelection(
   registry: ProviderRegistryModelSource,
   requested: string,

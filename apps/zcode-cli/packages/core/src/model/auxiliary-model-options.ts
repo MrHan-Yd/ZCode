@@ -12,3 +12,13 @@ export function auxiliaryModelOptions(model: Model): Required<ModelOptions> {
     maxOutputTokens: Math.min(AUXILIARY_MAX_OUTPUT_TOKENS, model.optionSpecs.maxOutputTokens.max),
   };
 }
+
+/**
+ * 提交消息只限制输出预算，不改写推理档位：调用方传入的选择已经按当前会话/默认
+ * 模型和模型配置校验过档位，直接沿用即可。
+ */
+export function commitMessageModelOptions(model: Model): Required<Pick<ModelOptions, "maxOutputTokens">> {
+  return {
+    maxOutputTokens: Math.min(AUXILIARY_MAX_OUTPUT_TOKENS, model.optionSpecs.maxOutputTokens.max),
+  };
+}

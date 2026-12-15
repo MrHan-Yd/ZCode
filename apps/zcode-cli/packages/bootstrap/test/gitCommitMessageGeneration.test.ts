@@ -157,7 +157,8 @@ const API_TYPES: readonly ApiType[] = [
 
 for (const apiType of API_TYPES) {
   for (const levels of [["disabled"], ["minimal", "high"]]) {
-    test(`${apiType} 固定身份以公开最低档 ${levels[0]} 进入原指定 adapter`, async (t) => {
+    const defaultLevel = levels.at(-1)!;
+    test(`${apiType} 固定身份以模型默认档 ${defaultLevel} 进入原指定 adapter`, async (t) => {
       const harness = createHarness(t, { apiType, levels });
       const selection: ModelSelection = { providerId: TARGET_PROVIDER, modelId: MODEL_ID };
       const result = await harness.facade.generateWorkspaceText({
@@ -168,20 +169,20 @@ for (const apiType of API_TYPES) {
       assert.equal(result.text, `chore: ${TARGET_PROVIDER}/${MODEL_ID}`);
       assert.deepEqual(harness.receivedInputs[0]?.selection, {
         ...selection,
-        options: { reasoningLevel: levels[0] },
+        options: { reasoningLevel: defaultLevel },
       });
       assert.equal(harness.adapterCalls.length, 1);
       assert.equal(harness.adapterCalls[0]?.providerId, TARGET_PROVIDER);
       assert.equal(harness.adapterCalls[0]?.modelId, MODEL_ID);
       assert.equal(harness.adapterCalls[0]?.providerConfig.api.type, apiType);
-      assert.deepEqual(harness.adapterCalls[0]?.options, { reasoningLevel: levels[0] });
+      assert.deepEqual(harness.adapterCalls[0]?.options, { reasoningLevel: defaultLevel });
       assert.deepEqual(selection, { providerId: TARGET_PROVIDER, modelId: MODEL_ID });
       assert.equal(harness.sessionSelection, DEFAULT_SELECTION);
     });
   }
 }
 
-test("跟随 high 的 Git 请求在创建前使用最低档，trim querySource 且不写回主会话", async (t) => {
+test("跟随 high 的 Git 请求保留 high 档，trim querySource 且不写回主会话", async (t) => {
   const selection: ModelSelection = {
     providerId: TARGET_PROVIDER,
     modelId: MODEL_ID,
@@ -194,11 +195,32 @@ test("跟随 high 的 Git 请求在创建前使用最低档，trim querySource �
     querySource: " \tgit_commit_message\n ",
     maxOutputTokens: 777,
   });
-  assert.deepEqual(harness.adapterCalls[0]?.options, { reasoningLevel: "minimal" });
+  assert.deepEqual(harness.adapterCalls[0]?.options, { reasoningLevel: "high" });
   assert.equal(harness.receivedInputs[0]?.querySource, " \tgit_commit_message\n ");
   assert.equal(harness.receivedInputs[0]?.maxOutputTokens, 777);
   assert.equal(harness.sessionSelection, selection);
   assert.deepEqual(selection.options, { reasoningLevel: "high" });
+});
+
+test("Git 请求的档位不在模型配置里时回退到模型默认档", async (t) => {
+  const harness = createHarness(t, { levels: ["low", "high"] });
+  const selection: ModelSelection = {
+    providerId: TARGET_PROVIDER,
+    modelId: MODEL_ID,
+    options: { reasoningLevel: "none" },
+  };
+  await harness.facade.generateWorkspaceText({
+    selection,
+    prompt: "只生成提交消息",
+    querySource: "git_commit_message",
+  });
+  assert.deepEqual(harness.receivedInputs[0]?.selection, {
+    providerId: TARGET_PROVIDER,
+    modelId: MODEL_ID,
+    options: { reasoningLevel: "high" },
+  });
+  assert.deepEqual(harness.adapterCalls[0]?.options, { reasoningLevel: "high" });
+  assert.deepEqual(selection.options, { reasoningLevel: "none" });
 });
 
 for (const unavailable of [
@@ -243,7 +265,7 @@ for (const reason of ["provider-deleted", "provider-disabled"]) {
   });
 }
 
-test("prompt_enhance 保持原 high 选择，不套用 Git 最低档策略", async (t) => {
+test("prompt_enhance 保持原 high 选择，不套用 Git 档位补齐策略", async (t) => {
   const harness = createHarness(t);
   const selection: ModelSelection = {
     providerId: TARGET_PROVIDER,

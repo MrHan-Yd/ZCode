@@ -19,7 +19,7 @@ import { createRefreshRuntimeHeadersBeforeModelAttempt } from "./model-runtime-h
 import { recordModelUsageFact } from "./usage-observability.js";
 import { createRuntimeModel } from "./runtime-model.js";
 import { generateAuxiliaryText, normalizeStreamError } from "../helpers/index.js";
-import { auxiliaryModelOptions } from "../../model/auxiliary-model-options.js";
+import { commitMessageModelOptions } from "../../model/auxiliary-model-options.js";
 
 const WORKSPACE_GENERATE_TEXT_TIMEOUT_MS = 60_000;
 // Responses 类上游对 max_output_tokens 有最小值校验：1..15 会被 400
@@ -148,10 +148,11 @@ async function generateWorkspaceTextImpl(
   const requestedSelection = input.selection;
   const querySource = input.querySource.trim() || "workspace_generate_text";
   const baseModel = createRuntimeModel(this, { selection: requestedSelection });
-  // 辅助请求需要的是最低公开档位，不是扫描 off/nothink 等名称后强制关闭。
+  // 提交消息沿用外层当前选择的推理档位，只限制输出预算；不能再用 auxiliaryModelOptions
+  // 强行改写成配置里的最低档（最低档不被上游接受时会 400）。
   const model =
     querySource === GIT_COMMIT_MESSAGE_QUERY_SOURCE
-      ? baseModel.bind(auxiliaryModelOptions(baseModel))
+      ? baseModel.bind(commitMessageModelOptions(baseModel))
       : baseModel;
   const baseTraceContext = options?.traceContext ?? this.rootTraceContext;
   const modelTraceContext = createChildTraceContext(baseTraceContext, {

@@ -7,6 +7,10 @@ import {
   collectAuxiliaryStreamResult,
   generateAuxiliaryText,
 } from "../src/runtime/helpers/auxiliary-text-generation.js";
+import {
+  auxiliaryModelOptions,
+  commitMessageModelOptions,
+} from "../src/model/auxiliary-model-options.js";
 
 /** 用数组喂事件，等价于 provider 推完整个流；保持与 helper 相同的消费方式。 */
 async function* streamOf(events: readonly ModelStreamEvent[]): AsyncIterable<ModelStreamEvent> {
@@ -155,4 +159,21 @@ test("error 事件立即抛出：Error 原样透出，非 Error 也变成可读�
     collectAuxiliaryStreamResult(streamOf([{ type: "error", error: "上游字符串错误" }])),
     (error: unknown) => error instanceof Error && error.message === "上游字符串错误",
   );
+});
+
+test("提交消息只限制输出预算，不改写外层选择里的推理档位", () => {
+  const model = {
+    optionSpecs: {
+      reasoningLevel: { values: ["none", "low", "high"] },
+      maxOutputTokens: { max: 128_000 },
+    },
+  } as unknown as Model;
+
+  assert.deepEqual(commitMessageModelOptions(model), { maxOutputTokens: 5_000 });
+  assert.equal("reasoningLevel" in commitMessageModelOptions(model), false);
+  // 其它辅助调用仍按既有规则取最低公开档位。
+  assert.deepEqual(auxiliaryModelOptions(model), {
+    reasoningLevel: "none",
+    maxOutputTokens: 5_000,
+  });
 });

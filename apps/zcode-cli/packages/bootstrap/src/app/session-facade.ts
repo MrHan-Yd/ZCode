@@ -31,6 +31,7 @@ import { isClosableSessionStore } from "./session-store.js";
 import type { ProviderRegistryModelSource } from "./provider-registry-model-runtime.js";
 import {
   completeAuxiliaryRegistryModelSelection,
+  completeCommitMessageRegistryModelSelection,
   getRegistryBackedModel,
   listRegistryBackedModels,
   requireRegistryThoughtLevel,
@@ -398,10 +399,10 @@ export function createSessionFacade(deps: CreateSessionFacadeDeps): SessionFacad
       });
     },
     generateWorkspaceText: async (input, options) => {
-      // 固定提交模型只保存身份，严格 Factory 会先拒绝缺档；Git 的最低辅助档位必须在创建前补齐。
+      // 提交消息沿用外层当前模型与推理档位；只在缺失/不在模型配置内时回退到模型默认档。
       const selection =
         input.querySource.trim() === "git_commit_message"
-          ? completeAuxiliaryRegistryModelSelection(deps.providerRegistry, input.selection)
+          ? completeCommitMessageRegistryModelSelection(deps.providerRegistry, input.selection)
           : (normalizeModelSelection(deps.providerRegistry.getView(), input.selection) ??
             input.selection);
       return await deps.runtime.generateWorkspaceText(

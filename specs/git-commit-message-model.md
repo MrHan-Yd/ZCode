@@ -45,7 +45,7 @@ interface AppSettings {
 
 - `GitCommitMessageGenerator.generate({ selection? })`：传入即用，未传才读 `preferredSelection`。
 - 服务日志新增 `selectionSource`：`session | preferred`，用于区分两条来源（UI 侧另记 `configured`）。
-- `querySource` 仍为 `git_commit_message`，模型能力绑定（最低推理档 + 辅助输出预算）不变。
+- `querySource` 仍为 `git_commit_message`；提交消息沿用外层当前选择的推理档位（按目标模型配置校验，缺失或不受支持时回退到模型配置默认档），只保留辅助输出预算，不再写死最低档。
 
 ## 验收场景
 
@@ -70,7 +70,7 @@ Git 入口从会话状态面板迁移到工作区标题栏时，遗漏了当前 
 3. 端口按 `[workspaceIdentity?.trim() || workspacePath, sessionId ?? draftScope]` 隔离。只注册当前可交互 pane，切会话、切工作区、切焦点或卸载时释放旧读端口；旧清理不能删除新注册。
 4. 设置尚未读取完成，或有 UI 会话上下文但尚无有效模型时，生成明确失败，不偷偷使用 Host 默认模型或把尚未读取的固定配置当成「跟随」。固定配置优先于读端口；没有 UI 上下文的既有脚本调用仍保留 Host preferred fallback。
 5. 固定模型候选沿用当前 registry 的公开模型列表。设置保存、清除与重启恢复继续由 ISettingService 负责；生成时始终携带该 providerId / modelId，不能因缺档位、不可用或网络错误换渠道。
-6. Git 辅助请求在 Model Factory 校验前，按目标模型公开能力补齐最低推理档位，保留其它 options。Core 原有辅助输出预算不变；不在 UI 持久化另一份档位默认值。
+6. Git 辅助请求在 Model Factory 校验前，沿用外层选择里的推理档位，并用目标模型配置校验：档位存在且受支持时原样保留；档位缺失或不在模型声明的档位列表里时，回退到该模型配置的默认档（档位列表末项，与主动选模型的默认一致）。保留其它 options；Core 只保留辅助输出预算，不再用最低档覆盖。不在 UI 持久化另一份档位默认值。
 7. 未知、已删除或已禁用的固定选择保持明确失败，不自动回退；「可选」表示当前配置可执行，不承诺供应商永不返回限流或网络故障。
 8. 生成按钮与留空提交使用同一解析入口。只生成消息不暂存、不提交、不推送；手填非空消息仍绕过 AI 生成。
 9. 生成请求捕获弹窗的 mounted/open/loadGeneration/scope 生命周期。关闭重开、切会话、切 identity 或服务变化后，旧结果、错误与 pending 不回写新弹窗；留空提交必须在生成完成后、首次 Git 写入前再次校验，过期请求不得暂存、提交或推送。已经进入 Git 写入的操作仍按原提交链收口，不半途中断已接纳的写操作。
@@ -84,7 +84,7 @@ Composer owner（useDraftConfigControl，唯一模型意图）         │
   └─ draftConfigRef → scope 隔离的只读端口 → 标题栏 Git 写入口 ┘
       → GitGenerateCommitMessageRequest.selection
       → 目标 Workspace Host / CLI facade
-      → registry 补齐辅助档位 → 严格 Model Factory → 模型请求
+      → registry 校验/补齐档位（保留有效选择，缺失回退模型默认）→ 严格 Model Factory → 模型请求
       → 消息格式校验 → 输入框
 ```
 
@@ -96,7 +96,8 @@ Composer owner（useDraftConfigControl，唯一模型意图）         │
 - 弹窗保持打开，输入框由 X 改成 Y：第二次生成必须打 Y。
 - 固定 P、输入框 X：实际请求始终打 P；清回「跟随当前会话」后重新生成打 X，且设置落盘为 null。
 - 切换同路径不同 workspaceIdentity 或不同 session，旧读端口和卸载清理不能串入新请求；没有当前选择时不发默认模型请求。
-- 固定选择只含 providerId / modelId：真实 Factory 校验通过后调用该目标模型，辅助最低档位来自目标模型。
+- 固定选择只含 providerId / modelId：真实 Factory 校验通过后调用该目标模型，推理档位取目标模型配置的默认档（不是写死最低档）。
+- 外层选择带有效推理档位（如 high）：提交消息请求原样使用 high，不被改写成最低档；选择带模型不支持的档位（如模型仅支持 low/high 却传入 none）时回退到模型默认档。
 - 固定选择已失效或模型请求失败：不换默认模型，现有失败文案和手填提交路径仍保留。
 - 真实浏览器通过设置控件、标题栏 Git 入口与生成按钮验证固定、清除、会话切换、留空提交两条入口；Desktop 和手机尺寸、中文/英文与亮暗主题覆盖代表场景。
 
