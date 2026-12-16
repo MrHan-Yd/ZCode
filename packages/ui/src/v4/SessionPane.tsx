@@ -59,6 +59,7 @@ import { WORKSPACE_FILE_DRAG_MIME } from "@/lib/workspaceFileDrag.js";
 import { buildChatSessionScrollMemoryKey } from "@/lib/chatSessionScrollMemory.js";
 import type { MessageFileLinkTarget } from "@/components/ai-elements/message.js";
 import { useServices } from "@/hooks/useServices.js";
+import { shouldRegisterComposerModelSelection } from "@/hooks/useComposerModelSelection.js";
 import { useOrchestrationState } from "@/v4/useOrchestrationState.js";
 import {
   applyOrchestrationPreset,
@@ -1272,7 +1273,12 @@ export function SessionPane({
     sessionConfig: snapshot?.sessionId === sessionId ? snapshot.config : null,
     agentStartupAllowed: draftAgentStartupAllowed,
     modelSelectionService,
-    registerModelSelection: focused && telemetryVisible && !readOnly && !selectionSideChat,
+    registerModelSelection: shouldRegisterComposerModelSelection({
+      focused,
+      telemetryVisible,
+      readOnly,
+      selectionSideChat,
+    }),
   });
   const modelSelectionView =
     modelSelectionRead.state.status === "ready" ? modelSelectionRead.state.view : null;

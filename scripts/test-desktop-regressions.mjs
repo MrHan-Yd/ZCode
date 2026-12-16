@@ -36,6 +36,7 @@ const groups = [
     files: [
       { path: "packages/services/test/gitCommitGraphFilters.test.ts", suite: "git" },
       { path: "packages/services/test/gitCommitGraphSafety.test.ts", suite: "git" },
+      { path: "packages/services/test/gitPathspecCommandLineLimit.test.ts", suite: "git" },
     ],
   },
   {

@@ -33,6 +33,20 @@
    快照，UI 和任务索引同步器可以看到错误码，不需要新增查询接口。
 5. **重试单一入口**：手动「重新连接」和任务索引的自动重试继续调用 `getClient`；
    runtime 已退休后该入口自然 spawn 新进程、建立新 gate，不需要新协议方法或持久化标记。
+6. **启动中的传输关闭自动重试一次**：`ZCodeStorageStartupGate` 因 transport 在
+   ready 前关闭而失败（`ZCodeStorageStartupError` 的 `transport_closed`）时，
+   等待中的请求是在 `client.request()` 的 `storageStartup.wait()` 阶段被拒绝的，
+   从未写入 transport、更未送达 CLI。V4 命令入口
+   （`sendConversationCommandV4`，覆盖 createSession / sendText / 配置命令等）
+   遇到该错误时必须重新调用 `getClient` 获取新 runtime，并用同一 envelope
+   （同一 commandId）重试一次；第二次仍失败才向调用方失败。只有 gate 在发送前抛出的
+   `transport_closed` 允许重试；请求已写入 transport 后的连接关闭
+   （`ZCode agent transport closed` / `ZCode Protocol client is disposed`）
+   可能已经 admission，严禁自动重试。
+7. **终止态 gate 的 client 不复用**：`getClient`、`getExistingClient` 与
+   `activeClientsByWorkspaceKey` 的复用检查都必须拒绝 `storageStartup.isFailed`
+   的 client，移除其缓存并走既有清理路径重新 spawn，避免 CLI 上报 `transport_closed`
+   等失败后复用坏 client 形成持续 0.1ms 的粘滞错误。
 
 ## 状态所有者
 
@@ -65,6 +79,10 @@ CLI spawn
 3. CLI 主动上报 `phase=failed`（如 `lock_timeout`）：同样退休 runtime，错误码原样透出。
 4. 传输关闭：仍按 `protocol-close` 回收，不产生 `storage-startup-failed` 终止原因。
 5. 空闲回收：ready 后无业务请求时仍按既有 `idleTimeoutMs` 回收。
+6. 启动中 transport 关闭：等待中的 v4 命令以 `SQLite startup failed: transport_closed`
+   失败后自动在新的 runtime 上重试一次并成功；该失败发生在写入 transport 之前，不产生重复命令。
+7. 终止态复用防护：CLI 上报 `phase=failed, errorCode=transport_closed` 后，
+   下一次 `getClient` 不复用该 client，而是清理并 spawn 新 runtime。
 
 ## 验证
 
@@ -72,4 +90,5 @@ CLI spawn
 - `pnpm lint`
 - `node --import tsx --test packages/services/test/storageStartupGate.test.ts`
 - `node --import tsx --test packages/services/test/storageStartupRetirement.test.ts`
+- `node --import tsx --test packages/services/test/storageStartupRetry.test.ts`
 - `pnpm architecture:check --changed`

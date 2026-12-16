@@ -861,7 +861,19 @@ export class ZCodeAgentProcessManager {
     const workspaceKey = resolveWorkspaceKey(params);
     const existing = this.processesByWorkspaceKey.get(workspaceKey);
     if (existing && !existing.child.killed) {
-      return existing.client;
+      if (!existing.client.storageStartup.isFailed) {
+        return existing.client;
+      }
+      // gate 已终止的 client 会永久拒绝后续请求；CLI 上报 transport_closed 时
+      // publishStorage 按约定不退休进程，这里必须主动移出池并回收，避免复用粘滞错误。
+      this.processesByWorkspaceKey.delete(workspaceKey);
+      this.reportRuntimeUnavailable(existing);
+      void this.cleanupManagedProcessWithRetry(
+        existing,
+        "storage-startup-failed",
+        "storage-startup-failed-retry",
+        "storage startup failure",
+      ).catch(() => undefined);
     }
 
     const starting = this.startingByWorkspaceKey.get(workspaceKey);
@@ -916,7 +928,9 @@ export class ZCodeAgentProcessManager {
     workspaceIdentity?: string;
   }): ZCodeProtocolClient | undefined {
     const managed = this.processesByWorkspaceKey.get(resolveWorkspaceKey(params));
-    return managed && !managed.child.killed ? managed.client : undefined;
+    return managed && !managed.child.killed && !managed.client.storageStartup.isFailed
+      ? managed.client
+      : undefined;
   }
 
   /** 资源管理器：当前仍存活的受管 runtime（pid + workspace + client） */

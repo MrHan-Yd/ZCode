@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ZCodeStorageStartupGate } from "../src/zcode-agent/zcodeStorageStartupGate.js";
+import {
+  ZCodeStorageStartupError,
+  ZCodeStorageStartupGate,
+} from "../src/zcode-agent/zcodeStorageStartupGate.js";
 
 function state(overrides: Record<string, unknown> = {}) {
   return {
@@ -54,5 +57,23 @@ test("CLI 上报 failed 时保留错误码并拒绝等待", async () => {
     true,
   );
   await assert.rejects(waiting, /SQLite startup failed: lock_timeout/);
+  assert.equal(gate.isFailed, true);
+  const error = await waiting.catch((reason: unknown) => reason);
+  assert.ok(error instanceof ZCodeStorageStartupError);
+  assert.equal(error.errorCode, "lock_timeout");
   gate.dispose();
+});
+
+test("启动中 transport 关闭以 transport_closed 终止，且是 ZCodeStorageStartupError", async () => {
+  const gate = new ZCodeStorageStartupGate(true, 10_000);
+  const waiting = gate.wait();
+  gate.dispose();
+  assert.equal(gate.isFailed, true);
+  await assert.rejects(waiting, (error: unknown) => {
+    assert.ok(error instanceof ZCodeStorageStartupError);
+    assert.equal(error.errorCode, "transport_closed");
+    return true;
+  });
+  // 终止后迟到的 ready 不能恢复 gate。
+  assert.equal(gate.accept(state({ phase: "ready" })), false);
 });

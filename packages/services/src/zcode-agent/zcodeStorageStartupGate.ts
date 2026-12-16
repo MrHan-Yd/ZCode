@@ -10,10 +10,40 @@ import {
 // 可达 30.8s，旧 30s 会把随后 3s 内就绪的正常 runtime 误判为启动失败。
 const FIRST_STATUS_TIMEOUT_MS = 60_000;
 
+export class ZCodeStorageStartupError extends Error {
+  constructor(readonly errorCode: DatabaseStartupErrorCode) {
+    super(`SQLite startup failed: ${errorCode}`);
+    this.name = "ZCodeStorageStartupError";
+  }
+}
+
+/**
+ * gate 在 transport 关闭时抛出的 `transport_closed` 发生在请求写入 transport 之前，
+ * 重新获取 runtime 后重试一次不会重复执行命令；其余启动失败或已发送后的断开不在此列。
+ */
+export function isStorageStartupTransportClosedError(
+  error: unknown,
+): error is ZCodeStorageStartupError {
+  return error instanceof ZCodeStorageStartupError && error.errorCode === "transport_closed";
+}
+
+export async function retryOnceOnStorageStartupTransportClosed<T>(
+  action: () => Promise<T>,
+  onRetry?: (error: ZCodeStorageStartupError) => void,
+): Promise<T> {
+  try {
+    return await action();
+  } catch (error) {
+    if (!isStorageStartupTransportClosedError(error)) throw error;
+    onRetry?.(error);
+    return action();
+  }
+}
+
 /** 一个 protocol client 对应一个进程代次，状态只来自该连接的合法控制帧。 */
 export class ZCodeStorageStartupGate {
   private current?: ZCodeStorageStartupState;
-  private terminalError?: Error;
+  private terminalError?: ZCodeStorageStartupError;
   private pending?: Promise<void>;
   private resolve?: () => void;
   private reject?: (error: Error) => void;
@@ -31,6 +61,11 @@ export class ZCodeStorageStartupGate {
 
   get isWaiting(): boolean {
     return Boolean(this.terminalError || (this.pending && this.current?.phase !== "ready"));
+  }
+
+  /** gate 已进入终止失败态；该 client 会永久拒绝后续请求，调用方不得再复用。 */
+  get isFailed(): boolean {
+    return this.terminalError !== undefined;
   }
 
   get snapshot(): ZCodeStorageStartupState | undefined {
@@ -112,7 +147,7 @@ export class ZCodeStorageStartupGate {
           };
       this.changed.fire(this.current);
     }
-    this.terminalError = new Error(`SQLite startup failed: ${code}`);
+    this.terminalError = new ZCodeStorageStartupError(code);
     this.reject?.(this.terminalError);
   }
 }

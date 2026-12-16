@@ -1,4 +1,7 @@
-import { ZCodeStorageStartupGate } from "#src/zcode-agent/zcodeStorageStartupGate.js";
+import {
+  ZCodeStorageStartupError,
+  ZCodeStorageStartupGate,
+} from "#src/zcode-agent/zcodeStorageStartupGate.js";
 import { Emitter } from "@zcode/rpc";
 import type { IDisposable } from "@zcode/rpc";
 import type {
@@ -310,7 +313,9 @@ export class ZCodeProtocolClient implements IDisposable {
         }
         if (this.storageStartup.snapshot?.phase === "failed") {
           this.rejectAll(
-            new Error(`SQLite startup failed: ${this.storageStartup.snapshot.errorCode}`),
+            new ZCodeStorageStartupError(
+              this.storageStartup.snapshot.errorCode ?? "sql_failed",
+            ),
           );
         }
       }

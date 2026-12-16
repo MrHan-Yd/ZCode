@@ -42,6 +42,7 @@ test("Git suite 包含图谱服务、单行筛选与浏览器回归，不运行�
   for (const path of [
     "packages/services/test/gitCommitGraphFilters.test.ts",
     "packages/services/test/gitCommitGraphSafety.test.ts",
+    "packages/services/test/gitPathspecCommandLineLimit.test.ts",
     "packages/ui/test/gitGraphFilters.test.ts",
     "packages/ui/test/gitGraphFilters.browser.test.ts",
   ])

@@ -67,7 +67,7 @@ Git 入口从会话状态面板迁移到工作区标题栏时，遗漏了当前 
 
 1. 「跟随当前会话」在每次生成的写入口读取当前 Composer 的有效模型，与输入框使用同一事实源；切模型后无需重开弹窗，下一次生成立即使用新选择。
 2. 标题栏通过只读端口访问 Composer 已有的 modelSelection ref，不另存一份模型或从会话历史、Host 默认值推断当前选择。
-3. 端口按 `[workspaceIdentity?.trim() || workspacePath, sessionId ?? draftScope]` 隔离。只注册当前可交互 pane，切会话、切工作区、切焦点或卸载时释放旧读端口；旧清理不能删除新注册。
+3. 端口按 `[workspaceIdentity?.trim() || workspacePath, sessionId ?? draftScope]` 隔离。已挂载的可见非只读 Composer 持续注册自己的 scope，**不因 pane 焦点变化释放**（设置页覆盖、分屏焦点切到其它 pane、主 pane 草稿时，标题栏提交弹窗仍要按 activeTaskId 读取对应会话模型）；切会话、切工作区、卸载或进入只读/辅助对话时释放旧读端口，旧清理不能删除新注册。
 4. 设置尚未读取完成，或有 UI 会话上下文但尚无有效模型时，生成明确失败，不偷偷使用 Host 默认模型或把尚未读取的固定配置当成「跟随」。固定配置优先于读端口；没有 UI 上下文的既有脚本调用仍保留 Host preferred fallback。
 5. 固定模型候选沿用当前 registry 的公开模型列表。设置保存、清除与重启恢复继续由 ISettingService 负责；生成时始终携带该 providerId / modelId，不能因缺档位、不可用或网络错误换渠道。
 6. Git 辅助请求在 Model Factory 校验前，沿用外层选择里的推理档位，并用目标模型配置校验：档位存在且受支持时原样保留；档位缺失或不在模型声明的档位列表里时，回退到该模型配置的默认档（档位列表末项，与主动选模型的默认一致）。保留其它 options；Core 只保留辅助输出预算，不再用最低档覆盖。不在 UI 持久化另一份档位默认值。
@@ -96,6 +96,7 @@ Composer owner（useDraftConfigControl，唯一模型意图）         │
 - 弹窗保持打开，输入框由 X 改成 Y：第二次生成必须打 Y。
 - 固定 P、输入框 X：实际请求始终打 P；清回「跟随当前会话」后重新生成打 X，且设置落盘为 null。
 - 切换同路径不同 workspaceIdentity 或不同 session，旧读端口和卸载清理不能串入新请求；没有当前选择时不发默认模型请求。
+- 标题栏提交弹窗打开期间焦点离开当前 Composer（切到设置页、分屏切到另一 pane 或主 pane 草稿）时，只要该会话 Composer 仍挂载且可见，生成提交消息仍读取该会话模型并正常发出请求，不能因 `focused=false` 在发 RPC 前失败。
 - 固定选择只含 providerId / modelId：真实 Factory 校验通过后调用该目标模型，推理档位取目标模型配置的默认档（不是写死最低档）。
 - 外层选择带有效推理档位（如 high）：提交消息请求原样使用 high，不被改写成最低档；选择带模型不支持的档位（如模型仅支持 low/high 却传入 none）时回退到模型默认档。
 - 固定选择已失效或模型请求失败：不换默认模型，现有失败文案和手填提交路径仍保留。

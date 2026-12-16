@@ -53,3 +53,20 @@ export function useComposerModelSelectionReader(
   const read = useCallback(() => port?.read(scope) ?? null, [port, key]);
   return port ? read : undefined;
 }
+
+/**
+ * 是否向只读端口注册当前 Composer 的模型选择。
+ *
+ * 端口已经按 session/workspace scope 隔离，不能再把 pane 焦点作为注册条件：标题栏提交
+ * 弹窗在设置页覆盖、分屏焦点切到其它 pane 或主 pane 草稿时仍会按 activeTaskId 读取模型，
+ * 此时 Composer 还挂载但 focused=false；若按焦点注销端口，生成提交消息会在发 RPC 前
+ * 直接失败并显示统一错误文案。只在可见性、只读或辅助对话边界禁用。
+ */
+export function shouldRegisterComposerModelSelection(input: {
+  focused?: boolean;
+  telemetryVisible: boolean;
+  readOnly: boolean;
+  selectionSideChat: boolean;
+}): boolean {
+  return input.telemetryVisible && !input.readOnly && !input.selectionSideChat;
+}
