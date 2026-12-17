@@ -9,7 +9,6 @@ import {
   ChevronRight,
   Ellipsis,
   ExternalLink,
-  LoaderIcon,
   MonitorSmartphone,
   MousePointerClick,
   RefreshCw,

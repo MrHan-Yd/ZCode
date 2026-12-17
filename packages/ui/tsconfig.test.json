@@ -24,6 +24,7 @@
     "test/sessionInitialFrameDeadline.test.ts",
     "test/conversationShareTurnDirectory.test.ts",
     "test/conversationTurnDirectoryStore.test.ts",
+    "test/timelineScrollAnchor.test.ts",
     "test/taskQueryCacheBounds.test.ts",
     "test/toolLayoutStateBounds.test.ts",
     "test/sessionOpenArmsTelemetry.test.ts",

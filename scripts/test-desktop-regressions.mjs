@@ -67,6 +67,7 @@ const groups = [
       { path: "packages/ui/test/sessionInitialFrameDeadline.test.ts", suite: "performance" },
       { path: "packages/ui/test/conversationShareTurnDirectory.test.ts", suite: "performance" },
       { path: "packages/ui/test/conversationTurnDirectoryStore.test.ts", suite: "performance" },
+      { path: "packages/ui/test/timelineScrollAnchor.test.ts", suite: "performance" },
       { path: "packages/ui/test/taskQueryCacheBounds.test.ts", suite: "performance" },
       { path: "packages/ui/test/toolLayoutStateBounds.test.ts", suite: "performance" },
       { path: "packages/ui/test/workflowCardOpenStateBounds.test.ts", suite: "performance" },

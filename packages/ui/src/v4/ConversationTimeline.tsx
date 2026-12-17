@@ -78,16 +78,16 @@ import {
   initialFollowing,
   isAtBottom,
   prependScrollAdjustment,
-  prependVirtualAnchorAdjustment,
   reconcileFollowingForContentAnchor,
   resolveFollowingAfterScroll,
+  resolvePrependStableAnchorShift,
   shouldAdjustVirtualizerForItemSizeChange,
   shouldShowBackToBottom,
   shouldTriggerLoadOlder,
   timelineKeyboardScrollIntent,
   timelineTouchScrollIntent,
   timelineWheelScrollIntent,
-  type PrependVirtualAnchor,
+  type PrependUnitSnapshot,
   type TimelineUserScrollIntent,
 } from "@/v4/timelineScrollAnchor.js";
 import { useConversationTimelineFind } from "@/v4/useConversationTimelineFind.js";
@@ -578,12 +578,12 @@ function ConversationTimelineImpl({
   // 程序化写入（贴底/prepend 平移）后的回读值。贴底 effect 拿它对账未观察滚动
   // （滚动已发生、scroll 事件未派发），防止过期 following=true 把用户/测试的上滚拽回底部。
   const lastObservedScrollTopRef = useRef(0);
-  // prepend 锚定基线（上一 commit 的首行/总高度），见下方对账效应。
+  // prepend 锚定基线（上一 commit 的首行、总高度及各 virtual unit 起点），见下方对账效应。
   const prependAnchorRef = useRef<{
     firstRowId: number | null;
     totalSize: number;
-  }>({ firstRowId: null, totalSize: 0 });
-  const pendingPrependVirtualAnchorRef = useRef<PrependVirtualAnchor | null>(null);
+    units: PrependUnitSnapshot[];
+  }>({ firstRowId: null, totalSize: 0, units: [] });
   const heightCacheRef = useRef<TimelineRowHeightCache | null>(null);
   if (heightCacheRef.current === null) {
     heightCacheRef.current = new TimelineRowHeightCache();
@@ -842,13 +842,15 @@ function ConversationTimelineImpl({
     // 渲染窗口整体偏移一个 header 高度，用户滚到的区域会是空白。
     scrollMargin: headerSlotHeight,
   });
-  virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (item) => {
+  virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (item, _delta, instance) => {
     return shouldAdjustVirtualizerForItemSizeChange({
       suppressAdjustment: suppressVirtualizerAdjustmentDuringRestoreRef.current,
       following: followingRef.current,
       contentWidthChanging: isContentWidthChanging(),
-      itemEnd: item.end,
-      scrollTop: scrollRef.current?.scrollTop ?? 0,
+      itemStart: item.start,
+      // 对齐 TanStack Virtual 原生判据：elementScroll 会同步更新 DOM scrollTop，
+      // 读取实时 scrollTop 可反映同帧已应用的 scrollAdjustments，避免跨越视口上沿时漏补偿。
+      scrollOffset: scrollRef.current?.scrollTop ?? instance.scrollOffset ?? 0,
     });
   };
   const virtualRows = virtualizer.getVirtualItems();
@@ -1342,20 +1344,6 @@ function ConversationTimelineImpl({
         triggerPx,
       })
     ) {
-      // 前插超过 viewport + overscan 后旧可见 turn 会被卸载，DOM 不能作为跨
-      // commit 锚点；这里保存 virtualizer 按稳定 turn key 维护的 measurement 起点。
-      const anchorMeasurement = virtualizer.getVirtualItemForOffset(element.scrollTop);
-      const anchorUnit = anchorMeasurement
-        ? virtualizedUnitsRef.current[anchorMeasurement.index]
-        : undefined;
-      pendingPrependVirtualAnchorRef.current =
-        anchorMeasurement && anchorUnit?.key === anchorMeasurement.key
-          ? {
-              key: anchorUnit.key,
-              offsetTop: anchorMeasurement.start - element.scrollTop,
-              start: anchorMeasurement.start,
-            }
-          : null;
       logger.debug("[v4-timeline] 接近历史窗口顶部，自动预取更早行", {
         scrollTop: element.scrollTop,
         triggerPx,
@@ -1367,7 +1355,6 @@ function ConversationTimelineImpl({
     getActiveUserScrollIntent,
     saveCurrentScrollMemory,
     syncTurnNavigatorViewport,
-    virtualizer,
   ]);
 
   const handleBackToBottom = useCallback(() => {
@@ -1598,8 +1585,7 @@ function ConversationTimelineImpl({
     clearUserScrollIntent();
     heightCacheRef.current?.clear();
     // prepend 锚定基线一并重置：rowId 跨会话可重复，禁止拿旧会话首行比较。
-    prependAnchorRef.current = { firstRowId: null, totalSize: 0 };
-    pendingPrependVirtualAnchorRef.current = null;
+    prependAnchorRef.current = { firstRowId: null, totalSize: 0, units: [] };
     // draft 默认吸底会留下旧 virtualizer.scrollOffset；在恢复写入派发 scroll 事件前，
     // 测高若继续按旧 offset 校正，会把刚恢复的历史位置重新推回 draft 的落点。
     suppressVirtualizerAdjustmentDuringRestoreRef.current = true;
@@ -1718,34 +1704,32 @@ function ConversationTimelineImpl({
     const prev = prependAnchorRef.current;
     const nextFirstRowId = rowsRef.current[0]?.rowId ?? null;
     const nextTotalSize = virtualizer.getTotalSize();
+    const currentUnits: PrependUnitSnapshot[] = [];
+    const measurements = virtualizer.measurementsCache;
+    for (let index = 0; index < virtualizedUnitsRef.current.length; index += 1) {
+      const unit = virtualizedUnitsRef.current[index];
+      const measurement = measurements[index];
+      if (!unit || !measurement) continue;
+      currentUnits.push({
+        key: unit.key,
+        rowCount: unit.renderRows.length,
+        start: measurement.start,
+      });
+    }
     const pendingRestore = pendingDetachedScrollRestoreRef.current;
     const pendingRestoreOwnsAnchor = pendingRestore?.key === scrollMemoryKey;
     const didPrepend =
       prev.firstRowId !== null && nextFirstRowId !== null && nextFirstRowId < prev.firstRowId;
-    let viewportAdjustment: number | null = null;
-    if (didPrepend && !pendingRestoreOwnsAnchor && scrollRef.current) {
-      const previousVirtualAnchor = pendingPrependVirtualAnchorRef.current;
-      const nextAnchorMeasurement = previousVirtualAnchor
-        ? virtualizer.measurementsCache.find(
-            (measurement) => measurement.key === previousVirtualAnchor.key,
-          )
-        : undefined;
-      if (previousVirtualAnchor && nextAnchorMeasurement) {
-        viewportAdjustment = prependVirtualAnchorAdjustment(
-          previousVirtualAnchor,
-          {
-            key: previousVirtualAnchor.key,
-            offsetTop: previousVirtualAnchor.offsetTop,
-            start: nextAnchorMeasurement.start,
-          },
-          scrollRef.current.scrollTop,
-        );
-      }
-    }
-    if (didPrepend) pendingPrependVirtualAnchorRef.current = null;
+    const stableAnchorShift =
+      didPrepend && !pendingRestoreOwnsAnchor
+        ? resolvePrependStableAnchorShift({
+            prevUnits: prev.units,
+            nextUnits: currentUnits,
+          })
+        : null;
     const adjustment = pendingRestoreOwnsAnchor
       ? null
-      : (viewportAdjustment ??
+      : (stableAnchorShift ??
         prependScrollAdjustment({
           prevFirstRowId: prev.firstRowId,
           nextFirstRowId,
@@ -1771,6 +1755,7 @@ function ConversationTimelineImpl({
     prependAnchorRef.current = {
       firstRowId: nextFirstRowId,
       totalSize: nextTotalSize,
+      units: currentUnits,
     };
   });
 

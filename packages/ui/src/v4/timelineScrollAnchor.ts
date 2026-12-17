@@ -74,19 +74,25 @@ export function anchorActionAfterContentChange(
 
 /**
  * virtualizer 动态测高后的滚动补偿裁决。
- * 宽度 resize 会让多条消息在相邻帧分批测高；此时逐条补偿 scrollTop 会形成可见抖动。
+ *
+ * 必须以 item.start < scrollOffset（含同帧累积的 scrollAdjustments，对齐 TanStack Virtual
+ * 原生判据）为准，不能用 item.end <= scrollTop：
+ * 向上滚动时，未测高历史轮次（默认估计 72px）刚跨越视口上沿（item.start < scrollTop < item.end）
+ * 即会触发真实测高并撑大到上千像素；若此时拒绝补偿，正在阅读的内容会被向下推飞，
+ * 视口与左侧问题导航会直接跳到更前面的轮次。
+ * 宽度 resize 期间仍暂停补偿，避免多条消息分批重测引发抖动。
  */
 export function shouldAdjustVirtualizerForItemSizeChange(input: {
   following: boolean;
   suppressAdjustment: boolean;
   contentWidthChanging: boolean;
-  itemEnd: number;
-  scrollTop: number;
+  itemStart: number;
+  scrollOffset: number;
 }): boolean {
   if (input.suppressAdjustment || input.following || input.contentWidthChanging) {
     return false;
   }
-  return input.itemEnd <= input.scrollTop;
+  return input.itemStart < input.scrollOffset;
 }
 
 /** 未观察滚动的判定容差：小于该值的 scrollTop 回退视为亚像素抖动，不算用户上滚。 */
@@ -191,6 +197,46 @@ export function initialFollowing(): boolean {
 // 前提：既有 render unit key 稳定（getItemKey=turnId）且同一帧内无其它测量修正——
 // prepend commit 里新行只有估计高度，后续 ResizeObserver 修正走 virtualizer
 // 的常规 shift 逻辑，不再经此函数。
+
+export interface PrependUnitSnapshot {
+  key: string;
+  rowCount: number;
+  start: number;
+}
+
+/**
+ * 前插历史行时的稳定锚点位移：从上一 commit 找首个「仍然存在且行数组未变」的既有完整 turn，
+ * 用其在两次 commit 间的 start 增量（nextStart - prevStart）平移 scrollTop。
+ *
+ * 相比冻结触发瞬间的 offsetTop 或使用 nextTotalSize - prevTotalSize：
+ * - 不覆盖 loadOlder 异步等待期间用户继续向上滚动的位移；
+ * - 跳过前插时合并补齐的残缺首轮（rowCount 增大），同时涵盖新前插轮与首轮前半段增量；
+ * - 不受有界窗口尾部裁剪导致的 totalSize 抵消影响。
+ */
+export function resolvePrependStableAnchorShift(input: {
+  prevUnits: readonly PrependUnitSnapshot[];
+  nextUnits: readonly PrependUnitSnapshot[];
+}): number | null {
+  if (input.prevUnits.length === 0 || input.nextUnits.length === 0) return null;
+  const nextByKey = new Map<string, PrependUnitSnapshot>();
+  for (const unit of input.nextUnits) {
+    nextByKey.set(unit.key, unit);
+  }
+  let fallbackShift: number | null = null;
+  for (const prev of input.prevUnits) {
+    const next = nextByKey.get(prev.key);
+    if (!next) continue;
+    const shift = next.start - prev.start;
+    if (!Number.isFinite(shift) || shift <= 0) continue;
+    if (next.rowCount === prev.rowCount) {
+      return shift;
+    }
+    if (fallbackShift === null) {
+      fallbackShift = shift;
+    }
+  }
+  return fallbackShift;
+}
 
 export interface PrependVirtualAnchor {
   key: string;
