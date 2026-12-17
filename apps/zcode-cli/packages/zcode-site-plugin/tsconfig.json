@@ -9,7 +9,11 @@
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "jsx": "react-jsx",
-    "types": ["node"]
+    "types": ["node"],
+    "paths": {
+      "@zcode/shared/zcodeEndpoint": ["../../../../packages/shared/src/zcodeEndpoint.ts"],
+      "@zcode/shared": ["../../../../packages/shared/src/index.ts"]
+    }
   },
   "include": ["src/**/*.ts", "src/**/*.tsx"]
 }

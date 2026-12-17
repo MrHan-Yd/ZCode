@@ -1,6 +1,17 @@
 /* eslint-disable max-lines */
 import type { Dirent } from "node:fs";
-import { mkdir, open, readFile, readdir, realpath, stat, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  open,
+  readFile,
+  readdir,
+  realpath,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
+import { randomBytes } from "node:crypto";
 import { homedir } from "node:os";
 import { extname, join, relative, sep } from "node:path";
 import type {
@@ -262,9 +273,12 @@ function withDesignSourceLock<T>(path: string, task: () => Promise<T>): Promise<
   const previous = designSourceLocks.get(path) ?? Promise.resolve();
   const next = previous.catch(() => undefined).then(task);
   designSourceLocks.set(path, next);
-  void next.finally(() => {
-    if (designSourceLocks.get(path) === next) designSourceLocks.delete(path);
-  });
+  // finally 派生的 Promise 在 next reject 时也会 reject，必须挂空 catch，避免产生未处理的 rejection。
+  void next
+    .finally(() => {
+      if (designSourceLocks.get(path) === next) designSourceLocks.delete(path);
+    })
+    .catch(() => undefined);
   return next;
 }
 
@@ -584,10 +598,12 @@ export function createFileService(options: CreateFileServiceOptions = {}): IFile
             chunk = Buffer.concat([chunk, extra.subarray(0, extraRead.bytesRead)]);
             bytesRead += extraRead.bytesRead;
           }
-          // 跳过 offset 落在字符中间时开头的续字节，避免把前一个字符的后半段解成乱码。
-          const leadingContinuationBytes = getLeadingUtf8ContinuationLength(chunk);
-          if (leadingContinuationBytes > 0) {
-            chunk = chunk.subarray(leadingContinuationBytes);
+          // 仅在 offset > 0 时跳过落在多字节字符中间的开头续字节；offset === 0 时不得误裁首字节。
+          if (offset > 0) {
+            const leadingContinuationBytes = getLeadingUtf8ContinuationLength(chunk);
+            if (leadingContinuationBytes > 0) {
+              chunk = chunk.subarray(leadingContinuationBytes);
+            }
           }
           // 文件本身在末尾就是不完整序列（或读不到补全字节）时，裁掉残片避免输出 U+FFFD。
           chunk = trimIncompleteUtf8Tail(chunk);
@@ -744,7 +760,18 @@ export function createFileService(options: CreateFileServiceOptions = {}): IFile
         if ((await readDesignSource(params.path)) !== params.expectedContent) {
           return { written: false };
         }
-        await writeFile(params.path, params.content, "utf-8");
+        // 限制写回体积并采用同目录临时文件原子替换，避免超大内容或中途异常截断原 HTML 文件。
+        if (Buffer.byteLength(params.content, "utf-8") > DESIGN_SOURCE_MAX_BYTES) {
+          throw new Error(`Design source content exceeds maximum size: ${params.path}`);
+        }
+        const tempPath = `${params.path}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
+        try {
+          await writeFile(tempPath, params.content, "utf-8");
+          await rename(tempPath, params.path);
+        } catch (error) {
+          await rm(tempPath, { force: true }).catch(() => undefined);
+          throw error;
+        }
         return { written: true };
       });
     },

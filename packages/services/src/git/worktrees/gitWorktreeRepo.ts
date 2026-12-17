@@ -1,8 +1,7 @@
 // Git worktree 管理（列表 / 创建 / 删除 / 清理残留）。
 // 复用 GitCommandProvider，继承其环境隔离（清除 GIT_DIR/GIT_WORK_TREE 等）与超时/输出上限控制；
 // 不缓存任何状态，每次操作都以 `git worktree list --porcelain` 为唯一事实来源。
-import { existsSync, statSync } from "node:fs";
-import { mkdir } from "node:fs/promises";
+import { access, mkdir, stat } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { randomBytes } from "node:crypto";
 import type {
@@ -169,6 +168,15 @@ export function createGitWorktreeRepo(options: {
     return commandProvider.run({ cwd, args, timeoutMs, maxOutputBytes });
   }
 
+  async function pathExists(path: string): Promise<boolean> {
+    try {
+      await access(path);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   async function resolveRepoRoot(workspacePath: string): Promise<
     | { ok: true; repoRoot: string }
     | { ok: false; error: GitWorktreeError }
@@ -178,7 +186,7 @@ export function createGitWorktreeRepo(options: {
     if (!workspacePath?.trim() || workspacePath.includes("\0")) {
       return { ok: false, error: worktreeError("not-repository") };
     }
-    if (!existsSync(workspacePath)) {
+    if (!(await pathExists(workspacePath))) {
       return { ok: false, error: worktreeError("not-repository", "Workspace directory does not exist.") };
     }
     const result = await run(workspacePath, ["rev-parse", "--show-toplevel"]);
@@ -207,9 +215,9 @@ export function createGitWorktreeRepo(options: {
   }
 
   async function isWorktreeDirty(path: string): Promise<boolean | null> {
-    if (!existsSync(path)) return false;
+    if (!(await pathExists(path))) return false;
     try {
-      if (!statSync(path).isDirectory()) return null;
+      if (!(await stat(path)).isDirectory()) return null;
     } catch {
       return null;
     }
@@ -222,7 +230,8 @@ export function createGitWorktreeRepo(options: {
     entry: PorcelainWorktree,
     mainRoot: string,
   ): Promise<GitWorktreeInfo> {
-    const dirty = entry.isPrunable ? false : await isWorktreeDirty(entry.path);
+    const exists = await pathExists(entry.path);
+    const dirty = entry.isPrunable || !exists ? false : await isWorktreeDirty(entry.path);
     return {
       path: entry.path,
       head: entry.head,
@@ -232,7 +241,7 @@ export function createGitWorktreeRepo(options: {
       isDirty: dirty === true,
       isLocked: entry.isLocked,
       isPrunable: entry.isPrunable,
-      isMissing: !existsSync(entry.path),
+      isMissing: !exists,
     };
   }
 
@@ -242,10 +251,12 @@ export function createGitWorktreeRepo(options: {
   > {
     const porcelain = await readPorcelain(repoRoot);
     if (!porcelain.ok) return porcelain;
+    // 在 linked worktree 中执行时 rev-parse --show-toplevel 返回的是 linked 目录而非主目录；
+    // git 保证 porcelain 首项是主 worktree，以它作为唯一 mainRoot，避免主/副同时标 isMain: true。
+    const mainRoot = porcelain.entries[0]?.path ?? repoRoot;
     const worktrees = await Promise.all(
-      porcelain.entries.map((entry) => toInfo(entry, repoRoot)),
+      porcelain.entries.map((entry) => toInfo(entry, mainRoot)),
     );
-    // 首项标记为主 worktree：即便路径大小写/软链导致比较失败，git 的语义也保证第一项是主目录。
     if (worktrees[0]) worktrees[0] = { ...worktrees[0], isMain: true };
     return { ok: true, worktrees };
   }
@@ -280,7 +291,8 @@ export function createGitWorktreeRepo(options: {
       const branchName =
         params.branchName?.trim() ||
         `worktree/${sanitizeWorktreeSlug(params.name ?? "")}-${randomBytes(2).toString("hex")}`;
-      if (branchName.includes("\0") || branchName.includes("..")) {
+      // 拒绝以 '-' 开头的分支名与起止点，防止被 git 解释为命令行选项。
+      if (branchName.includes("\0") || branchName.includes("..") || branchName.startsWith("-")) {
         return { ok: false, error: worktreeError("invalid-branch-name") };
       }
       const checkRef = await run(repoRoot, ["check-ref-format", "--branch", branchName]);
@@ -292,22 +304,26 @@ export function createGitWorktreeRepo(options: {
         return { ok: false, error: worktreeError("branch-already-exists", branchName) };
       }
 
+      const startPoint = params.startPoint?.trim() || null;
+      if (startPoint && (startPoint.includes("\0") || startPoint.startsWith("-"))) {
+        return { ok: false, error: worktreeError("git-failed", `Invalid start point: ${startPoint}`) };
+      }
+
       const slug = sanitizeWorktreeSlug(params.name?.trim() || branchName);
       const parentDir = dirname(repoRoot);
       const baseName = `${basename(repoRoot)}-wt-${slug}`;
       let targetPath = join(parentDir, baseName);
       let attempt = 1;
-      while (existsSync(targetPath) && attempt < MAX_TARGET_PATH_ATTEMPTS) {
+      while ((await pathExists(targetPath)) && attempt < MAX_TARGET_PATH_ATTEMPTS) {
         attempt += 1;
         targetPath = join(parentDir, `${baseName}-${attempt}`);
       }
-      if (existsSync(targetPath)) {
+      if (await pathExists(targetPath)) {
         return { ok: false, error: worktreeError("target-exists", targetPath) };
       }
       await mkdir(parentDir, { recursive: true });
 
-      const startPoint = params.startPoint?.trim() || null;
-      const args = ["worktree", "add", "-b", branchName, targetPath];
+      const args = ["worktree", "add", "-b", branchName, "--", targetPath];
       if (startPoint) args.push(startPoint);
       const addResult = await run(repoRoot, args, WORKTREE_ADD_TIMEOUT_MS);
       if (addResult.exitCode !== 0 || addResult.timedOut || addResult.outputTruncated) {
@@ -353,12 +369,13 @@ export function createGitWorktreeRepo(options: {
       if (!entry) {
         return { ok: false, error: worktreeError("worktree-not-found", params.worktreePath) };
       }
-      const isMain =
-        normalizeForCompare(entry.path) === normalizeForCompare(repoRoot) ||
-        porcelain.entries[0]?.path === entry.path;
+      const mainRoot = porcelain.entries[0]?.path;
+      const isMain = Boolean(
+        mainRoot && normalizeForCompare(entry.path) === normalizeForCompare(mainRoot),
+      );
       if (isMain) return { ok: false, error: worktreeError("main-worktree") };
 
-      const missing = !existsSync(entry.path);
+      const missing = !(await pathExists(entry.path));
       if (!missing) {
         const dirty = await isWorktreeDirty(entry.path);
         if (dirty === null) {

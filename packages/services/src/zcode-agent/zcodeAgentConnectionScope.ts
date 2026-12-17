@@ -746,6 +746,21 @@ export function createZCodeAgentConnectionScope(
         withTrustedConnection(params, forwardedConnection(params)),
       );
     },
+    // 新协议方法必须注入连接作用域的 trusted connection，否则 service 侧校验会拒绝请求。
+    async conversationRowsAroundV4(params) {
+      assertReady();
+      if (!base.conversationRowsAroundV4) return null;
+      return base.conversationRowsAroundV4(
+        withTrustedConnection(params, forwardedConnection(params)),
+      );
+    },
+    async conversationTurnDirectoryV4(params) {
+      assertReady();
+      if (!base.conversationTurnDirectoryV4) return null;
+      return base.conversationTurnDirectoryV4(
+        withTrustedConnection(params, forwardedConnection(params)),
+      );
+    },
     async attachmentBeginV4(params) {
       assertReady();
       const forwarded = forwardedConnection(params);

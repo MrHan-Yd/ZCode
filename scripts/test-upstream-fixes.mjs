@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,12 +8,27 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const groups = [
   "apps/zcode-cli/packages/core",
   "apps/zcode-cli/packages/adapters",
+  "apps/zcode-cli/packages/bootstrap",
   "apps/zcode-cli/packages/dynamic-workflow",
   "apps/zcode-cli/packages/dynamic-workflow-runtime",
   "packages/services",
   "packages/ui",
   "packages/desktop",
 ];
+
+function resolveGroupTsconfig(directory) {
+  // 优先使用各包专用测试 tsconfig，确保 workspace 源码别名（如 @zcode/contracts）
+  // 指向源码而非可能陈旧的 dist 产物。
+  for (const candidate of [
+    "tsconfig.upstream-test.json",
+    "tsconfig.subagent-test.json",
+    "tsconfig.json",
+  ]) {
+    const fullPath = join(root, directory, candidate);
+    if (existsSync(fullPath)) return fullPath;
+  }
+  return join(root, directory, "tsconfig.json");
+}
 
 async function runTests(args, env) {
   return new Promise((resolve, reject) => {
@@ -42,7 +58,7 @@ async function runGroup(directory) {
   process.stdout.write(`\n[upstream-fixes] ${directory}: ${files.length} test files\n`);
   return runTests(["--experimental-test-module-mocks", "--import", "tsx", "--test", ...files], {
     ...process.env,
-    TSX_TSCONFIG_PATH: join(root, directory, "tsconfig.json"),
+    TSX_TSCONFIG_PATH: resolveGroupTsconfig(directory),
   });
 }
 

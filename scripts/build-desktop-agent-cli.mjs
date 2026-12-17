@@ -65,6 +65,11 @@ const requiredDevPluginRuntimeBuilds = [
     packageName: "@zcode/zcode-site-plugin",
     artifactPath: "zcode-site-plugin/dist/server.mjs",
   },
+  {
+    // ZCode Sites 插件 UI 面板产物，缺失会导致面板资源读取失败。
+    packageName: "@zcode/zcode-site-plugin",
+    artifactPath: "zcode-site-plugin/dist/ui/panel.html",
+  },
 ];
 const defaultBuildFilters = [
   ...cliWorkspaceBuilds.map(({ packageName }) => packageName),

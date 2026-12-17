@@ -105,36 +105,37 @@ export function useProjectManagement(workspaceTabs: WorkspaceTabState[]) {
           let skippedTasks = 0;
           const taskService = resolveTaskService(entry);
           try {
-            // 1. 关闭当前窗口内属于该项目的全部工作区标签，并释放运行中的 host runtime。
-            const tabStore = tabStoreApi.getState();
-            const matchingTabs = tabStore.tabs.filter(
-              (tab): tab is WorkspaceTabState =>
-                tab.kind === "workspace" &&
-                getWorkspaceKey(tab.workspacePath, tab.workspaceIdentity) === entry.key,
-            );
-            for (const tab of matchingTabs) {
-              tabStoreApi.getState().closeTab(tab.id);
-              if (taskService) {
-                releaseWorkspaceRuntimeAfterProjectRemoval({
-                  tab: { workspacePath: tab.workspacePath, workspaceIdentity: tab.workspaceIdentity },
-                  zcodeTaskService: taskService,
-                });
+            // 若要求清理数据但对应远端/本地任务服务不可用，必须先失败，不能先关用户标签页。
+            if (options.cleanData && !taskService) {
+              error = "remote-project-unavailable";
+            } else {
+              // 1. 关闭当前窗口内属于该项目的全部工作区标签，并释放运行中的 host runtime。
+              const tabStore = tabStoreApi.getState();
+              const matchingTabs = tabStore.tabs.filter(
+                (tab): tab is WorkspaceTabState =>
+                  tab.kind === "workspace" &&
+                  getWorkspaceKey(tab.workspacePath, tab.workspaceIdentity) === entry.key,
+              );
+              for (const tab of matchingTabs) {
+                tabStoreApi.getState().closeTab(tab.id);
+                if (taskService) {
+                  releaseWorkspaceRuntimeAfterProjectRemoval({
+                    tab: { workspacePath: tab.workspacePath, workspaceIdentity: tab.workspaceIdentity },
+                    zcodeTaskService: taskService,
+                  });
+                }
               }
-            }
-            invalidateTaskQueryCacheByScopes([
-              {
-                workspacePath: entry.workspacePath,
-                ...(entry.workspaceIdentity
-                  ? { workspaceIdentity: entry.workspaceIdentity }
-                  : {}),
-              },
-            ]);
+              invalidateTaskQueryCacheByScopes([
+                {
+                  workspacePath: entry.workspacePath,
+                  ...(entry.workspaceIdentity
+                    ? { workspaceIdentity: entry.workspaceIdentity }
+                    : {}),
+                },
+              ]);
 
-            // 2. 可选清理项目数据：复用任务服务先归档再物理删除会话数据与快照。
-            if (options.cleanData) {
-              if (!taskService) {
-                error = "remote-project-unavailable";
-              } else {
+              // 2. 可选清理项目数据：复用任务服务先归档再物理删除会话数据与快照。
+              if (options.cleanData && taskService) {
                 await taskService.archiveWorkspaceTasks({
                   workspacePath: entry.workspacePath,
                   ...(entry.workspaceIdentity
@@ -186,7 +187,7 @@ export function useProjectManagement(workspaceTabs: WorkspaceTabState[]) {
 
         // 3. 从本地最近项目/上次会话记录中移除已选项目（只移除成功的项）。
         const removedEntries = selected.filter((entry) =>
-          results.some((result) => result.key === entry.key),
+          results.some((result) => result.key === entry.key && result.ok),
         );
         if (removedEntries.length > 0 && settings) {
           const next = buildSettingsAfterProjectRemoval(settings, removedEntries);

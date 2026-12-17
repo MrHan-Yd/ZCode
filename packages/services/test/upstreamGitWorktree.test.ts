@@ -84,7 +84,6 @@ test("创建错误映射：分支冲突/非法分支名/git-failed", () => {
 
 test("列表创建删除走同一 command provider，并保持主 worktree 保护与脏目录门禁", async () => {
   const repoDir = await mkdtemp(join(tmpdir(), "zcode-worktree-test-"));
-  const linkedDir = join(repoDir, "linked");
   const missingDir = join(repoDir, "missing");
   const commands: GitCommandExecutionOptions[] = [];
   const provider: GitCommandProvider = {
@@ -140,11 +139,12 @@ test("列表创建删除走同一 command provider，并保持主 worktree 保�
       (command) => command.args[0] === "worktree" && command.args[1] === "add",
     );
     assert.ok(addCommand);
-    assert.deepEqual(addCommand?.args.slice(0, 5), [
+    assert.deepEqual(addCommand?.args.slice(0, 6), [
       "worktree",
       "add",
       "-b",
       "feature/demo",
+      "--",
       join(repoDir, "..", `${repoDir.split(/[\\/]/).at(-1)}-wt-demo`),
     ]);
 
@@ -208,6 +208,60 @@ test("删除有未提交改动的 worktree 需要显式 force", async () => {
       force: true,
     });
     assert.equal(forced.ok, true);
+  } finally {
+    await rm(repoDir, { recursive: true, force: true });
+  }
+});
+
+test("在 linked worktree 中列举时仅主目录标 isMain，且拒绝 '-' 开头选项注入", async () => {
+  const repoDir = await mkdtemp(join(tmpdir(), "zcode-worktree-linked-"));
+  const linkedDir = join(repoDir, "linked");
+  await mkdir(linkedDir, { recursive: true });
+  const provider: GitCommandProvider = {
+    resolveGitBinary: async () => "git",
+    async run(command) {
+      // 在 linked worktree 上调用 rev-parse 会返回 linkedDir 本身。
+      if (command.args[0] === "rev-parse") return result(command, `${linkedDir}\n`);
+      if (command.args[0] === "worktree" && command.args[1] === "list") {
+        return result(
+          command,
+          [
+            `worktree ${repoDir}`,
+            "HEAD 1111111111111111111111111111111111111111",
+            "branch refs/heads/main",
+            "",
+            `worktree ${linkedDir}`,
+            "HEAD 2222222222222222222222222222222222222222",
+            "branch refs/heads/feature",
+          ].join("\n"),
+        );
+      }
+      if (command.args[0] === "status") return result(command, "");
+      if (command.args[0] === "check-ref-format") return result(command, "");
+      if (command.args[0] === "show-ref") return result(command, "", "", 1);
+      return result(command);
+    },
+  };
+  try {
+    const repo = createGitWorktreeRepo({ commandProvider: provider });
+    const listed = await repo.listWorktrees({ workspacePath: linkedDir });
+    assert.equal(listed.ok, true);
+    assert.equal(listed.worktrees[0]?.isMain, true);
+    assert.equal(listed.worktrees[1]?.isMain, false);
+
+    const badBranch = await repo.createWorktree({
+      workspacePath: linkedDir,
+      branchName: "--orphan",
+    });
+    assert.equal(badBranch.ok, false);
+    assert.equal(badBranch.error?.code, "invalid-branch-name");
+
+    const badStartPoint = await repo.createWorktree({
+      workspacePath: linkedDir,
+      branchName: "feature/safe",
+      startPoint: "--force",
+    });
+    assert.equal(badStartPoint.ok, false);
   } finally {
     await rm(repoDir, { recursive: true, force: true });
   }

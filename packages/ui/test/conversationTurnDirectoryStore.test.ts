@@ -12,6 +12,7 @@ import {
   MAX_PROJECTION_WINDOW_ROWS,
   trimBoundedConversationWindow,
 } from "../src/v4/conversationProjectionStore.js";
+import { resolveConversationTurnNavigatorActiveUnitIndex } from "../src/v4/conversationTurnNavigatorHelpers.js";
 import type { ConversationTransport } from "../src/v4/transport.js";
 
 function row(rowId: number, text = `q${rowId}`): ConversationRow {
@@ -267,4 +268,35 @@ test("trimBoundedConversationWindow 按行数和估算字节预算裁剪尾部",
   });
   assert.equal(byBytes.trimmedTail, true);
   assert.ok(byBytes.rows.length >= 2 && byBytes.rows.length < largeRows.length);
+});
+
+test("resolveConversationTurnNavigatorActiveUnitIndex 忽略未加载条目（unitIndex=-1）", () => {
+  const active = resolveConversationTurnNavigatorActiveUnitIndex({
+    items: [
+      {
+        key: "turn-1:query:1",
+        turnId: "turn-1",
+        unitIndex: -1,
+        rowId: 1,
+        userPreview: "old",
+        assistantPreview: "old",
+        assistantPreviewKind: "text",
+        isRunning: false,
+      },
+      {
+        key: "turn-2:query:10",
+        turnId: "turn-2",
+        unitIndex: 2,
+        rowId: 10,
+        userPreview: "loaded",
+        assistantPreview: "loaded",
+        assistantPreviewKind: "text",
+        isRunning: false,
+      },
+    ],
+    virtualItems: [{ index: 0, start: 0, size: 100 }],
+    scrollOffsetPx: 0,
+    viewportHeightPx: 400,
+  });
+  assert.equal(active, 2);
 });

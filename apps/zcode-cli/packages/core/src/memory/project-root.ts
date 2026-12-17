@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { PROJECT_MEMORY_FALLBACK_SLUG, sanitizeProjectMemorySlug } from "@zcode/shared";
 
@@ -22,6 +23,19 @@ export function resolveProjectMemoryRoot(input: ProjectMemoryRootInput): string 
   const slug = workspaceIdentity
     ? PROJECT_MEMORY_FALLBACK_SLUG
     : sanitizeProjectMemorySlug(basename(normalizedWorkspacePath) || PROJECT_MEMORY_FALLBACK_SLUG);
+  const preferredRoot = join(input.cliStorageRoot, "memories", "projects", `${slug}-${hash}`, "memory");
+  // 升级兼容：4.1.6 及以前的非 ASCII 项目已把记忆存在 project-<hash>/memory；
+  // 新目录尚不存在而旧目录存在时继续复用旧目录，避免升级后已有项目记忆静默丢失或分裂。
+  if (slug !== PROJECT_MEMORY_FALLBACK_SLUG && !existsSync(preferredRoot)) {
+    const legacyRoot = join(
+      input.cliStorageRoot,
+      "memories",
+      "projects",
+      `${PROJECT_MEMORY_FALLBACK_SLUG}-${hash}`,
+      "memory",
+    );
+    if (existsSync(legacyRoot)) return legacyRoot;
+  }
 
-  return join(input.cliStorageRoot, "memories", "projects", `${slug}-${hash}`, "memory");
+  return preferredRoot;
 }

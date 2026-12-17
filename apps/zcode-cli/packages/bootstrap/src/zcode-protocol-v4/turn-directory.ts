@@ -64,6 +64,9 @@ export function buildConversationTurnDirectoryEntries(
   const entries: V4ConversationTurnDirectoryEntry[] = [];
   for (const turnId of turnOrder) {
     const turnRows = rowsByTurn.get(turnId) ?? [];
+    const header = turnRows.find((row) => row.kind === "turnHeader");
+    // 中枢直接启动的工作流轮次无真实用户气泡，与客户端 buildConversationTurnNavigatorUnitItems 一致跳过。
+    if (header && header.kind === "turnHeader" && header.origin === "workflowLaunch") continue;
     const userInputs = turnRows.filter(
       (row) => row.kind === "userInput" && row.origin === "realUser",
     );

@@ -25,9 +25,30 @@ const GIT_REPO_PATH_ENV_KEYS = new Set([
   "GIT_ALTERNATE_OBJECT_DIRECTORIES",
   "GIT_GRAFT_FILE",
   "GIT_SHALLOW_FILE",
-  "GIT_NAMESPACE",
-  "GIT_IMPLICIT_WORK_TREE",
   "GIT_INTERNAL_SUPER_PREFIX",
+]);
+// 常见且不会变更目标仓库路径的 git 全局选项，避免硬拦 `git --version` / `--no-optional-locks` 等。
+const SAFE_GIT_GLOBAL_FLAGS = new Set([
+  "--no-pager",
+  "--paginate",
+  "-p",
+  "-P",
+  "--version",
+  "-v",
+  "--help",
+  "-h",
+  "--no-replace-objects",
+  "--no-lazy-fetch",
+  "--no-optional-locks",
+  "--no-advice",
+  "--bare",
+  "--literal-pathspecs",
+  "--glob-pathspecs",
+  "--noglob-pathspecs",
+  "--icase-pathspecs",
+  "--html-path",
+  "--man-path",
+  "--info-path",
 ]);
 const GIT_CONFIG_ENV_KEYS = new Set(["GIT_CONFIG", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT"]);
 const GIT_CONFIG_INDEXED_ENV_KEY = /^GIT_CONFIG_(KEY|VALUE)_\d+$/i;
@@ -35,9 +56,14 @@ const GIT_ESCAPING_CONFIG_KEY = /^core\.(worktree|bare|hookspath)$/i;
 
 interface UnwrappedGitInvocation {
   argv: string[];
+  argvDynamic: boolean[];
   envAssignments: Array<{ name: string; value: string | undefined }>;
   envCwd?: string;
   dynamicEnvCwd?: boolean;
+}
+
+function isTildePath(value: string): boolean {
+  return value === "~" || value.startsWith("~/") || value.startsWith("~\\");
 }
 
 function unwrapCommandInvocation(invocation: BashCommandInvocation): UnwrappedGitInvocation {
@@ -45,6 +71,10 @@ function unwrapCommandInvocation(invocation: BashCommandInvocation): UnwrappedGi
     assignment.name ? [{ name: assignment.name, value: assignment.value }] : [],
   );
   let words = [...invocation.argv];
+  let dynamicFlags =
+    invocation.argvDynamic && invocation.argvDynamic.length === invocation.argv.length
+      ? [...invocation.argvDynamic]
+      : invocation.argv.map(() => invocation.hasDynamicWords);
   let envCwd: string | undefined;
   let dynamicEnvCwd = false;
   for (;;) {
@@ -54,15 +84,17 @@ function unwrapCommandInvocation(invocation: BashCommandInvocation): UnwrappedGi
       while (words[index] && /^-p+$/.test(words[index]!)) index += 1;
       if (words[index] === "--") index += 1;
       if (index >= words.length || words[index]?.startsWith("-")) {
-        return { argv: words, envAssignments };
+        return { argv: words, argvDynamic: dynamicFlags, envAssignments };
       }
       words = words.slice(index);
+      dynamicFlags = dynamicFlags.slice(index);
       continue;
     }
     if (name === "builtin" || name === "noglob") {
       const index = name === "builtin" && words[1] === "--" ? 2 : 1;
-      if (index >= words.length) return { argv: words, envAssignments };
+      if (index >= words.length) return { argv: words, argvDynamic: dynamicFlags, envAssignments };
       words = words.slice(index);
+      dynamicFlags = dynamicFlags.slice(index);
       continue;
     }
     if (name === "env") {
@@ -85,13 +117,14 @@ function unwrapCommandInvocation(invocation: BashCommandInvocation): UnwrappedGi
         }
         if (!envOptionsDone && (token === "-C" || token === "--chdir")) {
           const value = words[index + 1];
-          if (!value) dynamicEnvCwd = true;
+          if (!value || dynamicFlags[index + 1]) dynamicEnvCwd = true;
           else envCwd = value;
           index += 2;
           continue;
         }
         if (!envOptionsDone && token.startsWith("--chdir=")) {
-          envCwd = token.slice("--chdir=".length);
+          if (dynamicFlags[index]) dynamicEnvCwd = true;
+          else envCwd = token.slice("--chdir=".length);
           index += 1;
           continue;
         }
@@ -105,16 +138,21 @@ function unwrapCommandInvocation(invocation: BashCommandInvocation): UnwrappedGi
           equals > 0 &&
           /^[A-Za-z_][A-Za-z0-9_]*$/.test(token.slice(0, equals))
         ) {
-          envAssignments.push({ name: token.slice(0, equals), value: token.slice(equals + 1) });
+          envAssignments.push({
+            name: token.slice(0, equals),
+            value: dynamicFlags[index] ? undefined : token.slice(equals + 1),
+          });
           index += 1;
           continue;
         }
         break;
       }
       words = words.slice(index);
+      dynamicFlags = dynamicFlags.slice(index);
       if (words.length === 0) {
         return {
           argv: words,
+          argvDynamic: dynamicFlags,
           envAssignments,
           ...(envCwd ? { envCwd } : {}),
           ...(dynamicEnvCwd ? { dynamicEnvCwd } : {}),
@@ -124,6 +162,7 @@ function unwrapCommandInvocation(invocation: BashCommandInvocation): UnwrappedGi
     }
     return {
       argv: words,
+      argvDynamic: dynamicFlags,
       envAssignments,
       ...(envCwd ? { envCwd } : {}),
       ...(dynamicEnvCwd ? { dynamicEnvCwd } : {}),
@@ -212,7 +251,11 @@ export function findGitWorkspaceEscape(
         continue;
       }
       const target = unwrapped.argv[1];
-      if (!target || target === "-" || unwrapped.argv.length > 2) {
+      if (!target || target === "-" || isTildePath(target) || unwrapped.argv.length > 2) {
+        currentDir = null;
+        continue;
+      }
+      if (unwrapped.argvDynamic[1]) {
         currentDir = null;
         continue;
       }
@@ -227,6 +270,12 @@ export function findGitWorkspaceEscape(
 
     if (unwrapped.dynamicEnvCwd) {
       return { commandText: command.commandText, reason: "env --chdir target is dynamic" };
+    }
+    if (unwrapped.envCwd && isTildePath(unwrapped.envCwd)) {
+      return {
+        commandText: command.commandText,
+        reason: "env --chdir points outside the current workspace",
+      };
     }
     const baseDir = unwrapped.envCwd
       ? isAbsolute(unwrapped.envCwd)
@@ -275,9 +324,18 @@ export function findGitWorkspaceEscape(
           };
         } else if (upper === "GIT_CONFIG" || upper === "GIT_CONFIG_PARAMETERS") {
           for (const candidate of pathValuesFromEnvValue(assignment.value)) {
+            if (isTildePath(candidate)) {
+              return {
+                commandText: command.commandText,
+                reason: `git config via ${assignment.name} points outside workspace`,
+              };
+            }
             if (
               (isAbsolute(candidate) || candidate.includes("..")) &&
-              !isPathInsideWorkspace(candidate, workspaceRoot)
+              !isPathInsideWorkspace(
+                isAbsolute(candidate) ? candidate : resolve(baseDir, candidate),
+                workspaceRoot,
+              )
             ) {
               return {
                 commandText: command.commandText,
@@ -289,7 +347,16 @@ export function findGitWorkspaceEscape(
         continue;
       }
       for (const candidate of pathValuesFromEnvValue(assignment.value)) {
-        if (!isPathInsideWorkspace(candidate, baseDir)) {
+        if (isTildePath(candidate)) {
+          return {
+            commandText: command.commandText,
+            reason: `git environment ${assignment.name} points outside workspace`,
+          };
+        }
+        // 相对环境变量相对当前目录 baseDir 解析，但越界边界始终以整个 workspaceRoot 为准，
+        // 否则在子目录执行 `GIT_DIR=../.git git status` 会误判越界。
+        const resolvedCandidate = isAbsolute(candidate) ? candidate : resolve(baseDir, candidate);
+        if (!isPathInsideWorkspace(resolvedCandidate, workspaceRoot)) {
           return {
             commandText: command.commandText,
             reason: `git environment ${assignment.name} points outside workspace`,
@@ -305,12 +372,19 @@ export function findGitWorkspaceEscape(
       const arg = unwrapped.argv[index]!;
       if (!arg.startsWith("-")) break;
       if (arg === "-C" || arg.startsWith("-C")) {
+        const valueIndex = arg === "-C" ? index + 1 : index;
         const value = arg === "-C" ? unwrapped.argv[index + 1] : arg.slice(2);
         if (!value) {
           return { commandText: command.commandText, reason: "git -C target is missing" };
         }
-        if (command.hasDynamicWords) {
+        if (unwrapped.argvDynamic[valueIndex]) {
           return { commandText: command.commandText, reason: "git -C target is dynamic" };
+        }
+        if (isTildePath(value)) {
+          return {
+            commandText: command.commandText,
+            reason: "git -C points outside the current workspace",
+          };
         }
         gitDir = isAbsolute(value) ? resolve(value) : resolve(gitDir, value);
         if (!isPathInsideWorkspace(gitDir, workspaceRoot)) {
@@ -323,11 +397,12 @@ export function findGitWorkspaceEscape(
         continue;
       }
       if (arg === "-c" || arg.startsWith("-c")) {
+        const valueIndex = arg === "-c" ? index + 1 : index;
         const value = arg === "-c" ? unwrapped.argv[index + 1] : arg.slice(2);
         if (!value) {
           return { commandText: command.commandText, reason: "git -c value is missing" };
         }
-        if (command.hasDynamicWords) {
+        if (unwrapped.argvDynamic[valueIndex]) {
           return { commandText: command.commandText, reason: "git -c value is dynamic" };
         }
         const equals = value.indexOf("=");
@@ -342,6 +417,7 @@ export function findGitWorkspaceEscape(
         /^(--git-dir|--work-tree|--namespace|--super-prefix|--shallow-file|--exec-path|--attr-source|--config-env)(?:=(.*))?$/,
       );
       if (valueFlag) {
+        const valueIndex = valueFlag[2] === undefined ? index + 1 : index;
         const value = valueFlag[2] ?? unwrapped.argv[index + 1];
         if (!value) {
           return {
@@ -349,7 +425,7 @@ export function findGitWorkspaceEscape(
             reason: `git ${valueFlag[1]} value is missing`,
           };
         }
-        if (command.hasDynamicWords) {
+        if (unwrapped.argvDynamic[valueIndex]) {
           return {
             commandText: command.commandText,
             reason: `git ${valueFlag[1]} value is dynamic`,
@@ -367,6 +443,12 @@ export function findGitWorkspaceEscape(
             if (configEscape) return { commandText: command.commandText, reason: configEscape };
           }
         } else if (valueFlag[1] === "--git-dir" || valueFlag[1] === "--work-tree") {
+          if (isTildePath(value)) {
+            return {
+              commandText: command.commandText,
+              reason: `git ${valueFlag[1]} points outside the current workspace`,
+            };
+          }
           const candidate = isAbsolute(value) ? value : resolve(gitDir, value);
           if (!isPathInsideWorkspace(candidate, workspaceRoot)) {
             return {
@@ -378,7 +460,7 @@ export function findGitWorkspaceEscape(
         index += valueFlag[2] === undefined ? 2 : 1;
         continue;
       }
-      if (arg === "--no-pager" || arg === "--paginate" || arg === "-p" || arg === "-P") {
+      if (SAFE_GIT_GLOBAL_FLAGS.has(arg)) {
         index += 1;
         continue;
       }
@@ -390,7 +472,7 @@ export function findGitWorkspaceEscape(
       }
       break;
     }
-    currentDir = gitDir;
+    // `git -C` 只影响当前 git 进程的工作目录，不改变外层 shell 的 currentDir。
   }
   return null;
 }

@@ -105,3 +105,36 @@ test("动态/无法静态解析的目录覆盖一律拒绝", () => {
     assert.ok(findGitWorkspaceEscape(commands as never, context));
   });
 });
+
+test("常见全局选项、静态 -c/-C 配合动态后续参数、子目录相对 GIT_DIR 均应放行，~ 越界应拒绝", () => {
+  withWorkspace((workspaceRoot) => {
+    const context = { workspaceRoot, workingDirectory: workspaceRoot };
+    assert.equal(findGitWorkspaceEscapeInCommand("git --version", context), null);
+    assert.equal(findGitWorkspaceEscapeInCommand("git --no-optional-locks status", context), null);
+    assert.equal(
+      findGitWorkspaceEscapeInCommand('git -c core.quotepath=false diff "$FILE"', context),
+      null,
+    );
+    assert.equal(
+      findGitWorkspaceEscapeInCommand('git -C sub log --grep="$TERM"', context),
+      null,
+    );
+    // git -C 不应污染外层 shell currentDir，连续两个同级子目录调用均在 workspace 内。
+    assert.equal(
+      findGitWorkspaceEscapeInCommand("git -C sub status && git -C other status", context),
+      null,
+    );
+    // 在子目录使用指向仓库根的相对 GIT_DIR 应以 workspaceRoot 为边界放行。
+    assert.equal(
+      findGitWorkspaceEscapeInCommand("GIT_DIR=../.git git status", {
+        workspaceRoot,
+        workingDirectory: join(workspaceRoot, "sub"),
+      }),
+      null,
+    );
+    // ~ 路径必须拦截，不能被 resolve 成 <workspace>/~ 绕过。
+    assert.ok(findGitWorkspaceEscapeInCommand("cd ~ && git status", context));
+    assert.ok(findGitWorkspaceEscapeInCommand("git -C ~ status", context));
+    assert.ok(findGitWorkspaceEscapeInCommand("GIT_DIR=~/.git git status", context));
+  });
+});

@@ -223,7 +223,7 @@ export async function readJsonObjectFileForUpdate(
  * 每个写入方都按「写前重读 → 只改自己的字段 → 原子替换」执行：
  * - update 拿到的是读取那一刻磁盘上的内容，只能改自己负责的字段；
  * - 临时文件 + rename 替换，写入中途失败不会留下半截文件；
- * - 不做 rename 重试，失败直接抛给调用方；
+ * - 使用默认短暂 rename 重试，避免 Windows 上 CLI/Desktop/杀毒并发读导致的瞬态 EPERM/EBUSY 失败；
  * - 已知限制：读取与替换之间不加锁，两个写入方并发时后替换的一方仍可能覆盖前一方刚写入的字段。
  */
 export async function updateJsonObjectFile(
@@ -231,5 +231,5 @@ export async function updateJsonObjectFile(
   update: (current: Record<string, unknown>) => Record<string, unknown>,
 ): Promise<void> {
   const next = update(await readJsonObjectFileForUpdate(filePath));
-  await atomicWritePrivateTextFile(filePath, `${JSON.stringify(next, null, 2)}\n`, []);
+  await atomicWritePrivateTextFile(filePath, `${JSON.stringify(next, null, 2)}\n`);
 }

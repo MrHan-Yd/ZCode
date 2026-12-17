@@ -26,6 +26,8 @@ export interface BashCommandRedirect {
 
 export interface BashCommandInvocation {
   readonly argv: string[];
+  /** 与 argv 对应的逐参数动态性标记（是否含变量/命令替换等），便于按参数精细校验。 */
+  readonly argvDynamic?: readonly boolean[];
   readonly commandText: string;
   readonly envAssignments: BashCommandEnvAssignment[];
   readonly hasAssignmentPrefix: boolean;
@@ -64,19 +66,21 @@ const bashAnalysisCache = new Map<string, BashCommandAnalysis>();
 function hasUnterminatedAnsiCQuoteTrailingBackslash(command: string): boolean {
   if (!command.endsWith("\\")) return false;
   const len = command.length;
-  const scanAnsiC = (start: number): "closed" | "hang" | "unterminated" => {
+  const scanAnsiC = (
+    start: number,
+  ): { status: "closed"; nextIndex: number } | { status: "hang" | "unterminated" } => {
     let index = start;
     while (index < len) {
       const ch = command[index];
       if (ch === "\\") {
-        if (index + 1 >= len) return "hang";
+        if (index + 1 >= len) return { status: "hang" };
         index += 2;
         continue;
       }
-      if (ch === "'") return "closed";
+      if (ch === "'") return { status: "closed", nextIndex: index + 1 };
       index += 1;
     }
-    return "unterminated";
+    return { status: "unterminated" };
   };
   let index = 0;
   let mode: "normal" | "single" | "double" = "normal";
@@ -97,11 +101,12 @@ function hasUnterminatedAnsiCQuoteTrailingBackslash(command: string): boolean {
         index += 1;
         continue;
       }
+      // unbash 4.0.1 在双引号内也会错误进入 readAnsiCQuoted，保留此预检并同步推进闭合游标。
       if (ch === "$" && command[index + 1] === "'") {
         const result = scanAnsiC(index + 2);
-        if (result === "hang") return true;
-        if (result === "unterminated") return false;
-        index += 2;
+        if (result.status === "hang") return true;
+        if (result.status !== "closed") return false;
+        index = result.nextIndex;
         continue;
       }
       index += 1;
@@ -119,9 +124,10 @@ function hasUnterminatedAnsiCQuoteTrailingBackslash(command: string): boolean {
     }
     if (ch === "$" && command[index + 1] === "'") {
       const result = scanAnsiC(index + 2);
-      if (result === "hang") return true;
-      if (result === "unterminated") return false;
-      index += 2;
+      if (result.status === "hang") return true;
+      if (result.status !== "closed") return false;
+      // 推进到闭合单引号之后，避免外层把闭合引号误判为新单引号起点而漏检后续 $'\。
+      index = result.nextIndex;
       continue;
     }
     index += 1;
@@ -269,12 +275,13 @@ function collectSimpleCommand(source: string, command: Command, context: Collect
   const redirects = [...context.statementRedirects, ...command.redirects];
   const words = [command.name, ...command.suffix].filter(isWord);
   const argv = words.map(wordValue);
+  const argvDynamic = words.map(wordHasDynamicParts);
   const envAssignments = command.prefix.map((assignment) => ({
     name: assignment.name,
     value: assignment.value ? wordValue(assignment.value) : undefined,
   }));
   const hasDynamicWords =
-    words.some(wordHasDynamicParts) ||
+    argvDynamic.some(Boolean) ||
     command.prefix.some(
       (assignment) => assignment.value !== undefined && wordHasDynamicParts(assignment.value),
     ) ||
@@ -286,6 +293,7 @@ function collectSimpleCommand(source: string, command: Command, context: Collect
   const name = command.name ? wordValue(command.name) : "";
   context.analysis.commands.push({
     argv,
+    argvDynamic,
     commandText: source.slice(command.pos, command.end),
     envAssignments,
     hasAssignmentPrefix: command.prefix.length > 0,

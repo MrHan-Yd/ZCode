@@ -1343,7 +1343,8 @@ export function AnimatedSidePanePanel({
                                   : []),
                               ]}
                               onOpenFile={(path) => {
-                                const label = path.split(/[\/]/).pop() || path;
+                                // 兼容 Windows 反斜杠与 POSIX 斜杠路径。
+                                const label = path.split(/[\\/]/).pop() || path;
                                 if (onOpenFileLink) {
                                   onOpenFileLink({ path, label });
                                 } else {

@@ -8,6 +8,14 @@ const SHARE_IMPORT_HOST = "share";
 const DEEP_LINK_ADDITIONAL_DATA_KEY = "deepLinkUrl";
 const OPEN_WORKSPACE_ADDITIONAL_DATA_KEY = "openWorkspacePath";
 const OPEN_WORKSPACE_ARG = "--open-workspace";
+/** 启动参数中后跟独立值 token 的已知选项，解析普通文件参数时必须跳过其紧随值。 */
+const VALUE_TAKING_CLI_FLAGS = new Set([
+  OPEN_WORKSPACE_ARG,
+  "--log-file",
+  "--config",
+  "--user-data-dir",
+  "--remote-debugging-port",
+]);
 const OPEN_ATTACHMENT_PATHS_ADDITIONAL_DATA_KEY = "openAttachmentPaths";
 /** 与打包登记清单一致的附件扩展名；Main 只转发这些类型，避免任意文件被关联打开。 */
 const ATTACHMENT_FILE_ASSOCIATION_EXTENSIONS = new Set([
@@ -295,9 +303,22 @@ export function extractOpenWorkspacePathFromArgs(args: readonly string[]): strin
  */
 export function extractOpenAttachmentPathsFromArgs(args: readonly string[]): string[] {
   const paths: string[] = [];
+  let afterDoubleDash = false;
   for (let index = 1; index < args.length; index += 1) {
     const arg = args[index];
-    if (!arg || arg.startsWith("-") || DEEP_LINK_RE.test(arg)) continue;
+    if (!arg) continue;
+    if (!afterDoubleDash && arg === "--") {
+      afterDoubleDash = true;
+      continue;
+    }
+    if (!afterDoubleDash && arg.startsWith("-")) {
+      // 跳过带参 CLI flag 的独立值（如 `--config /path/config.json`），避免把参数值误当附件打开。
+      if (!arg.includes("=") && VALUE_TAKING_CLI_FLAGS.has(arg)) {
+        index += 1;
+      }
+      continue;
+    }
+    if (DEEP_LINK_RE.test(arg)) continue;
     const path = trimArgValue(arg);
     if (
       (posix.isAbsolute(path) || win32.isAbsolute(path)) &&

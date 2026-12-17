@@ -5,7 +5,7 @@ import { buildForkedSessionTitle } from "../src/runtime/methods/fork-session-tit
 
 test("未闭合 ANSI-C 引号末尾反斜杠不会卡死命令解析", () => {
   const startedAt = Date.now();
-  for (const command of ["$'\\", "echo $'abc\\", "echo \"$'abc\\"]) {
+  for (const command of ["$'\\", "echo $'abc\\", "echo \"$'abc\\", "echo $'foo' $'\\"]) {
     const analysis = analyzeBashCommand(command);
     assert.equal(analysis.hasParseErrors, true, command);
     assert.equal(analysis.commands.length, 0, command);

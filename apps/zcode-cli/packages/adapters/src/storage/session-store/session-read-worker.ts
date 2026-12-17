@@ -123,11 +123,11 @@ parentPort.on("message", (request) => {
               "case when json_extract(data, '$.type') = 'text' then json_extract(data, '$.text') else null end as text, " +
               "json_extract(data, '$.ignored') as ignored, " +
               "json_extract(data, '$.synthetic') as synthetic " +
-              "from part where message_id in (" +
+              "from part where session_id = ? and message_id in (" +
               placeholders +
               ") order by message_id, sequence is null, sequence, time_created, id",
           )
-          .all(...messageIds);
+          .all(request.sessionID, ...messageIds);
       }
       parentPort.postMessage({
         id: request.id,

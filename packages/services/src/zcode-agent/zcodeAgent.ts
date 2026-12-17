@@ -795,10 +795,10 @@ export interface IZCodeAgentService {
   ): Promise<V4ConversationRowsRangeResult>;
   conversationRowsAroundV4?(
     params: ZCodeAgentConversationRowsAroundParams,
-  ): Promise<import("@zcode/shared/zcode-protocol-v4").V4ConversationRowsAroundResult>;
+  ): Promise<import("@zcode/shared/zcode-protocol-v4").V4ConversationRowsAroundResult | null>;
   conversationTurnDirectoryV4?(
     params: ZCodeAgentConversationTurnDirectoryParams,
-  ): Promise<import("@zcode/shared/zcode-protocol-v4").V4ConversationTurnDirectoryResult>;
+  ): Promise<import("@zcode/shared/zcode-protocol-v4").V4ConversationTurnDirectoryResult | null>;
   conversationPlansV4(
     params: ZCodeAgentConversationPlansParams,
   ): Promise<V4ConversationPlansResult>;

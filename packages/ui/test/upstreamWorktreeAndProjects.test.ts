@@ -155,3 +155,26 @@ test("移除项目同步清理 recentProjects 与上次会话记录", () => {
     ["D:/keep"],
   );
 });
+
+test("删除本地项目不会误删同路径远程会话记录（Workspace Identity 隔离）", () => {
+  const next = buildSettingsAfterProjectRemoval(
+    {
+      recentProjects: ["/workspace/app"],
+      lastWorkspaceSession: [
+        { kind: "local", workspacePath: "/workspace/app" },
+        {
+          kind: "remote",
+          workspacePath: "/workspace/app",
+          workspaceIdentity: "ssh://host-a/workspace/app",
+          target: { kind: "ssh", host: "host-a", username: "u", port: 22 } as never,
+          lastOpenedAt: 1,
+          lastConnectionStatus: "connected",
+        },
+      ],
+    },
+    [{ workspacePath: "/workspace/app" }],
+  );
+  assert.deepEqual(next?.recentProjects, []);
+  assert.equal(next?.lastWorkspaceSession?.length, 1);
+  assert.equal(next?.lastWorkspaceSession?.[0]?.kind, "remote");
+});

@@ -5421,33 +5421,45 @@ export function createZCodeAgentService(
       const trusted = readTrustedZCodeAgentV4Connection(params);
       if (!trusted) throw new Error("fault.conversation.rowsAroundConnectionUntrusted");
       const client = await getReadOnlyClient(params);
-      return client.request(
-        V4_METHODS.conversationRowsAround,
-        {
-          sessionId: params.sessionId,
-          clientMode: trusted.clientMode,
-          anchorRowId: params.anchorRowId,
-          ...(params.beforeLimit !== undefined ? { beforeLimit: params.beforeLimit } : {}),
-          ...(params.afterLimit !== undefined ? { afterLimit: params.afterLimit } : {}),
-        },
-        v4ConversationRowsAroundResultSchema,
-      );
+      try {
+        return await client.request(
+          V4_METHODS.conversationRowsAround,
+          {
+            sessionId: params.sessionId,
+            clientMode: trusted.clientMode,
+            anchorRowId: params.anchorRowId,
+            ...(params.beforeLimit !== undefined ? { beforeLimit: params.beforeLimit } : {}),
+            ...(params.afterLimit !== undefined ? { afterLimit: params.afterLimit } : {}),
+          },
+          v4ConversationRowsAroundResultSchema,
+        );
+      } catch (error) {
+        // 旧 CLI 未实现按锚点范围读取时返回 null，由上层走兼容回退，不阻断跳转。
+        if (isProtocolMethodNotFoundError(error)) return null;
+        throw error;
+      }
     },
 
     async conversationTurnDirectoryV4(params: ZCodeAgentConversationTurnDirectoryParams) {
       const trusted = readTrustedZCodeAgentV4Connection(params);
       if (!trusted) throw new Error("fault.conversation.turnDirectoryConnectionUntrusted");
       const client = await getReadOnlyClient(params);
-      return client.request(
-        V4_METHODS.conversationTurnDirectory,
-        {
-          sessionId: params.sessionId,
-          clientMode: trusted.clientMode,
-          ...(params.afterRowId !== undefined ? { afterRowId: params.afterRowId } : {}),
-          ...(params.limit !== undefined ? { limit: params.limit } : {}),
-        },
-        v4ConversationTurnDirectoryResultSchema,
-      );
+      try {
+        return await client.request(
+          V4_METHODS.conversationTurnDirectory,
+          {
+            sessionId: params.sessionId,
+            clientMode: trusted.clientMode,
+            ...(params.afterRowId !== undefined ? { afterRowId: params.afterRowId } : {}),
+            ...(params.limit !== undefined ? { limit: params.limit } : {}),
+          },
+          v4ConversationTurnDirectoryResultSchema,
+        );
+      } catch (error) {
+        // 旧 CLI 未实现轻量目录时返回 null，触发上层回退既有 rowsRange 全量补齐。
+        if (isProtocolMethodNotFoundError(error)) return null;
+        throw error;
+      }
     },
 
     // 只读计划目录沿现有 workspace attachment 透传，不建立新 runtime。

@@ -257,11 +257,14 @@ export function resolveConversationTurnNavigatorActiveUnitIndex({
   scrollOffsetPx,
   viewportHeightPx,
 }: ResolveConversationTurnNavigatorActiveUnitIndexOptions): number | undefined {
-  if (items.length === 0) {
+  // 服务端轻量目录中未加载条目的 unitIndex 为 -1，不得参与视口激活索引计算，
+  // 否则视口暂未命中已加载条目时会错误回退到 -1 并高亮第一项。
+  const loadedItems = items.filter((item) => item.unitIndex >= 0);
+  if (loadedItems.length === 0) {
     return undefined;
   }
 
-  const itemByUnitIndex = new Map(items.map((item) => [item.unitIndex, item]));
+  const itemByUnitIndex = new Map(loadedItems.map((item) => [item.unitIndex, item]));
   const viewportStart = resolveFiniteNonNegative(scrollOffsetPx);
   const viewportEnd = viewportStart + Math.max(1, resolveFiniteNonNegative(viewportHeightPx));
 
@@ -294,13 +297,13 @@ export function resolveConversationTurnNavigatorActiveUnitIndex({
     return rowEnd >= viewportStart && rowStart <= viewportEnd;
   })?.index;
   if (topVirtualIndex === undefined) {
-    return items[0]?.unitIndex;
+    return loadedItems[0]?.unitIndex;
   }
 
   return (
-    items.find((item) => item.unitIndex >= topVirtualIndex)?.unitIndex ??
-    items.findLast((item) => item.unitIndex <= topVirtualIndex)?.unitIndex ??
-    items[0]?.unitIndex
+    loadedItems.find((item) => item.unitIndex >= topVirtualIndex)?.unitIndex ??
+    loadedItems.findLast((item) => item.unitIndex <= topVirtualIndex)?.unitIndex ??
+    loadedItems[0]?.unitIndex
   );
 }
 

@@ -440,7 +440,11 @@ function buildRemoteOfficialPluginRuntimes() {
       ["--dir", join(rootDir, "apps/zcode-cli"), "--filter", plugin.packageName, "build"],
       {
         cwd: rootDir,
-        env: process.env,
+        // apps/zcode-cli 独立 workspace 不含根仓 @zcode/shared，pnpm 11 需关闭运行前依赖校验。
+        env: {
+          ...process.env,
+          PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN: "false",
+        },
       },
     );
     assertRemoteOfficialPluginRuntime(plugin);

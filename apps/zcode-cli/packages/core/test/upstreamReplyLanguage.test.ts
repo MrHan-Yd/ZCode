@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import type { ModelRequest } from "@zcode/contracts";
@@ -122,16 +124,33 @@ test("主线程声明回复语言，subagent 不读取也不注入", async () =>
   });
 });
 
-test("中文项目记忆目录 slug 保留中文，不再全部折叠为 project", () => {
-  const root = resolveProjectMemoryRoot({
-    cliStorageRoot: join("storage-root"),
-    workspacePath: join("projects", "中文项目"),
-  });
-  assert.ok(root.includes("中文项目-"));
-  assert.ok(!root.includes("project-"));
-  const ascii = resolveProjectMemoryRoot({
-    cliStorageRoot: join("storage-root"),
-    workspacePath: join("projects", "My Project"),
-  });
-  assert.ok(ascii.includes("my-project-"));
+test("中文项目记忆目录 slug 保留中文，并在旧版 project-<hash> 目录存在时保持升级兼容", () => {
+  const storageRoot = mkdtempSync(join(tmpdir(), "zcode-memory-root-"));
+  try {
+    const workspacePath = join(storageRoot, "projects", "中文项目");
+    const preferred = resolveProjectMemoryRoot({
+      cliStorageRoot: storageRoot,
+      workspacePath,
+    });
+    assert.ok(preferred.includes("中文项目-"));
+    assert.ok(!preferred.includes("project-"));
+
+    // 模拟 4.1.6 老版本已写入的 project-<hash>/memory 目录：升级后必须继续复用，不静默丢记忆。
+    const hash = preferred.match(/中文项目-([0-9a-f]{16})/)?.[1];
+    assert.ok(hash);
+    const legacyDir = join(storageRoot, "memories", "projects", `project-${hash}`, "memory");
+    mkdirSync(legacyDir, { recursive: true });
+    assert.equal(
+      resolveProjectMemoryRoot({ cliStorageRoot: storageRoot, workspacePath }),
+      legacyDir,
+    );
+
+    const ascii = resolveProjectMemoryRoot({
+      cliStorageRoot: storageRoot,
+      workspacePath: join(storageRoot, "projects", "My Project"),
+    });
+    assert.ok(ascii.includes("my-project-"));
+  } finally {
+    rmSync(storageRoot, { recursive: true, force: true });
+  }
 });

@@ -45,7 +45,10 @@ import {
 } from "@/v4/conversationLayout.js";
 import { type ConversationTurnRenderUnit } from "@/v4/conversationTurnRenderUnits.js";
 import { createConversationTurnRenderUnitsBuilder } from "@/v4/conversationTurnRenderUnitsCache.js";
-import { createConversationTurnQueryRowIdsBuilder } from "@/v4/conversationTurnNavigatorItemsCache.js";
+import {
+  createConversationTurnNavigatorItemsBuilder,
+  createConversationTurnQueryRowIdsBuilder,
+} from "@/v4/conversationTurnNavigatorItemsCache.js";
 import {
   resolveConversationTurnNavigatorActiveQueryRowId,
   resolveConversationTurnNavigatorHydrationRetryDelayMs,
@@ -474,16 +477,16 @@ function ConversationTimelineImpl({
   turnNavigatorQueryRowIdsRef.current = turnNavigatorQueryRowIds;
   // 服务端目录条目按当前已加载 renderUnits 映射 unitIndex；未加载的条目为 -1，
   // 点击时由 onLoadRowsAround 拉取锚点窗口，窗口到达后再解析实际 unitIndex。
+  // 已加载在当前窗口内的条目使用实时 renderUnits 的 assistantPreview / isRunning 覆盖，
+  // 避免流式输出完成或文本到达时目录悬停预览停留在旧快照。
+  const buildDirectoryLiveItems = useMemo(
+    () => createConversationTurnNavigatorItemsBuilder(),
+    [],
+  );
   const directoryNavigatorItems = useMemo<
     readonly ConversationTurnNavigatorItem[] | undefined
   >(() => {
     if (!turnDirectoryEntries) return undefined;
-    const rowToUnit = new Map<number, number>();
-    const turnToUnit = new Map<string, number>();
-    renderUnits.forEach((unit, index) => {
-      turnToUnit.set(unit.turnId, index);
-      for (const row of unit.renderRows) rowToUnit.set(row.rowId, index);
-    });
     const assistantEmptyPreview = intl.formatMessage({
       id: "chat.turnNavigator.emptyAssistant",
     });
@@ -493,19 +496,37 @@ function ConversationTimelineImpl({
     const userFallbackPreview = intl.formatMessage({
       id: "chat.turnNavigator.userFallback",
     });
-    return turnDirectoryEntries.map((entry) => ({
-      key: entry.key,
-      turnId: entry.turnId,
-      unitIndex: rowToUnit.get(entry.rowId) ?? turnToUnit.get(entry.turnId) ?? -1,
-      rowId: entry.rowId,
-      userPreview: entry.userPreview || userFallbackPreview,
-      assistantPreview:
-        entry.assistantPreview ??
-        (entry.isRunning ? assistantRunningPreview : assistantEmptyPreview),
-      assistantPreviewKind: entry.assistantPreviewKind,
-      isRunning: entry.isRunning,
-    }));
-  }, [intl, renderUnits, turnDirectoryEntries]);
+    const liveItemsByRowId = new Map<number, ConversationTurnNavigatorItem>();
+    for (const item of buildDirectoryLiveItems(renderUnits, {
+      assistantEmptyPreview,
+      assistantRunningPreview,
+      userFallbackPreview,
+    })) {
+      liveItemsByRowId.set(item.rowId, item);
+    }
+    const rowToUnit = new Map<number, number>();
+    const turnToUnit = new Map<string, number>();
+    renderUnits.forEach((unit, index) => {
+      turnToUnit.set(unit.turnId, index);
+      for (const row of unit.renderRows) rowToUnit.set(row.rowId, index);
+    });
+    return turnDirectoryEntries.map((entry) => {
+      const liveItem = liveItemsByRowId.get(entry.rowId);
+      if (liveItem) return liveItem;
+      return {
+        key: entry.key,
+        turnId: entry.turnId,
+        unitIndex: rowToUnit.get(entry.rowId) ?? turnToUnit.get(entry.turnId) ?? -1,
+        rowId: entry.rowId,
+        userPreview: entry.userPreview || userFallbackPreview,
+        assistantPreview:
+          entry.assistantPreview ??
+          (entry.isRunning ? assistantRunningPreview : assistantEmptyPreview),
+        assistantPreviewKind: entry.assistantPreviewKind,
+        isRunning: entry.isRunning,
+      };
+    });
+  }, [buildDirectoryLiveItems, intl, renderUnits, turnDirectoryEntries]);
   const centeredEmptyLayout = centerEmptyStateWithDock && renderUnits.length === 0;
   const responsiveCenteredEmptyLayout = centeredEmptyLayout && !compactEmptyStateWithDock;
   // 高频值经 ref 供稳定回调读取（不进依赖数组）。
@@ -1435,11 +1456,12 @@ function ConversationTimelineImpl({
         });
         return;
       }
-      if (!loadedTarget && target.unitIndex < 0) return;
+      const resolvedUnitIndex = loadedTarget?.unitIndex ?? target.unitIndex;
+      if (resolvedUnitIndex < 0) return;
 
       // product turn 是虚拟列表的最小挂载单元，steer query 是单元内锚点。目标未挂载时
       // 先无动画挂载所属 turn，再按用户 motion 偏好精确滚到 row，不能退回 turn 开头。
-      if (target.unitIndex === liveUnitIndex) {
+      if (resolvedUnitIndex === liveUnitIndex) {
         const liveTail = liveTailRef.current;
         if (liveTail) {
           element.scrollTop =
@@ -1448,7 +1470,7 @@ function ConversationTimelineImpl({
             element.getBoundingClientRect().top;
         }
       } else {
-        virtualizer.scrollToIndex(target.unitIndex, {
+        virtualizer.scrollToIndex(resolvedUnitIndex, {
           align: "start",
           behavior: "auto",
         });
@@ -1501,6 +1523,8 @@ function ConversationTimelineImpl({
 
   useEffect(
     () => () => {
+      // 切换会话时清除待跳转目标，防止旧会话在途跳转落到新会话同 rowId 上。
+      pendingQueryJumpRowIdRef.current = null;
       if (turnNavigatorJumpFrameRef.current !== null) {
         window.cancelAnimationFrame(turnNavigatorJumpFrameRef.current);
         turnNavigatorJumpFrameRef.current = null;

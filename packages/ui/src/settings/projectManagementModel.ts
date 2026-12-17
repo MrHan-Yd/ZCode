@@ -84,11 +84,12 @@ export function buildSettingsAfterProjectRemoval(
     (path) => !removedKeys.has(getWorkspaceKey(path)),
   );
   const lastWorkspaceSession = (settings.lastWorkspaceSession ?? []).filter((entry) => {
-    if (removedKeys.has(getWorkspaceKey(entry.workspacePath))) return false;
-    if (entry.kind === "remote") {
-      return !removedKeys.has(getWorkspaceKey(entry.workspacePath, entry.workspaceIdentity));
-    }
-    return true;
+    // 远程会话必须按 workspaceIdentity 隔离，不能在删除同路径本地项目时误删远程记录。
+    const entryKey =
+      entry.kind === "remote"
+        ? getWorkspaceKey(entry.workspacePath, entry.workspaceIdentity)
+        : getWorkspaceKey(entry.workspacePath);
+    return !removedKeys.has(entryKey);
   });
   return { recentProjects, lastWorkspaceSession };
 }

@@ -254,6 +254,7 @@ export class SqliteSessionStore
   private dwfJournalStore?: JournalStorePort;
   private transcriptReadWorker?: SessionReadWorker;
   private previewReadWorker?: SessionReadWorker;
+  private readWorkerFallbackLoggedLanes = new Set<"transcript" | "preview">();
 
   constructor(options: SqliteSessionStoreOptions = {}, startupToken?: symbol) {
     this.dbPath = options.dbPath ?? getDefaultSessionDbPath();
@@ -789,8 +790,15 @@ export class SqliteSessionStore
           ? (this.transcriptReadWorker ??= new SessionReadWorker(this.dbPath))
           : (this.previewReadWorker ??= new SessionReadWorker(this.dbPath));
       return (await worker.request(request as never)) as T;
-    } catch {
-      // worker_threads 不可用或只读连接失败时保留原同步读路径，不把性能优化变成功能故障。
+    } catch (error) {
+      // worker_threads 不可用或只读连接失败时保留原同步读路径，不把性能优化变成功能故障；
+      // 每个通道记录一次诊断日志，避免退化回主线程同步读却静默不可观测。
+      if (!this.readWorkerFallbackLoggedLanes.has(lane)) {
+        this.readWorkerFallbackLoggedLanes.add(lane);
+        process.stderr.write(
+          `[sqlite-session-store] read worker (${lane}) unavailable, falling back to sync read: ${error instanceof Error ? error.message : String(error)}\n`,
+        );
+      }
       return null;
     }
   }

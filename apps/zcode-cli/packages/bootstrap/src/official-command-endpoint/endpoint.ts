@@ -58,23 +58,40 @@ export function createOfficialCommandEndpoint(
       // UDS 放在只有当前用户可进的临时目录里；Windows 用随机名的命名管道。
       const dir =
         platform === "win32" ? undefined : await mkdtemp(join(tmpdir(), "zcode-official-"));
-      const address = dir
-        ? join(dir, "endpoint.sock")
-        : `\\\\.\\pipe\\zcode-official-${process.pid}-${randomBytes(8).toString("hex")}`;
-      const server = createServer((req, res) => {
-        void handle(req, res);
-      });
-      await new Promise<void>((resolve, reject) => {
-        server.once("error", reject);
-        server.listen(address, () => {
-          server.off("error", reject);
-          resolve();
+      try {
+        const address = dir
+          ? join(dir, "endpoint.sock")
+          : `\\\\.\\pipe\\zcode-official-${process.pid}-${randomBytes(8).toString("hex")}`;
+        const server = createServer((req, res) => {
+          void handle(req, res).catch((error: unknown) => {
+            options.logger?.warn("Official command endpoint handler error", {
+              error: error instanceof Error ? error.message : String(error),
+              event: "zcode_protocol.official_command_endpoint.handler_error",
+            });
+            if (!res.headersSent) {
+              reject(res, 502, "network", error instanceof Error ? error.message : String(error));
+            } else if (!res.destroyed) {
+              res.destroy();
+            }
+          });
         });
-      });
-      options.logger?.info("Official command endpoint listening", {
-        event: "zcode_protocol.official_command_endpoint.listening",
-      });
-      return { address, server, ...(dir ? { dir } : {}) };
+        await new Promise<void>((resolve, rejectListen) => {
+          server.once("error", rejectListen);
+          server.listen(address, () => {
+            server.off("error", rejectListen);
+            resolve();
+          });
+        });
+        options.logger?.info("Official command endpoint listening", {
+          event: "zcode_protocol.official_command_endpoint.listening",
+        });
+        return { address, server, ...(dir ? { dir } : {}) };
+      } catch (error) {
+        // 瞬时监听失败不能把 listening 永久锁死在 rejected promise，清理临时目录并允许后续重试。
+        listening = undefined;
+        if (dir) await rm(dir, { recursive: true, force: true }).catch(() => {});
+        throw error;
+      }
     })();
     return listening;
   };
@@ -85,7 +102,18 @@ export function createOfficialCommandEndpoint(
       reject(res, 403, "invalid", "unknown session token");
       return;
     }
-    const url = new URL(req.url ?? "/", "http://official-endpoint");
+    let url: URL;
+    try {
+      url = new URL(req.url ?? "/", "http://official-endpoint");
+    } catch {
+      reject(res, 400, "invalid", "malformed request url");
+      return;
+    }
+    // 拒绝 percent-encoded 点段/路径分隔符（%2e / %2f / %5c），防止绕过前缀白名单将鉴权头转发给非白名单上游路由。
+    if (/%(?:2e|2f|5c)/i.test(url.pathname)) {
+      reject(res, 403, "invalid", `encoded traversal segment is not allowed: ${url.pathname}`);
+      return;
+    }
     const route = OFFICIAL_COMMAND_ROUTES.find(
       ({ prefix }) => url.pathname === prefix || url.pathname.startsWith(`${prefix}/`),
     );
@@ -176,10 +204,24 @@ export function createOfficialCommandEndpoint(
     try {
       if (upstream.body) {
         for await (const chunk of upstream.body as unknown as AsyncIterable<Uint8Array>) {
-          if (!res.write(chunk)) await new Promise((resolve) => res.once("drain", resolve));
+          if (res.destroyed || res.writableEnded) break;
+          if (!res.write(chunk)) {
+            // 背压等待时必须同时监听 close/error，防止 CLI 断连后 drain 永不触发导致协程泄漏。
+            await new Promise<void>((resolve) => {
+              const finish = () => {
+                res.off("drain", finish);
+                res.off("close", finish);
+                res.off("error", finish);
+                resolve();
+              };
+              res.once("drain", finish);
+              res.once("close", finish);
+              res.once("error", finish);
+            });
+          }
         }
       }
-      res.end();
+      if (!res.destroyed && !res.writableEnded) res.end();
     } catch {
       // 上游中途断开：直接断开 CLI 的连接，让它看到不完整的响应，而不是一个正常结束的半截 body。
       res.destroy();

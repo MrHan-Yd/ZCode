@@ -94,7 +94,8 @@ function ConversationTurnNavigatorImpl({
     const firstByUnitIndex = new Map<number, number>();
     items.forEach((item, index) => {
       byRowId.set(item.rowId, index);
-      if (!firstByUnitIndex.has(item.unitIndex)) {
+      // 未加载条目的 unitIndex 为 -1，不纳入 unitIndex 映射表，避免高亮错误落到第一项。
+      if (item.unitIndex >= 0 && !firstByUnitIndex.has(item.unitIndex)) {
         firstByUnitIndex.set(item.unitIndex, index);
       }
     });
