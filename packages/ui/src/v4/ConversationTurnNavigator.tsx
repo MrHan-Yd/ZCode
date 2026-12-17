@@ -10,12 +10,13 @@ import { cn } from "@/components/lib/utils.js";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import {
-  buildConversationTurnNavigatorItems,
   resolveConversationTurnNavigatorActiveUnitIndex,
   resolveConversationTurnNavigatorBarVisualState,
   resolveConversationTurnNavigatorVisualFocusItemIndex,
+  type ConversationTurnNavigatorItem,
   type ConversationTurnNavigatorVirtualItem,
 } from "@/v4/conversationTurnNavigatorHelpers.js";
+import { createConversationTurnNavigatorItemsBuilder } from "@/v4/conversationTurnNavigatorItemsCache.js";
 import type { ConversationTurnRenderUnit } from "@/v4/conversationTurnRenderUnits.js";
 
 interface ConversationTurnNavigatorProps {
@@ -24,6 +25,8 @@ interface ConversationTurnNavigatorProps {
   viewportHeightPx: number;
   virtualItems: readonly ConversationTurnNavigatorVirtualItem[];
   activeQueryRowId?: number;
+  /** 服务端轻量目录派生的条目；提供时优先于 renderUnits 推导。 */
+  items?: readonly ConversationTurnNavigatorItem[];
   isHydratingDirectory?: boolean;
   onJumpToQuery: (target: { unitIndex: number; rowId: number }, behavior: ScrollBehavior) => void;
 }
@@ -51,15 +54,17 @@ function ConversationTurnNavigatorImpl({
   viewportHeightPx,
   virtualItems,
   activeQueryRowId,
+  items: externalItems,
   isHydratingDirectory = false,
   onJumpToQuery,
 }: ConversationTurnNavigatorProps) {
   const { intl } = useZCodeIntl();
   const prefersReducedMotion = usePrefersReducedMotion();
   const [interactionItemIndex, setInteractionItemIndex] = useState<number | undefined>(undefined);
-  const items = useMemo(
+  const buildItems = useMemo(() => createConversationTurnNavigatorItemsBuilder(), []);
+  const builtItems = useMemo(
     () =>
-      buildConversationTurnNavigatorItems(renderUnits, {
+      buildItems(renderUnits, {
         assistantEmptyPreview: intl.formatMessage({
           id: "chat.turnNavigator.emptyAssistant",
         }),
@@ -70,8 +75,9 @@ function ConversationTurnNavigatorImpl({
           id: "chat.turnNavigator.userFallback",
         }),
       }),
-    [intl, renderUnits],
+    [buildItems, intl, renderUnits],
   );
+  const items = externalItems ?? builtItems;
 
   const activeUnitIndex = useMemo(
     () =>

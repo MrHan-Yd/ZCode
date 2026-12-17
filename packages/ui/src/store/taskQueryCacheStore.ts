@@ -9,6 +9,9 @@ import { getTaskListRowActivity, mergeTaskListMembershipFields } from "@/v4/task
 import {
   buildTaskEntityKey,
   buildTaskWorkspaceKey,
+  trimTaskMetaCacheEntries,
+  trimTaskQueryCacheEntries,
+  trimTaskUnreadOverlayEntries,
   type CachedTaskListResult,
   type TaskListCacheDescriptor,
   type TaskEntityKey,
@@ -82,6 +85,22 @@ interface TaskQueryCacheState {
 }
 
 type CachedTaskListItem = ZCodeTaskListItem & { searchSnippets?: string[] };
+
+function collectReferencedTaskEntityKeys(
+  resultsByQueryKey: Record<TaskListCacheKey, CachedTaskListResult>,
+  overlays: Record<TaskEntityKey, number | null>,
+  extraKeys?: readonly TaskEntityKey[],
+): Set<TaskEntityKey> {
+  const referenced = new Set<TaskEntityKey>(extraKeys);
+  for (const result of Object.values(resultsByQueryKey)) {
+    for (const key of result.taskKeys) referenced.add(key);
+    if (result.unreadTaskKeys) {
+      for (const key of result.unreadTaskKeys) referenced.add(key);
+    }
+  }
+  for (const key of Object.keys(overlays)) referenced.add(key);
+  return referenced;
+}
 
 function buildCachedTaskListResult(params: {
   descriptor: TaskListCacheDescriptor;
@@ -459,15 +478,25 @@ export const useTaskQueryCacheStore = create<TaskQueryCacheState>()((set) => ({
         return state;
       }
 
-      return {
-        resultsByQueryKey: {
+      const nextResultsByQueryKey = trimTaskQueryCacheEntries(
+        {
           ...state.resultsByQueryKey,
           [queryKey]: buildCachedTaskListResult(resultParams),
         },
-        taskMetaByEntityKey: taskMetaChanged ? nextTaskMetaByEntityKey : state.taskMetaByEntityKey,
-        taskUnreadOverlayByEntityKey: taskUnreadOverlayChanged
-          ? nextTaskUnreadOverlayByEntityKey
-          : state.taskUnreadOverlayByEntityKey,
+        [queryKey],
+      );
+      const nextOverlays = taskUnreadOverlayChanged
+        ? nextTaskUnreadOverlayByEntityKey
+        : state.taskUnreadOverlayByEntityKey;
+      const baseMeta = taskMetaChanged ? nextTaskMetaByEntityKey : state.taskMetaByEntityKey;
+      const trimmedMeta = trimTaskMetaCacheEntries(
+        baseMeta,
+        collectReferencedTaskEntityKeys(nextResultsByQueryKey, nextOverlays, incomingTaskKeys),
+      );
+      return {
+        resultsByQueryKey: nextResultsByQueryKey,
+        taskMetaByEntityKey: trimmedMeta,
+        taskUnreadOverlayByEntityKey: nextOverlays,
       };
     }),
   setQueryResults: (entries) =>
@@ -590,12 +619,23 @@ export const useTaskQueryCacheStore = create<TaskQueryCacheState>()((set) => ({
         return state;
       }
 
+      const finalResults = resultsChanged
+        ? trimTaskQueryCacheEntries(
+            nextResultsByQueryKey,
+            entries.map((entry) => entry.queryKey),
+          )
+        : state.resultsByQueryKey;
+      const finalOverlays = taskUnreadOverlayChanged
+        ? nextTaskUnreadOverlayByEntityKey
+        : state.taskUnreadOverlayByEntityKey;
+      const baseMeta = taskMetaChanged ? nextTaskMetaByEntityKey : state.taskMetaByEntityKey;
       return {
-        resultsByQueryKey: resultsChanged ? nextResultsByQueryKey : state.resultsByQueryKey,
-        taskMetaByEntityKey: taskMetaChanged ? nextTaskMetaByEntityKey : state.taskMetaByEntityKey,
-        taskUnreadOverlayByEntityKey: taskUnreadOverlayChanged
-          ? nextTaskUnreadOverlayByEntityKey
-          : state.taskUnreadOverlayByEntityKey,
+        resultsByQueryKey: finalResults,
+        taskMetaByEntityKey: trimTaskMetaCacheEntries(
+          baseMeta,
+          collectReferencedTaskEntityKeys(finalResults, finalOverlays),
+        ),
+        taskUnreadOverlayByEntityKey: finalOverlays,
       };
     }),
   upsertTaskMeta: (task) =>
@@ -610,12 +650,20 @@ export const useTaskQueryCacheStore = create<TaskQueryCacheState>()((set) => ({
         : existingTask
           ? mergeTaskListMembershipFields(existingTask, mergedTask)
           : mergedTask;
+      const updatedMeta = {
+        ...state.taskMetaByEntityKey,
+        [entityKey]: nextTask,
+      };
       return {
         ...state,
-        taskMetaByEntityKey: {
-          ...state.taskMetaByEntityKey,
-          [entityKey]: nextTask,
-        },
+        taskMetaByEntityKey: trimTaskMetaCacheEntries(
+          updatedMeta,
+          collectReferencedTaskEntityKeys(
+            state.resultsByQueryKey,
+            state.taskUnreadOverlayByEntityKey,
+            [entityKey],
+          ),
+        ),
       };
     }),
   updateTaskMetaPreservingMembership: (task) =>
@@ -753,10 +801,13 @@ export const useTaskQueryCacheStore = create<TaskQueryCacheState>()((set) => ({
       const entityKey = buildTaskEntityKey(task);
       const existingTask = state.taskMetaByEntityKey[entityKey];
       return {
-        taskUnreadOverlayByEntityKey: {
-          ...state.taskUnreadOverlayByEntityKey,
-          [entityKey]: unreadAt ?? null,
-        },
+        taskUnreadOverlayByEntityKey: trimTaskUnreadOverlayEntries(
+          {
+            ...state.taskUnreadOverlayByEntityKey,
+            [entityKey]: unreadAt ?? null,
+          },
+          entityKey,
+        ),
         taskMetaByEntityKey: existingTask
           ? {
               ...state.taskMetaByEntityKey,
@@ -775,10 +826,13 @@ export const useTaskQueryCacheStore = create<TaskQueryCacheState>()((set) => ({
       // 服务端回包只确认 mutation 已持久化；旧 membership 请求仍可能稍后返回。
       // 把 overlay 更新成服务端值，直到 setQueryResult 观察到同值后再自动释放。
       return {
-        taskUnreadOverlayByEntityKey: {
-          ...state.taskUnreadOverlayByEntityKey,
-          [entityKey]: unreadAt ?? null,
-        },
+        taskUnreadOverlayByEntityKey: trimTaskUnreadOverlayEntries(
+          {
+            ...state.taskUnreadOverlayByEntityKey,
+            [entityKey]: unreadAt ?? null,
+          },
+          entityKey,
+        ),
         taskMetaByEntityKey: existingTask
           ? {
               ...state.taskMetaByEntityKey,
@@ -1016,5 +1070,6 @@ uiMemoryDiagnosticsRegistry.register("taskQueryCache", () => {
   return {
     queryKeys: Object.keys(state.resultsByQueryKey).length,
     taskMetas: Object.keys(state.taskMetaByEntityKey).length,
+    unreadOverlays: Object.keys(state.taskUnreadOverlayByEntityKey).length,
   };
 });

@@ -345,6 +345,9 @@ export const V4_METHODS = {
   conversationUnsubscribe: "v4/conversation/unsubscribe",
   // 行分页 query（rows/range）：只读、无状态、超时重发安全。
   conversationRowsRange: "v4/conversation/rowsRange",
+  // 有界按锚点正文范围与轻量问题目录；只读、无状态、超时重发安全。
+  conversationRowsAround: "v4/conversation/rowsAround",
+  conversationTurnDirectory: "v4/conversation/turnDirectory",
   // 当前有效分支的终态 ExitPlanMode 目录；只读、无状态、超时重发安全。
   conversationPlans: "v4/conversation/plans",
   conversationFileChanges: "v4/conversation/fileChanges",
@@ -542,6 +545,72 @@ export const v4ConversationRowsRangeResultSchema = z.object({
   hasMore: z.boolean(),
 });
 export type V4ConversationRowsRangeResult = z.infer<typeof v4ConversationRowsRangeResultSchema>;
+
+// ── 有界按锚点正文范围与轻量问题目录 ──
+export const v4ConversationRowsAroundParamsSchema = z
+  .object({
+    sessionId: z.string().min(1),
+    clientMode: z.enum(["desktop-continuous", "web-remote-replayable"]).optional(),
+    anchorRowId: z.number().int().nonnegative(),
+    beforeLimit: z.number().int().min(1).max(PROTOCOL_V4_LIMITS.rowsRangeMaxLimit).optional(),
+    afterLimit: z.number().int().min(1).max(PROTOCOL_V4_LIMITS.rowsRangeMaxLimit).optional(),
+  })
+  .strict();
+export type V4ConversationRowsAroundParams = z.infer<typeof v4ConversationRowsAroundParamsSchema>;
+
+export const v4ConversationRowsAroundResultSchema = z
+  .object({
+    rows: z.array(conversationRowSchema),
+    atSeq: z.number(),
+    atRevision: z.number().int().nonnegative(),
+    atLogEpoch: z.string(),
+    hasOlder: z.boolean(),
+    hasNewer: z.boolean(),
+    totalCount: z.number().int().nonnegative(),
+  })
+  .strict();
+export type V4ConversationRowsAroundResult = z.infer<typeof v4ConversationRowsAroundResultSchema>;
+
+export const v4ConversationTurnDirectoryEntrySchema = z
+  .object({
+    key: z.string(),
+    turnId: z.string(),
+    rowId: z.number().int().nonnegative(),
+    userPreview: z.string(),
+    assistantPreview: z.string().nullable(),
+    assistantPreviewKind: z.enum(["text", "running", "empty"]),
+    isRunning: z.boolean(),
+  })
+  .strict();
+export type V4ConversationTurnDirectoryEntry = z.infer<
+  typeof v4ConversationTurnDirectoryEntrySchema
+>;
+
+export const v4ConversationTurnDirectoryParamsSchema = z
+  .object({
+    sessionId: z.string().min(1),
+    clientMode: z.enum(["desktop-continuous", "web-remote-replayable"]).optional(),
+    afterRowId: z.number().int().nonnegative().optional(),
+    limit: z.number().int().min(1).max(500).optional(),
+  })
+  .strict();
+export type V4ConversationTurnDirectoryParams = z.infer<
+  typeof v4ConversationTurnDirectoryParamsSchema
+>;
+
+export const v4ConversationTurnDirectoryResultSchema = z
+  .object({
+    entries: z.array(v4ConversationTurnDirectoryEntrySchema),
+    totalCount: z.number().int().nonnegative(),
+    nextCursor: z.string().nullable(),
+    atSeq: z.number(),
+    atRevision: z.number().int().nonnegative(),
+    atLogEpoch: z.string(),
+  })
+  .strict();
+export type V4ConversationTurnDirectoryResult = z.infer<
+  typeof v4ConversationTurnDirectoryResultSchema
+>;
 
 // ── conversation plans directory ──
 // 目录来自 CLI 完整有效 projection，不能用 renderer 的有界 tail window 推导。

@@ -25,7 +25,9 @@ import type {
   TopicFrameDeliveryKind,
   ToolCallRow,
   V4ConversationPlansResult,
+  V4ConversationRowsAroundResult,
   V4ConversationRowsRangeResult,
+  V4ConversationTurnDirectoryResult,
 } from "@zcode/shared/zcode-protocol-v4";
 import {
   DELIVERY_PROFILES,
@@ -50,6 +52,7 @@ import {
   type SessionUsageSeed,
 } from "./product-projection.js";
 import type { TopicFrameReservation } from "./topic-frame-reservation.js";
+import { buildConversationTurnDirectoryEntries } from "./turn-directory.js";
 
 interface LogEntry {
   seq: number;
@@ -561,6 +564,74 @@ export class ConversationTopicPublisher {
       atRevision: snapshot.revision,
       atLogEpoch: this.logEpoch,
       hasMore: eligible.length > rows.length,
+    };
+  }
+
+  getRowsAround(
+    params: { anchorRowId: number; beforeLimit?: number; afterLimit?: number },
+    deliveryProfile: DeliveryProfileName = "replayable",
+  ): V4ConversationRowsAroundResult {
+    const snapshot = this.projection.getSnapshot();
+    const visibleRows = filterConversationRowsForProfile(
+      snapshot.rows.window,
+      DELIVERY_PROFILES[deliveryProfile],
+    );
+    const index = visibleRows.findIndex((row) => row.rowId === params.anchorRowId);
+    if (index < 0) {
+      return {
+        rows: [],
+        atSeq: snapshot.seq,
+        atRevision: snapshot.revision,
+        atLogEpoch: this.logEpoch,
+        hasOlder: false,
+        hasNewer: false,
+        totalCount: visibleRows.length,
+      };
+    }
+    const beforeLimit = Math.max(
+      0,
+      Math.min(params.beforeLimit ?? 80, PROTOCOL_V4_LIMITS.rowsRangeMaxLimit),
+    );
+    const afterLimit = Math.max(
+      0,
+      Math.min(params.afterLimit ?? 80, PROTOCOL_V4_LIMITS.rowsRangeMaxLimit),
+    );
+    const start = Math.max(0, index - beforeLimit);
+    const end = Math.min(visibleRows.length, index + 1 + afterLimit);
+    return {
+      rows: visibleRows.slice(start, end),
+      atSeq: snapshot.seq,
+      atRevision: snapshot.revision,
+      atLogEpoch: this.logEpoch,
+      hasOlder: start > 0,
+      hasNewer: end < visibleRows.length,
+      totalCount: visibleRows.length,
+    };
+  }
+
+  getTurnDirectory(
+    params: { afterRowId?: number; limit?: number },
+    deliveryProfile: DeliveryProfileName = "replayable",
+  ): V4ConversationTurnDirectoryResult {
+    const snapshot = this.projection.getSnapshot();
+    const visibleRows = filterConversationRowsForProfile(
+      snapshot.rows.window,
+      DELIVERY_PROFILES[deliveryProfile],
+    );
+    const all = buildConversationTurnDirectoryEntries(visibleRows, snapshot.control.phase);
+    const eligible =
+      params.afterRowId === undefined
+        ? all
+        : all.filter((entry) => entry.rowId > (params.afterRowId as number));
+    const limit = Math.max(1, Math.min(params.limit ?? 500, 500));
+    const entries = eligible.slice(0, limit);
+    return {
+      entries,
+      totalCount: all.length,
+      nextCursor: eligible.length > entries.length ? String(entries.at(-1)?.rowId ?? "") : null,
+      atSeq: snapshot.seq,
+      atRevision: snapshot.revision,
+      atLogEpoch: this.logEpoch,
     };
   }
 

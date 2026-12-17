@@ -133,6 +133,22 @@ export class ReplaceableConversationTransport implements ConversationTransport {
     return this.current.rowsRange(params);
   }
 
+  rowsAround(
+    params: Parameters<NonNullable<ConversationTransport["rowsAround"]>>[0],
+  ): ReturnType<NonNullable<ConversationTransport["rowsAround"]>> {
+    return this.current.rowsAround
+      ? this.current.rowsAround(params)
+      : Promise.resolve(null);
+  }
+
+  turnDirectory(
+    params: Parameters<NonNullable<ConversationTransport["turnDirectory"]>>[0],
+  ): ReturnType<NonNullable<ConversationTransport["turnDirectory"]>> {
+    return this.current.turnDirectory
+      ? this.current.turnDirectory(params)
+      : Promise.resolve(null);
+  }
+
   plans(
     params: Parameters<ConversationTransport["plans"]>[0],
   ): ReturnType<ConversationTransport["plans"]> {

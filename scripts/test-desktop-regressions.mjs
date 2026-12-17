@@ -12,6 +12,14 @@ const groups = [
         path: "apps/zcode-cli/packages/adapters/test/sessionPerformance.test.ts",
         suite: "performance",
       },
+      {
+        path: "apps/zcode-cli/packages/adapters/test/upstreamSessionReadWorker.test.ts",
+        suite: "performance",
+      },
+      {
+        path: "apps/zcode-cli/packages/adapters/test/upstreamMessageOrderParity.test.ts",
+        suite: "performance",
+      },
     ],
   },
   {
@@ -26,6 +34,14 @@ const groups = [
         suite: "performance",
       },
       {
+        path: "apps/zcode-cli/packages/bootstrap/test/upstreamTransportReadLane.test.ts",
+        suite: "performance",
+      },
+      {
+        path: "apps/zcode-cli/packages/bootstrap/test/upstreamTurnDirectoryAndGatewayBounds.test.ts",
+        suite: "performance",
+      },
+      {
         path: "apps/zcode-cli/packages/bootstrap/test/gitCommitMessageGeneration.test.ts",
         suite: "git",
       },
@@ -37,6 +53,7 @@ const groups = [
       { path: "packages/services/test/gitCommitGraphFilters.test.ts", suite: "git" },
       { path: "packages/services/test/gitCommitGraphSafety.test.ts", suite: "git" },
       { path: "packages/services/test/gitPathspecCommandLineLimit.test.ts", suite: "git" },
+      { path: "packages/services/test/zcodeProtocolObservationTimeout.test.ts", suite: "performance" },
     ],
   },
   {
@@ -47,6 +64,13 @@ const groups = [
       { path: "packages/ui/test/sessionPerformanceStats.test.ts", suite: "performance" },
       { path: "packages/ui/test/subagentSpeeds.test.ts", suite: "performance" },
       { path: "packages/ui/test/sessionPerformanceStats.browser.test.ts", suite: "performance" },
+      { path: "packages/ui/test/sessionInitialFrameDeadline.test.ts", suite: "performance" },
+      { path: "packages/ui/test/conversationShareTurnDirectory.test.ts", suite: "performance" },
+      { path: "packages/ui/test/conversationTurnDirectoryStore.test.ts", suite: "performance" },
+      { path: "packages/ui/test/taskQueryCacheBounds.test.ts", suite: "performance" },
+      { path: "packages/ui/test/toolLayoutStateBounds.test.ts", suite: "performance" },
+      { path: "packages/ui/test/workflowCardOpenStateBounds.test.ts", suite: "performance" },
+      { path: "packages/ui/test/sessionOpenArmsTelemetry.test.ts", suite: "performance" },
       { path: "packages/ui/test/contextUsageSubagents.browser.test.ts", suite: "context" },
       { path: "packages/ui/test/composerModelSelectionPort.test.ts", suite: "git" },
       { path: "packages/ui/test/gitCommitMessageModel.browser.test.ts", suite: "git" },

@@ -218,42 +218,75 @@ export async function removePart(
   );
 }
 
-export async function messages(
-  db: DatabaseSync,
-  input: { sessionID: SessionId },
-): Promise<MessageWithParts[]> {
-  const messageRows = db
-    .prepare(
-      `
-      select * from message
-      where session_id = ?
-      order by sequence is null, sequence, time_created, rowid
-      `,
-    )
-    .all(input.sessionID) as unknown as MessageRow[];
+type OrderedMessageRow = MessageRow & { __rowid?: number };
 
-  const partRows = db
-    .prepare(
-      `
-      select * from part
-      where session_id = ?
-      order by message_id, sequence is null, sequence, time_created, id
-      `,
-    )
-    .all(input.sessionID) as unknown as PartRow[];
+function compareStrings(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function compareMessageRows(a: OrderedMessageRow, b: OrderedMessageRow): number {
+  const aNull = a.sequence === null ? 1 : 0;
+  const bNull = b.sequence === null ? 1 : 0;
+  if (aNull !== bNull) return aNull - bNull;
+  if (a.sequence !== null && b.sequence !== null && a.sequence !== b.sequence) {
+    return a.sequence - b.sequence;
+  }
+  if (a.time_created !== b.time_created) return a.time_created - b.time_created;
+  if (typeof a.__rowid === "number" && typeof b.__rowid === "number" && a.__rowid !== b.__rowid) {
+    return a.__rowid - b.__rowid;
+  }
+  return compareStrings(String(a.id), String(b.id));
+}
+
+function comparePartRows(a: PartRow, b: PartRow): number {
+  const aNull = a.sequence === null ? 1 : 0;
+  const bNull = b.sequence === null ? 1 : 0;
+  if (aNull !== bNull) return aNull - bNull;
+  if (a.sequence !== null && b.sequence !== null && a.sequence !== b.sequence) {
+    return a.sequence - b.sequence;
+  }
+  if (a.time_created !== b.time_created) return a.time_created - b.time_created;
+  return compareStrings(String(a.id), String(b.id));
+}
+
+/** 将原始 message/part 行解码为有序消息；sync 与只读 worker 共用同一解码与全序口径。 */
+export function messagesFromRows(
+  messageRows: readonly MessageRow[],
+  partRows: readonly PartRow[],
+): MessageWithParts[] {
   const partsByMessage = new Map<string, MessagePart[]>();
-
-  for (const row of partRows) {
+  const orderedPartRows = [...partRows].sort((a, b) => {
+    const byMessage = compareStrings(String(a.message_id), String(b.message_id));
+    return byMessage !== 0 ? byMessage : comparePartRows(a, b);
+  });
+  for (const row of orderedPartRows) {
     const part = decodePartRow(row);
     const list = partsByMessage.get(row.message_id) ?? [];
     list.push(part);
     partsByMessage.set(row.message_id, list);
   }
-
-  return messageRows.map((row) => ({
+  const orderedMessageRows = [...messageRows].sort((a, b) =>
+    compareMessageRows(a as OrderedMessageRow, b as OrderedMessageRow),
+  );
+  return orderedMessageRows.map((row) => ({
     info: decodeMessageRow(row),
     parts: partsByMessage.get(row.id) ?? [],
   }));
+}
+
+export async function messages(
+  db: DatabaseSync,
+  input: { sessionID: SessionId },
+): Promise<MessageWithParts[]> {
+  // 不在 SQLite 内做 temp B-tree 排序：按索引扫描后在 JS 用同一全序比较器排序，
+  // 同时保留 NULL sequence 排最后与 rowid 平局语义（不新增 schema/索引写入成本）。
+  const messageRows = db
+    .prepare("select rowid as __rowid, * from message where session_id = ?")
+    .all(input.sessionID) as unknown as MessageRow[];
+  const partRows = db
+    .prepare("select * from part where session_id = ?")
+    .all(input.sessionID) as unknown as PartRow[];
+  return messagesFromRows(messageRows, partRows);
 }
 
 /**
@@ -270,7 +303,7 @@ export async function tailMessages(
   const messageRows = db
     .prepare(
       `
-      select * from message
+      select rowid as __rowid, * from message
       where session_id = ?
       order by sequence is null desc, sequence desc, time_created desc, rowid desc
       limit ?
@@ -285,24 +318,11 @@ export async function tailMessages(
     .prepare(
       `
       select * from part
-      where message_id in (${placeholders})
-      order by message_id, sequence is null, sequence, time_created, id
+      where session_id = ? and message_id in (${placeholders})
       `,
     )
-    .all(...messageIds) as unknown as PartRow[];
-
-  const partsByMessage = new Map<string, MessagePart[]>();
-  for (const row of partRows) {
-    const part = decodePartRow(row);
-    const list = partsByMessage.get(row.message_id) ?? [];
-    list.push(part);
-    partsByMessage.set(row.message_id, list);
-  }
-
-  return messageRows.reverse().map((row) => ({
-    info: decodeMessageRow(row),
-    parts: partsByMessage.get(row.id) ?? [],
-  }));
+    .all(input.sessionID, ...messageIds) as unknown as PartRow[];
+  return messagesFromRows(messageRows, partRows);
 }
 
 /**

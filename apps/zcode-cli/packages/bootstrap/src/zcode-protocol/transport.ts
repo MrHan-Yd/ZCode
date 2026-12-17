@@ -7,6 +7,7 @@ import type {
   ZCodeProtocolResponse,
 } from "@zcode/shared";
 import { zcodeProtocolMessageSchema, zcodeProtocolMethods } from "@zcode/shared";
+import { V4_METHODS } from "@zcode/shared/zcode-protocol-v4";
 import type { Logger } from "@zcode/contracts";
 
 type ZCodeProtocolOutgoingMessage =
@@ -20,6 +21,8 @@ type ZCodeProtocolMessageHandler = (
 ) => Promise<ZCodeProtocolOutgoingMessage | undefined>;
 
 const PROTOCOL_EOF_DRAIN_MS = 100;
+const MAX_CONCURRENT_TAIL_PREVIEWS = 1;
+const MAX_QUEUED_TAIL_PREVIEWS = 4;
 
 interface ZCodeProtocolNdjsonConnectionOptions {
   signal?: AbortSignal;
@@ -49,6 +52,8 @@ export class ZCodeProtocolNdjsonConnection {
   private transportCloseNotified = false;
   private draining = false;
   private drainTimer?: ReturnType<typeof setTimeout>;
+  private previewInFlight = 0;
+  private readonly previewQueue: Array<() => void> = [];
 
   constructor(private readonly options: ZCodeProtocolNdjsonConnectionOptions) {
     this.closedPromise = new Promise((resolve, reject) => {
@@ -130,6 +135,7 @@ export class ZCodeProtocolNdjsonConnection {
   private finish(): void {
     if (this.terminal) return;
     this.terminal = true;
+    this.previewQueue.length = 0;
     this.detachInput();
     this.options.clearPostResponseMessages?.();
     this.resolveClosed();
@@ -138,6 +144,7 @@ export class ZCodeProtocolNdjsonConnection {
   private fail(error: Error): void {
     if (this.terminal) return;
     this.terminal = true;
+    this.previewQueue.length = 0;
     this.notifyTransportClosed(error);
     this.detachInput();
     this.options.clearPostResponseMessages?.();
@@ -166,6 +173,10 @@ export class ZCodeProtocolNdjsonConnection {
       void this.handleMessage(message).catch((error: unknown) => {
         this.fail(error instanceof Error ? error : new Error(String(error)));
       });
+      return;
+    }
+    if (this.isTailPreviewRequest(message)) {
+      this.dispatchTailPreview(message);
       return;
     }
     if (this.shouldBypassProcessingQueue(message)) {
@@ -221,9 +232,46 @@ export class ZCodeProtocolNdjsonConnection {
     return parsed.data;
   }
 
+  private isTailPreviewRequest(message: ZCodeProtocolMessage): boolean {
+    return (
+      "id" in message &&
+      "method" in message &&
+      message.method === V4_METHODS.conversationTailPreview
+    );
+  }
+
+  private dispatchTailPreview(message: ZCodeProtocolMessage): void {
+    if (!this.isTailPreviewRequest(message) || !("id" in message)) return;
+    const queuedStart = this.lastQueuedMessageStarted;
+    const start = (): void => {
+      if (this.terminal) return;
+      this.previewInFlight += 1;
+      void queuedStart
+        .then(() => this.handleMessage(message))
+        .catch((error: unknown) => {
+          this.fail(error instanceof Error ? error : new Error(String(error)));
+        })
+        .finally(() => {
+          this.previewInFlight -= 1;
+          const next = this.previewQueue.shift();
+          if (next) next();
+        });
+    };
+    if (this.previewInFlight < MAX_CONCURRENT_TAIL_PREVIEWS) {
+      start();
+      return;
+    }
+    if (this.previewQueue.length < MAX_QUEUED_TAIL_PREVIEWS) {
+      this.previewQueue.push(start);
+      return;
+    }
+    this.sendError(String(message.id), -32000, "tailPreview busy");
+  }
+
   private shouldBypassProcessingQueue(message: ZCodeProtocolMessage): boolean {
     // 模型任务占住串行队列时，停止/取消请求必须仍能进入 server，
-    // 才能把底层 AbortSignal 传给真实模型请求。控制面只旁路当前执行，普通请求仍保持串行。
+    // 才能把底层 AbortSignal 传给真实模型请求。普通预览有独立的有界并发队列，
+    // 不能让连续重试把只读请求无限堆在连接上。
     return (
       "id" in message &&
       "method" in message &&

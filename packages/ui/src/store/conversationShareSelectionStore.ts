@@ -90,6 +90,27 @@ const EMPTY_DRAFT: ConversationShareSelectionDraft = Object.freeze({
   accessMode: DEFAULT_CONVERSATION_SHARE_ACCESS_MODE,
 });
 
+/** 关闭分享后只保留最近少量 session 的重试 attempt/可见 dock 记录，避免跨会话累积。 */
+const MAX_CONVERSATION_SHARE_DOCK_STATES = 64;
+
+function trimShareDockStates(
+  dockStates: Record<string, ConversationShareDockState>,
+): Record<string, ConversationShareDockState> {
+  const keys = Object.keys(dockStates);
+  if (keys.length <= MAX_CONVERSATION_SHARE_DOCK_STATES) return dockStates;
+  const next = { ...dockStates };
+  for (const key of keys) {
+    if (Object.keys(next).length <= MAX_CONVERSATION_SHARE_DOCK_STATES) break;
+    if (next[key]?.publishing) continue;
+    delete next[key];
+  }
+  for (const key of keys) {
+    if (Object.keys(next).length <= MAX_CONVERSATION_SHARE_DOCK_STATES) break;
+    delete next[key];
+  }
+  return next;
+}
+
 export const DEFAULT_CONVERSATION_SHARE_DOCK_STATE: ConversationShareDockState = Object.freeze({
   disclosureAccepted: false,
   publishing: false,
@@ -375,22 +396,24 @@ export const useConversationShareSelectionStore = create<ConversationShareSelect
         } else {
           delete dockStates[taskId];
         }
+        const drafts = { ...state.drafts };
+        delete drafts[taskId];
         return {
-          drafts: { ...state.drafts, [taskId]: EMPTY_DRAFT },
+          drafts,
           // SessionPane 复用实例时，分享成功态不能留在组件本地，
           // 切到其它 session 后会继续被渲染；结束分享必须只清理当前 session 的 dock key。
-          dockStates,
+          dockStates: trimShareDockStates(dockStates),
         };
       }),
     updateDockState: (taskId, patch) =>
       set((state) => ({
-        dockStates: {
+        dockStates: trimShareDockStates({
           ...state.dockStates,
           [taskId]: {
             ...getConversationShareDockState(state, taskId),
             ...patch,
           },
-        },
+        }),
       })),
     resetForTests: () =>
       set({

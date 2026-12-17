@@ -22,6 +22,10 @@ import type {
   V4ConversationTailPreviewResult,
   V4ConversationRowsRangeParams,
   V4ConversationRowsRangeResult,
+  V4ConversationRowsAroundParams,
+  V4ConversationRowsAroundResult,
+  V4ConversationTurnDirectoryParams,
+  V4ConversationTurnDirectoryResult,
   V4ConversationWorkflowRunArtifactDataParams,
   V4ConversationWorkflowRunArtifactDataResult,
   V4ConversationWorkflowRunArtifactReadParams,
@@ -64,6 +68,14 @@ export interface ConversationTransport {
   queryCommands(params: CommandsQueryParams): Promise<CommandsQueryResult>;
   /** v4/conversation/rowsRange（loadOlder）：按游标向上取一窗历史行。 */
   rowsRange(params: V4ConversationRowsRangeParams): Promise<V4ConversationRowsRangeResult>;
+  /** 按锚点读取有界正文范围；旧端不支持时返回 null（调用方回退旧全量路径）。 */
+  rowsAround?(
+    params: V4ConversationRowsAroundParams,
+  ): Promise<V4ConversationRowsAroundResult | null>;
+  /** 轻量问题目录分页；旧端不支持时返回 null（调用方回退旧 renderUnits 目录）。 */
+  turnDirectory?(
+    params: V4ConversationTurnDirectoryParams,
+  ): Promise<V4ConversationTurnDirectoryResult | null>;
   /** v4/conversation/plans：当前有效分支里的全部终态计划。 */
   plans(params: V4ConversationPlansParams): Promise<V4ConversationPlansResult>;
   /** v4/conversation/workflowRunEvents：workflow run 的事件日志分页（cursor = journal sequence）。 */

@@ -37,7 +37,10 @@ import {
   browserSessionContextKindSchema,
 } from "../browser-use/backend.js";
 import { browserCommandResultSchema } from "../browser-use/result.js";
-import { integratedTerminalShellSelectionSchema, replyLanguageSchema } from "../validationAppSettings.js";
+import {
+  integratedTerminalShellSelectionSchema,
+  replyLanguageSchema,
+} from "../validationAppSettings.js";
 import { zcodeTaskModeSchema } from "../zcode-task-mode-schema.js";
 import {
   OFFICIAL_AUTH_CONSUMER_KINDS,
@@ -852,7 +855,14 @@ export const zcodeProviderAccountAccessSchema = z
   .object({
     type: z.literal("zhipu-account"),
     accountType: z.enum(["zai", "bigmodel"]),
-    mode: z.enum(["start-plan", "individual-coding-plan", "team-coding-plan", "off-peak"]),
+    // highspeed 与 off-peak 同属 Coding Plan 派生类别；值需与 provider-data-schema 保持一致。
+    mode: z.enum([
+      "start-plan",
+      "individual-coding-plan",
+      "team-coding-plan",
+      "off-peak",
+      "highspeed",
+    ]),
     entitled: z.boolean(),
   })
   .strict();

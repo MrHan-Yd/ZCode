@@ -173,7 +173,7 @@ import {
   resolveConversationShareSelectionPanelVisible,
 } from "@/v4/conversationShareModePolicy.js";
 import { createConversationTurnRenderUnitsBuilder } from "@/v4/conversationTurnRenderUnitsCache.js";
-import { buildConversationTurnNavigatorItems } from "@/v4/conversationTurnNavigatorHelpers.js";
+import { buildConversationShareTurnDirectory } from "@/v4/conversationTurnNavigatorHelpers.js";
 import { SessionPluginReferenceIconBoundary } from "@/v4/SessionPluginReferenceIconProvider.js";
 import {
   buildConversationStatusPanelModel,
@@ -655,24 +655,15 @@ export function SessionPane({
   // 每个调用点各持一份增量缓存槽：本处用空 options，与 ConversationTimeline 的实时 nowMs
   // 互不覆写基线（见 createConversationTurnRenderUnitsBuilder 的注释）。
   const buildShareRenderUnits = useMemo(() => createConversationTurnRenderUnitsBuilder(), []);
-  const shareRenderUnits = useMemo(
-    () => buildShareRenderUnits(snapshot?.rows.window ?? []),
-    [buildShareRenderUnits, snapshot?.rows.window],
-  );
-  const shareItems = useMemo(
+  const { items: shareItems } = useMemo(
     () =>
-      buildConversationTurnNavigatorItems(shareRenderUnits, {
-        assistantEmptyPreview: intl.formatMessage({
-          id: "chat.turnNavigator.emptyAssistant",
-        }),
-        assistantRunningPreview: intl.formatMessage({
-          id: "chat.turnNavigator.runningAssistant",
-        }),
-        userFallbackPreview: intl.formatMessage({
-          id: "chat.turnNavigator.userFallback",
-        }),
+      buildConversationShareTurnDirectory({
+        active: shareActive,
+        rows: snapshot?.rows.window ?? [],
+        buildRenderUnits: buildShareRenderUnits,
+        formatMessage: (id) => intl.formatMessage({ id }),
       }),
-    [intl, shareRenderUnits],
+    [buildShareRenderUnits, intl, shareActive, snapshot?.rows.window],
   );
   const eligibleShareItems = useMemo(
     () => shareItems.filter((item) => !item.isRunning),
@@ -4072,6 +4063,23 @@ export function SessionPane({
         });
   }, [lease, snapshot?.logEpoch]);
 
+  const handleLoadTurnDirectory = useCallback(() => {
+    return lease
+      ? lease.store.loadTurnDirectory()
+      : Promise.resolve("stale" as const);
+  }, [lease]);
+
+  const handleLoadRowsAround = useCallback(
+    (anchorRowId: number) => {
+      return lease ? lease.store.loadRowsAround(anchorRowId) : Promise.resolve(false);
+    },
+    [lease],
+  );
+
+  const handleReturnToTail = useCallback(() => {
+    lease?.store.returnToTail();
+  }, [lease]);
+
   useEffect(() => {
     if (!shareActive || !sessionId || !hasOlderRows(snapshot)) return;
     const key = `${sessionId}:${snapshot?.logEpoch ?? "unknown"}`;
@@ -5204,6 +5212,12 @@ export function SessionPane({
               loadingOlder={timelineSnapshot ? state.loadingOlder : false}
               onLoadOlder={handleLoadOlder}
               onLoadAllOlder={handleLoadAllOlder}
+              turnDirectoryEntries={state.turnDirectoryEntries}
+              turnDirectoryLoading={state.turnDirectoryLoading}
+              onLoadTurnDirectory={handleLoadTurnDirectory}
+              onLoadRowsAround={handleLoadRowsAround}
+              windowDetachedFromTail={state.windowDetachedFromTail}
+              onReturnToTail={handleReturnToTail}
               turnNavigatorDirectoryRevision={state.turnNavigatorDirectoryRevision}
               bottomDock={conversationBottomDock}
               hideTurnNavigator={shareActive && shareInSelectionStage}

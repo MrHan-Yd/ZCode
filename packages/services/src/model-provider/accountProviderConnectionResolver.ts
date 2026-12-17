@@ -66,6 +66,15 @@ export interface AccountProviderConfigSourceOptions extends AccountProviderConne
 }
 
 /**
+ * highspeed 与 off-peak 同为 Coding Plan 派生入口，不是独立套餐。
+ * 当前 fork 未接入加速卡执行/绘制，但必须接受远端下发的隐藏 highspeed Provider，
+ * 且不能把它误当成待查询的独立 planKind，否则账号连接解析与配置发布会出错。
+ */
+function isCodingPlanDerivedMode(mode: string | undefined): mode is "off-peak" | "highspeed" {
+  return mode === "off-peak" || mode === "highspeed";
+}
+
+/**
  * 把现有账号域、连接模式和套餐权益统一投影为领域层 Connection Result。
  *
  * 该适配器不保存凭据。Personal Coding Plan Key 的物理来源由注入端决定；
@@ -98,7 +107,7 @@ export function createAccountProviderConnectionResolver(
           config.access?.type === "zhipu-account" &&
           config.access.accountType === family &&
           config.access.mode &&
-          config.access.mode !== "off-peak"
+          !isCodingPlanDerivedMode(config.access.mode)
             ? [{ providerId, config, planKind: config.access.mode }]
             : [],
         );
@@ -161,14 +170,15 @@ export function createAccountProviderConnectionResolver(
       // last-known-good 只对同账号、同 Team 身份成立。切账号后的网络失败不能复活旧权益。
       const scope = JSON.stringify([
         await loadAccountIdentity(access.accountType),
-        access.mode === "team-coding-plan" && selection?.kind === "team-coding-plan"
+        (access.mode === "team-coding-plan" || isCodingPlanDerivedMode(access.mode)) &&
+        selection?.kind === "team-coding-plan"
           ? [selection.organizationId, selection.projectId, selection.productId]
           : null,
       ]);
       scopes.set(providerId, scope);
       const resetPrevious =
         previousScopes.has(providerId) && previousScopes.get(providerId) !== scope;
-      if (access.mode === "off-peak") {
+      if (isCodingPlanDerivedMode(access.mode)) {
         const selectedPlanKind = selection?.kind;
         const matchingPlanAvailable =
           settings.providerFamilyDomain === access.accountType &&
@@ -318,7 +328,7 @@ export async function resolveCurrentAccountAccess(input: {
   }
   const selection = settings.selections[accountType];
   if (!selection) return null;
-  if (mode === "off-peak") {
+  if (isCodingPlanDerivedMode(mode)) {
     if (selection.kind !== "individual-coding-plan" && selection.kind !== "team-coding-plan") {
       return null;
     }

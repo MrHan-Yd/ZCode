@@ -77,6 +77,7 @@ function finishSessionOpen(
       errorPhase: status === "success" ? undefined : "conversation_subscribe",
       errorCode: errorCodeFromMessage(options.errorMessage ?? null),
       rendererPrepareMs: rendererTiming?.rendererPrepareMs,
+      subscribeAckMs: rendererTiming?.subscribeAckMs,
       hostPrepareMs: openTiming?.hostPrepareMs,
       providerRegistrySyncMs: openTiming?.providerRegistrySyncMs,
       taskMetaReadMs: openTiming?.taskMetaReadMs,

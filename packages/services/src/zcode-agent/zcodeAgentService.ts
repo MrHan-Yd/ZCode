@@ -215,6 +215,8 @@ import type {
   ZCodeAgentConversationTailPreviewParams,
   ZCodeAgentConversationFileRewindPreviewParams,
   ZCodeAgentConversationRowsRangeParams,
+  ZCodeAgentConversationRowsAroundParams,
+  ZCodeAgentConversationTurnDirectoryParams,
   ZCodeAgentConversationPlansParams,
   ZCodeAgentConversationWorkflowRunEventsParams,
   ZCodeAgentConversationWorkflowRunArtifactDataParams,
@@ -267,6 +269,8 @@ import {
   v4ConversationTailPreviewResultSchema,
   v4ConversationFileRewindPreviewResultSchema,
   v4ConversationRowsRangeResultSchema,
+  v4ConversationRowsAroundResultSchema,
+  v4ConversationTurnDirectoryResultSchema,
   v4ConversationPlansResultSchema,
   v4ConversationWorkflowRunEventsResultSchema,
   v4ConversationWorkflowRunArtifactDataResultSchema,
@@ -339,6 +343,8 @@ const PLUGIN_MANAGEMENT_REQUEST_TIMEOUT_MS = 5 * 60_000;
 const CHILD_PROCESSES_REQUEST_TIMEOUT_MS = 800;
 const PLUGIN_OPERATION_CANCEL_REQUEST_TIMEOUT_MS = 5_000;
 const SESSION_COMPACT_REQUEST_TIMEOUT_MS = 5 * 60_000;
+// 会话统计是纯观测：短超时只影响本面板读数，不能拖垮聊天 Agent 或触发运行时回收。
+const SESSION_PERFORMANCE_REQUEST_TIMEOUT_MS = 5_000;
 
 interface PendingPermissionRequest {
   client: ZCodeProtocolClient;
@@ -3804,6 +3810,7 @@ export function createZCodeAgentService(
         zcodeProtocolMethods.sessionPerformance,
         { sessionId: params.sessionId },
         sessionPerformanceSnapshotSchema,
+        { timeoutMs: SESSION_PERFORMANCE_REQUEST_TIMEOUT_MS, lifecycle: "observation" },
       );
     },
 
@@ -3817,6 +3824,7 @@ export function createZCodeAgentService(
         zcodeProtocolMethods.sessionPerformanceBatch,
         { sessionIds: [...params.sessionIds] },
         sessionPerformanceBatchResultSchema,
+        { timeoutMs: SESSION_PERFORMANCE_REQUEST_TIMEOUT_MS, lifecycle: "observation" },
       );
     },
 
@@ -5405,6 +5413,40 @@ export function createZCodeAgentService(
           limit: params.limit,
         },
         v4ConversationRowsRangeResultSchema,
+      );
+    },
+
+    // 有界按锚点范围读取：目录跳转只替换目标附近正文窗口。
+    async conversationRowsAroundV4(params: ZCodeAgentConversationRowsAroundParams) {
+      const trusted = readTrustedZCodeAgentV4Connection(params);
+      if (!trusted) throw new Error("fault.conversation.rowsAroundConnectionUntrusted");
+      const client = await getReadOnlyClient(params);
+      return client.request(
+        V4_METHODS.conversationRowsAround,
+        {
+          sessionId: params.sessionId,
+          clientMode: trusted.clientMode,
+          anchorRowId: params.anchorRowId,
+          ...(params.beforeLimit !== undefined ? { beforeLimit: params.beforeLimit } : {}),
+          ...(params.afterLimit !== undefined ? { afterLimit: params.afterLimit } : {}),
+        },
+        v4ConversationRowsAroundResultSchema,
+      );
+    },
+
+    async conversationTurnDirectoryV4(params: ZCodeAgentConversationTurnDirectoryParams) {
+      const trusted = readTrustedZCodeAgentV4Connection(params);
+      if (!trusted) throw new Error("fault.conversation.turnDirectoryConnectionUntrusted");
+      const client = await getReadOnlyClient(params);
+      return client.request(
+        V4_METHODS.conversationTurnDirectory,
+        {
+          sessionId: params.sessionId,
+          clientMode: trusted.clientMode,
+          ...(params.afterRowId !== undefined ? { afterRowId: params.afterRowId } : {}),
+          ...(params.limit !== undefined ? { limit: params.limit } : {}),
+        },
+        v4ConversationTurnDirectoryResultSchema,
       );
     },
 

@@ -108,3 +108,67 @@ export function buildTaskListCacheKeyFromDescriptor(
     `workspaces=${workspaceSegment}`,
   ].join("::");
 }
+
+/** 任务列表版本/查询变体会产生新 key；缓存只保留最近写入的有限条目，避免跨会话无限累积。 */
+export const MAX_TASK_QUERY_CACHE_ENTRIES = 32;
+/** 实体元数据缓存上限；仍被活跃查询结果或未读 overlay 引用的实体永远受保护，不会被淘汰。 */
+export const MAX_TASK_META_CACHE_ENTRIES = 2_048;
+/** 待确认未读 overlay 上限；防止异常断联下无限累积。 */
+export const MAX_TASK_UNREAD_OVERLAY_ENTRIES = 256;
+
+export function trimTaskQueryCacheEntries<T>(
+  entries: Record<TaskListCacheKey, T>,
+  touchedKeys: readonly TaskListCacheKey[],
+  maxEntries: number = MAX_TASK_QUERY_CACHE_ENTRIES,
+): Record<TaskListCacheKey, T> {
+  const keys = Object.keys(entries);
+  if (keys.length <= maxEntries) return entries;
+  const keep = new Set(touchedKeys);
+  const next = { ...entries };
+  for (const key of keys) {
+    if (Object.keys(next).length <= maxEntries) break;
+    if (keep.has(key)) continue;
+    delete next[key];
+  }
+  for (const key of keys) {
+    if (Object.keys(next).length <= maxEntries) break;
+    delete next[key];
+  }
+  return next;
+}
+
+export function trimTaskMetaCacheEntries<T>(
+  entries: Record<TaskEntityKey, T>,
+  protectedKeys: ReadonlySet<TaskEntityKey>,
+  maxEntries: number = MAX_TASK_META_CACHE_ENTRIES,
+): Record<TaskEntityKey, T> {
+  const keys = Object.keys(entries);
+  if (keys.length <= maxEntries) return entries;
+  let remaining = keys.length;
+  const next = { ...entries };
+  for (const key of keys) {
+    if (remaining <= maxEntries) break;
+    if (protectedKeys.has(key)) continue;
+    delete next[key];
+    remaining -= 1;
+  }
+  return remaining === keys.length ? entries : next;
+}
+
+export function trimTaskUnreadOverlayEntries(
+  entries: Record<TaskEntityKey, number | null>,
+  touchedKey?: TaskEntityKey,
+  maxEntries: number = MAX_TASK_UNREAD_OVERLAY_ENTRIES,
+): Record<TaskEntityKey, number | null> {
+  const keys = Object.keys(entries);
+  if (keys.length <= maxEntries) return entries;
+  let remaining = keys.length;
+  const next = { ...entries };
+  for (const key of keys) {
+    if (remaining <= maxEntries) break;
+    if (key === touchedKey) continue;
+    delete next[key];
+    remaining -= 1;
+  }
+  return next;
+}

@@ -93,6 +93,12 @@ import type {
   SqliteSessionStoreOptions,
 } from "./options.js";
 import { ensureParentDir, getDefaultSessionDbPath } from "./paths.js";
+import { SessionReadWorker, type SessionReadRows, type SessionReadPreviewResult } from "./session-read-worker.js";
+import {
+  buildSessionTailPreviewFromMessages,
+  buildSessionTailPreviewFromRaw,
+  type SessionTailPreviewResult,
+} from "@zcode/contracts";
 import { maybeThrowStorageFsFault } from "../fs-fault-injection.js";
 import * as debugRepository from "./repositories/debug.js";
 import { createDwfJournalStore } from "./repositories/dwf-journal.js";
@@ -246,6 +252,8 @@ export class SqliteSessionStore
   private readonly forkCommitFaultAt?: ForkCommitFaultStage;
   private readonly writeRetryBudgetMs: number;
   private dwfJournalStore?: JournalStorePort;
+  private transcriptReadWorker?: SessionReadWorker;
+  private previewReadWorker?: SessionReadWorker;
 
   constructor(options: SqliteSessionStoreOptions = {}, startupToken?: symbol) {
     this.dbPath = options.dbPath ?? getDefaultSessionDbPath();
@@ -318,6 +326,10 @@ export class SqliteSessionStore
   }
 
   close(): void {
+    this.transcriptReadWorker?.dispose();
+    this.previewReadWorker?.dispose();
+    this.transcriptReadWorker = undefined;
+    this.previewReadWorker = undefined;
     this.db.close();
   }
 
@@ -720,11 +732,67 @@ export class SqliteSessionStore
   }
 
   async messages(input: { sessionID: SessionId }): Promise<MessageWithParts[]> {
-    return messageRepository.messages(this.db, input);
+    const rows = await this.readSessionRows<SessionReadRows>("transcript", {
+      op: "messages",
+      sessionID: String(input.sessionID),
+    });
+    if (!rows) return messageRepository.messages(this.db, input);
+    return messageRepository.messagesFromRows(rows.messageRows, rows.partRows);
   }
 
   async tailMessages(input: { sessionID: SessionId; limit: number }): Promise<MessageWithParts[]> {
-    return messageRepository.tailMessages(this.db, input);
+    const rows = await this.readSessionRows<SessionReadRows>("preview", {
+      op: "tailMessages",
+      sessionID: String(input.sessionID),
+      limit: input.limit,
+    });
+    if (!rows) return messageRepository.tailMessages(this.db, input);
+    return messageRepository.messagesFromRows(rows.messageRows, rows.partRows);
+  }
+
+  async tailPreview(input: {
+    sessionID: SessionId;
+    limit: number;
+  }): Promise<SessionTailPreviewResult> {
+    if (input.limit <= 0) return { hasMore: false, messages: [] };
+    const rows = await this.readSessionRows<SessionReadPreviewResult>("preview", {
+      op: "tailPreview",
+      sessionID: String(input.sessionID),
+      limit: input.limit,
+    });
+    if (rows) {
+      return buildSessionTailPreviewFromRaw({
+        hasMore: rows.hasMore,
+        messages: rows.messageRows,
+        parts: rows.partRows,
+      });
+    }
+    const loaded = await messageRepository.tailMessages(this.db, {
+      sessionID: input.sessionID,
+      limit: input.limit + 1,
+    });
+    const hasMore = loaded.length > input.limit;
+    const tail = hasMore ? loaded.slice(-input.limit) : loaded;
+    return buildSessionTailPreviewFromMessages({ messages: tail, hasMore });
+  }
+
+  private async readSessionRows<T>(
+    lane: "transcript" | "preview",
+    request:
+      | { op: "messages"; sessionID: string }
+      | { op: "tailMessages"; sessionID: string; limit: number }
+      | { op: "tailPreview"; sessionID: string; limit: number },
+  ): Promise<T | null> {
+    try {
+      const worker =
+        lane === "transcript"
+          ? (this.transcriptReadWorker ??= new SessionReadWorker(this.dbPath))
+          : (this.previewReadWorker ??= new SessionReadWorker(this.dbPath));
+      return (await worker.request(request as never)) as T;
+    } catch {
+      // worker_threads 不可用或只读连接失败时保留原同步读路径，不把性能优化变成功能故障。
+      return null;
+    }
   }
 
   async lastAssistantMessage(input: { sessionID: SessionId }): Promise<MessageWithParts | null> {

@@ -12,6 +12,9 @@ const CLOSED_STATE: ConversationStoreState = {
   sessionPlans: [],
   planDirectoryRevision: 0,
   plansLoading: false,
+  turnDirectoryEntries: null,
+  turnDirectoryLoading: false,
+  windowDetachedFromTail: false,
   turnNavigatorDirectoryRevision: 0,
 };
 

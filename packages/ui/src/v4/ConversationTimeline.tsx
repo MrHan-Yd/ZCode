@@ -25,6 +25,7 @@ import type {
   ConversationRowTarget,
   QueueItem,
   SessionPhase,
+  V4ConversationTurnDirectoryEntry,
 } from "@zcode/shared/zcode-protocol-v4";
 import { cn } from "@/components/lib/utils.js";
 import { runUserAction } from "@/lib/userActionTelemetry.js";
@@ -44,11 +45,13 @@ import {
 } from "@/v4/conversationLayout.js";
 import { type ConversationTurnRenderUnit } from "@/v4/conversationTurnRenderUnits.js";
 import { createConversationTurnRenderUnitsBuilder } from "@/v4/conversationTurnRenderUnitsCache.js";
+import { createConversationTurnQueryRowIdsBuilder } from "@/v4/conversationTurnNavigatorItemsCache.js";
 import {
   resolveConversationTurnNavigatorActiveQueryRowId,
   resolveConversationTurnNavigatorHydrationRetryDelayMs,
   shouldHydrateConversationTurnNavigatorDirectory,
   type ConversationTurnNavigatorHydrationResult,
+  type ConversationTurnNavigatorItem,
   type ConversationTurnNavigatorQueryPosition,
   type ConversationTurnNavigatorVirtualItem,
 } from "@/v4/conversationTurnNavigatorHelpers.js";
@@ -278,6 +281,17 @@ interface ConversationTimelineProps {
   onLoadOlder?: () => Promise<void> | void;
   /** 宽屏问题目录挂载后一次补齐当前有效分支的全部历史。 */
   onLoadAllOlder?: () => Promise<ConversationTurnNavigatorHydrationResult>;
+  /** 服务端轻量问题目录（分页加载）；旧端不支持时返回 unsupported 回退全量路径。 */
+  turnDirectoryEntries?: readonly V4ConversationTurnDirectoryEntry[] | null;
+  turnDirectoryLoading?: boolean;
+  onLoadTurnDirectory?: () => Promise<
+    "hydrated" | "unsupported" | "stale" | "retryable-failure"
+  >;
+  /** 目录跳转到未加载历史时按锚点替换有界正文窗口。 */
+  onLoadRowsAround?: (anchorRowId: number) => Promise<boolean>;
+  /** 正文窗口脱离最新尾窗时，回到底部应重新拉取权威尾窗。 */
+  windowDetachedFromTail?: boolean;
+  onReturnToTail?: () => void;
   /**
    * 问题导航目录失效代际（store turnNavigatorDirectoryRevision）。
    * real-user query 增删后终态必须失效重探测；组件 hydration key
@@ -375,6 +389,12 @@ function ConversationTimelineImpl({
   loadingOlder = false,
   onLoadOlder,
   onLoadAllOlder,
+  turnDirectoryEntries = null,
+  turnDirectoryLoading = false,
+  onLoadTurnDirectory,
+  onLoadRowsAround,
+  windowDetachedFromTail = false,
+  onReturnToTail,
   turnNavigatorDirectoryRevision = 0,
   bottomDock,
   selectionPanelLayoutContainerRef,
@@ -442,17 +462,50 @@ function ConversationTimelineImpl({
     [renderUnits],
   );
   const hasRunningUnit = useMemo(() => renderUnits.some((unit) => unit.isRunning), [renderUnits]);
+  const buildTurnNavigatorQueryRowIds = useMemo(
+    () => createConversationTurnQueryRowIdsBuilder(),
+    [],
+  );
   const turnNavigatorQueryRowIds = useMemo(
-    () =>
-      new Set(
-        renderUnits.flatMap((unit) =>
-          unit.visibleUserInputs.filter((row) => row.origin === "realUser").map((row) => row.rowId),
-        ),
-      ),
-    [renderUnits],
+    () => buildTurnNavigatorQueryRowIds(renderUnits),
+    [buildTurnNavigatorQueryRowIds, renderUnits],
   );
   const turnNavigatorQueryRowIdsRef = useRef(turnNavigatorQueryRowIds);
   turnNavigatorQueryRowIdsRef.current = turnNavigatorQueryRowIds;
+  // 服务端目录条目按当前已加载 renderUnits 映射 unitIndex；未加载的条目为 -1，
+  // 点击时由 onLoadRowsAround 拉取锚点窗口，窗口到达后再解析实际 unitIndex。
+  const directoryNavigatorItems = useMemo<
+    readonly ConversationTurnNavigatorItem[] | undefined
+  >(() => {
+    if (!turnDirectoryEntries) return undefined;
+    const rowToUnit = new Map<number, number>();
+    const turnToUnit = new Map<string, number>();
+    renderUnits.forEach((unit, index) => {
+      turnToUnit.set(unit.turnId, index);
+      for (const row of unit.renderRows) rowToUnit.set(row.rowId, index);
+    });
+    const assistantEmptyPreview = intl.formatMessage({
+      id: "chat.turnNavigator.emptyAssistant",
+    });
+    const assistantRunningPreview = intl.formatMessage({
+      id: "chat.turnNavigator.runningAssistant",
+    });
+    const userFallbackPreview = intl.formatMessage({
+      id: "chat.turnNavigator.userFallback",
+    });
+    return turnDirectoryEntries.map((entry) => ({
+      key: entry.key,
+      turnId: entry.turnId,
+      unitIndex: rowToUnit.get(entry.rowId) ?? turnToUnit.get(entry.turnId) ?? -1,
+      rowId: entry.rowId,
+      userPreview: entry.userPreview || userFallbackPreview,
+      assistantPreview:
+        entry.assistantPreview ??
+        (entry.isRunning ? assistantRunningPreview : assistantEmptyPreview),
+      assistantPreviewKind: entry.assistantPreviewKind,
+      isRunning: entry.isRunning,
+    }));
+  }, [intl, renderUnits, turnDirectoryEntries]);
   const centeredEmptyLayout = centerEmptyStateWithDock && renderUnits.length === 0;
   const responsiveCenteredEmptyLayout = centeredEmptyLayout && !compactEmptyStateWithDock;
   // 高频值经 ref 供稳定回调读取（不进依赖数组）。
@@ -460,6 +513,9 @@ function ConversationTimelineImpl({
   rowsRef.current = rows;
   const unitsRef = useRef(renderUnits);
   unitsRef.current = renderUnits;
+  const onLoadRowsAroundRef = useRef(onLoadRowsAround);
+  onLoadRowsAroundRef.current = onLoadRowsAround;
+  const pendingQueryJumpRowIdRef = useRef<number | null>(null);
   const virtualizedUnitsRef = useRef(virtualizedUnits);
   virtualizedUnitsRef.current = virtualizedUnits;
   const liveTailRef = useRef<HTMLDivElement>(null);
@@ -631,8 +687,9 @@ function ConversationTimelineImpl({
       !shouldHydrateConversationTurnNavigatorDirectory({
         canLoadOlder,
         containerWidthPx: turnNavigatorContainerWidthPx,
-        hasLoadHandler: Boolean(onLoadAllOlder),
-        loadingOlder,
+        hasLoadHandler: Boolean(onLoadTurnDirectory || onLoadAllOlder),
+        loadingOlder: loadingOlder || turnDirectoryLoading,
+        hidden: hideTurnNavigator,
       })
     ) {
       return;
@@ -651,15 +708,31 @@ function ConversationTimelineImpl({
         status: "idle" as const,
       });
     }
-    if (attempt.status !== "idle" || !onLoadAllOlder) return;
+    if (attempt.status !== "idle" || (!onLoadTurnDirectory && !onLoadAllOlder)) return;
     attempt.status = "in-flight";
+    const logEpoch = rowContext.logEpoch ?? "unknown";
     logger.debug("[v4-turn-navigator] 目录请求补齐完整历史", {
       attempt: attempt.attemptCount + 1,
+      hasDirectoryEndpoint: Boolean(onLoadTurnDirectory),
       loadedRows: rows.length,
       sessionKey,
       totalRows: totalCount,
     });
-    void onLoadAllOlder().then((result) => {
+    const loadDirectory = async (): Promise<ConversationTurnNavigatorHydrationResult> => {
+      if (onLoadTurnDirectory) {
+        const status = await onLoadTurnDirectory();
+        if (status === "hydrated") return { status: "hydrated", logEpoch };
+        if (status === "unsupported") {
+          // 旧 CLI 不认识轻量目录：退回既有全量历史补齐，保持旧端可用。
+          if (onLoadAllOlder) return onLoadAllOlder();
+          return { status: "not-enough-queries", logEpoch };
+        }
+        return { status, logEpoch };
+      }
+      if (onLoadAllOlder) return onLoadAllOlder();
+      return { status: "stale", logEpoch };
+    };
+    void loadDirectory().then((result) => {
       if (attempt.key !== hydrationKey) return;
       if (result.status === "hydrated" || result.status === "not-enough-queries") {
         attempt.status = "terminal";
@@ -687,8 +760,11 @@ function ConversationTimelineImpl({
     });
   }, [
     canLoadOlder,
+    hideTurnNavigator,
     loadingOlder,
     onLoadAllOlder,
+    onLoadTurnDirectory,
+    turnDirectoryLoading,
     rowContext.logEpoch,
     rows,
     sessionKey,
@@ -1277,11 +1353,21 @@ function ConversationTimelineImpl({
     pendingDetachedScrollRestoreRef.current = null;
     clearUserScrollIntent();
     commitFollowing(true);
+    if (windowDetachedFromTail) {
+      onReturnToTail?.();
+    }
     scrollToBottom();
     // scrollToBottom 只更新组件内 ref；若用户点击后立刻切任务，scope
     // cleanup/scroll 事件可能还没运行，旧 Map 会把下次恢复重新带回中部甚至顶部。
     saveCurrentScrollMemory();
-  }, [clearUserScrollIntent, commitFollowing, saveCurrentScrollMemory, scrollToBottom]);
+  }, [
+    clearUserScrollIntent,
+    commitFollowing,
+    onReturnToTail,
+    saveCurrentScrollMemory,
+    scrollToBottom,
+    windowDetachedFromTail,
+  ]);
 
   useLayoutEffect(() => {
     if (!scrollToBottomActionRef) return;
@@ -1326,7 +1412,30 @@ function ConversationTimelineImpl({
       };
 
       const element = scrollRef.current;
-      if (!element || scrollMountedQuery(element)) return;
+      if (!element) return;
+      if (scrollMountedQuery(element)) return;
+
+      // 目录条目可能指向当前有界正文窗口之外的历史：先按锚点拉取有界范围替换窗口，
+      // 等 rows/renderUnits 更新后再由 pending effect 精确定位到目标行。
+      const loadedTarget = (() => {
+        for (let unitIndex = 0; unitIndex < unitsRef.current.length; unitIndex += 1) {
+          const unit = unitsRef.current[unitIndex];
+          if (unit?.renderRows.some((row) => row.rowId === target.rowId)) {
+            return { unitIndex, rowId: target.rowId };
+          }
+        }
+        return null;
+      })();
+      if (!loadedTarget && target.unitIndex < 0 && onLoadRowsAroundRef.current) {
+        pendingQueryJumpRowIdRef.current = target.rowId;
+        void onLoadRowsAroundRef.current(target.rowId).then((loaded) => {
+          if (!loaded && pendingQueryJumpRowIdRef.current === target.rowId) {
+            pendingQueryJumpRowIdRef.current = null;
+          }
+        });
+        return;
+      }
+      if (!loadedTarget && target.unitIndex < 0) return;
 
       // product turn 是虚拟列表的最小挂载单元，steer query 是单元内锚点。目标未挂载时
       // 先无动画挂载所属 turn，再按用户 motion 偏好精确滚到 row，不能退回 turn 开头。
@@ -1364,6 +1473,18 @@ function ConversationTimelineImpl({
     },
     [clearUserScrollIntent, commitFollowing, liveUnitIndex, syncTurnNavigatorViewport, virtualizer],
   );
+
+  useEffect(() => {
+    const pendingRowId = pendingQueryJumpRowIdRef.current;
+    if (pendingRowId === null) return;
+    for (let unitIndex = 0; unitIndex < renderUnits.length; unitIndex += 1) {
+      const unit = renderUnits[unitIndex];
+      if (!unit?.renderRows.some((row) => row.rowId === pendingRowId)) continue;
+      pendingQueryJumpRowIdRef.current = null;
+      scrollToQuery({ unitIndex, rowId: pendingRowId }, "auto");
+      return;
+    }
+  }, [renderUnits, scrollToQuery]);
 
   useLayoutEffect(() => {
     if (!scrollToQueryActionRef) return;
@@ -1725,7 +1846,8 @@ function ConversationTimelineImpl({
       {hideTurnNavigator ? null : (
         <ConversationTurnNavigator
           renderUnits={renderUnits}
-          isHydratingDirectory={loadingOlder}
+          items={directoryNavigatorItems}
+          isHydratingDirectory={loadingOlder || turnDirectoryLoading}
           scrollOffsetPx={virtualizer.scrollOffset ?? turnNavigatorViewport.scrollOffsetPx}
           viewportHeightPx={
             virtualizer.scrollRect?.height ?? turnNavigatorViewport.viewportHeightPx

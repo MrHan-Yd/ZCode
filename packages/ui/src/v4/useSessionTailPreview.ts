@@ -26,15 +26,29 @@ export function useSessionTailPreview(input: {
     setPreview(null);
     if (!enabled || !sessionId || !request) return;
     let disposed = false;
+    const startedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
     void request({ sessionId }).then(
       (result) => {
         if (disposed) return;
-        setPreview(hasTailPreviewContent(result) ? result : null);
+        const preview = hasTailPreviewContent(result) ? result : null;
+        logger.debug("[v4-pane] 尾部预览读取完成", {
+          durationMs: Math.max(
+            0,
+            Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - startedAt),
+          ),
+          messageCount: preview?.messages.length ?? 0,
+          sessionId,
+        });
+        setPreview(preview);
       },
       (error: unknown) => {
         if (disposed) return;
         // 预览失败是降级路径（骨架仍在），只留 debug，不打扰用户。
         logger.debug("[v4-pane] 尾部预览读取失败", {
+          durationMs: Math.max(
+            0,
+            Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - startedAt),
+          ),
           error: error instanceof Error ? error.message : String(error),
           sessionId,
         });

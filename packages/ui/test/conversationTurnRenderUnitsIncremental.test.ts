@@ -7,6 +7,14 @@ import {
   type ConversationTurnRenderUnit,
 } from "../src/v4/conversationTurnRenderUnits.js";
 import { createConversationTurnRenderUnitsBuilder } from "../src/v4/conversationTurnRenderUnitsCache.js";
+import {
+  shouldHydrateConversationTurnNavigatorDirectory,
+} from "../src/v4/conversationTurnNavigatorHelpers.js";
+import {
+  createConversationTurnNavigatorItemsBuilder,
+  createConversationTurnQueryRowIdsBuilder,
+} from "../src/v4/conversationTurnNavigatorItemsCache.js";
+import { buildConversationTurnNavigatorItems } from "../src/v4/conversationTurnNavigatorHelpers.js";
 
 /**
  * render units 增量构建的差分护栏（specs/conversation-render-units-incremental.md）。
@@ -376,4 +384,57 @@ test("keepLastTurnHistoryOpen 只展开最后一轮，并在选项翻转时使�
   // 选项翻转必须重建缓存：run 结束后回到既有折叠规则。
   const closedAgain = build(rows, { keepLastTurnHistoryOpen: false });
   assert.equal(closedAgain[0]?.assistantHistoryDefaultOpen, false);
+});
+
+test("问题导航条目增量构建与全量结果一致，未变 turn 复用原 item", () => {
+  const t1 = "turn-nav-1";
+  const t2 = "turn-nav-2";
+  const options = {
+    assistantEmptyPreview: "empty",
+    assistantRunningPreview: "running",
+    userFallbackPreview: "user",
+  };
+  const rows: ConversationRow[] = [
+    turnHeader(t1, "completedSuccess"),
+    userInput(t1, "q1"),
+    assistantText(t1, "a1", "complete"),
+    turnHeader(t2, "running"),
+    userInput(t2, "q2"),
+    assistantText(t2, "a2"),
+  ];
+  const buildUnits = createConversationTurnRenderUnitsBuilder();
+  const buildItems = createConversationTurnNavigatorItemsBuilder();
+  const buildRowIds = createConversationTurnQueryRowIdsBuilder();
+
+  const firstUnits = buildUnits(rows);
+  const firstItems = buildItems(firstUnits, options);
+  assert.deepEqual(firstItems, buildConversationTurnNavigatorItems(firstUnits, options));
+  const firstRowIds = buildRowIds(firstUnits);
+  assert.deepEqual([...firstRowIds], firstItems.map((item) => item.rowId));
+  assert.equal(buildItems(firstUnits, options), firstItems);
+
+  const streamingRows = [
+    ...rows.slice(0, -1),
+    replaceRowText(rows[rows.length - 1]!, "a2-streaming"),
+  ];
+  const nextUnits = buildUnits(streamingRows);
+  const nextItems = buildItems(nextUnits, options);
+  assert.deepEqual(nextItems, buildConversationTurnNavigatorItems(nextUnits, options));
+  assert.equal(nextItems[0], firstItems[0]);
+  assert.notEqual(nextItems[1], firstItems[1]);
+  assert.deepEqual([...buildRowIds(nextUnits)], [...firstRowIds]);
+  assert.equal(buildRowIds(nextUnits), buildRowIds(nextUnits));
+  assert.equal(buildItems(nextUnits, options), nextItems);
+
+  const hiddenGuardBase = {
+    canLoadOlder: true,
+    containerWidthPx: 1200,
+    hasLoadHandler: true,
+    loadingOlder: false,
+  };
+  assert.equal(shouldHydrateConversationTurnNavigatorDirectory(hiddenGuardBase), true);
+  assert.equal(
+    shouldHydrateConversationTurnNavigatorDirectory({ ...hiddenGuardBase, hidden: true }),
+    false,
+  );
 });

@@ -1,3 +1,4 @@
+import type { ConversationRow } from "@zcode/shared/zcode-protocol-v4";
 import type { ConversationTurnRenderUnit } from "@/v4/conversationTurnRenderUnits.js";
 
 export type ConversationTurnNavigatorAssistantPreviewKind = "empty" | "running" | "text";
@@ -13,7 +14,7 @@ export interface ConversationTurnNavigatorItem {
   isRunning: boolean;
 }
 
-interface BuildConversationTurnNavigatorItemsOptions {
+export interface BuildConversationTurnNavigatorItemsOptions {
   assistantEmptyPreview: string;
   assistantRunningPreview: string;
   userFallbackPreview: string;
@@ -79,8 +80,10 @@ export function shouldHydrateConversationTurnNavigatorDirectory(params: {
   containerWidthPx: number;
   hasLoadHandler: boolean;
   loadingOlder: boolean;
+  hidden?: boolean;
 }): boolean {
   return (
+    !params.hidden &&
     params.canLoadOlder &&
     !params.loadingOlder &&
     params.hasLoadHandler &&
@@ -166,48 +169,82 @@ function buildAssistantPreview(
   };
 }
 
-export function buildConversationTurnNavigatorItems(
-  units: readonly ConversationTurnRenderUnit[],
+export function buildConversationShareTurnDirectory(params: {
+  active: boolean;
+  rows: readonly ConversationRow[];
+  buildRenderUnits: (rows: readonly ConversationRow[]) => ConversationTurnRenderUnit[];
+  formatMessage: (id: string) => string;
+}): {
+  renderUnits: ConversationTurnRenderUnit[];
+  items: ConversationTurnNavigatorItem[];
+} {
+  if (!params.active) return { renderUnits: [], items: [] };
+  const renderUnits = params.buildRenderUnits(params.rows);
+  return {
+    renderUnits,
+    items: buildConversationTurnNavigatorItems(renderUnits, {
+      assistantEmptyPreview: params.formatMessage("chat.turnNavigator.emptyAssistant"),
+      assistantRunningPreview: params.formatMessage("chat.turnNavigator.runningAssistant"),
+      userFallbackPreview: params.formatMessage("chat.turnNavigator.userFallback"),
+    }),
+  };
+}
+
+export function resolveConversationTurnNavigatorItemsOptions(
   options: BuildConversationTurnNavigatorItemsOptions,
-): ConversationTurnNavigatorItem[] {
-  const resolvedOptions: Required<BuildConversationTurnNavigatorItemsOptions> = {
+): Required<BuildConversationTurnNavigatorItemsOptions> {
+  return {
     ...options,
     maxPreviewChars: options.maxPreviewChars ?? DEFAULT_MAX_PREVIEW_CHARS,
     maxPreviewParagraphs: options.maxPreviewParagraphs ?? DEFAULT_MAX_PREVIEW_PARAGRAPHS,
   };
+}
 
-  return units.flatMap((unit, unitIndex) => {
-    // provider/store 的物理 role=user 还包含 background/goal/mailbox
-    // 等系统上下文；目录代表用户主动 query，只能使用投影明确裁决的 realUser。
-    const realUserInputs = unit.visibleUserInputs.filter((row) => row.origin === "realUser");
-    if (unit.timelineOnly || realUserInputs.length === 0) {
-      return [];
-    }
+export function buildConversationTurnNavigatorUnitItems(
+  unit: ConversationTurnRenderUnit,
+  unitIndex: number,
+  resolvedOptions: Required<BuildConversationTurnNavigatorItemsOptions>,
+): ConversationTurnNavigatorItem[] {
+  // provider/store 的物理 role=user 还包含 background/goal/mailbox
+  // 等系统上下文；目录代表用户主动 query，只能使用投影明确裁决的 realUser。
+  const realUserInputs = unit.visibleUserInputs.filter((row) => row.origin === "realUser");
+  if (unit.timelineOnly || realUserInputs.length === 0) {
+    return [];
+  }
 
-    // 导航项按 query 拆分，但 hover 的 assistant 摘要保持旧产品语义：
-    // 取所属 product turn 的文本结果，不在 renderer 猜测 guide 回复分段。
-    const { assistantPreview, assistantPreviewKind } = buildAssistantPreview(unit, resolvedOptions);
-    return realUserInputs.map((row, queryIndex) => ({
-      // 不能以 product turn 为目录粒度，并把同一 turn 的 steer query
-      // 全部拼进一个 preview。目录真正导航的是用户可见 query，必须用稳定 row
-      // 身份逐条建项，turnId 只负责把虚拟列表先定位到所属容器。
-      key: `${unit.key}:query:${row.entityId ?? row.rowId}`,
-      turnId: unit.turnId,
-      unitIndex,
-      rowId: row.rowId,
-      userPreview: buildPreviewText({
-        texts: [row.text],
-        fallback: resolvedOptions.userFallbackPreview,
-        maxPreviewChars: resolvedOptions.maxPreviewChars,
-        maxPreviewParagraphs: resolvedOptions.maxPreviewParagraphs,
-      }),
-      assistantPreview,
-      assistantPreviewKind,
-      // 同一 running product turn 可能已有多个已结束 guide segment；只有最后一条
-      // query 仍代表当前工作，避免所有旧 query 一起呈现 running 强调。
-      isRunning: unit.isRunning && queryIndex === realUserInputs.length - 1,
-    }));
-  });
+  // 导航项按 query 拆分，但 hover 的 assistant 摘要保持旧产品语义：
+  // 取所属 product turn 的文本结果，不在 renderer 猜测 guide 回复分段。
+  const { assistantPreview, assistantPreviewKind } = buildAssistantPreview(unit, resolvedOptions);
+  return realUserInputs.map((row, queryIndex) => ({
+    // 不能以 product turn 为目录粒度，并把同一 turn 的 steer query
+    // 全部拼进一个 preview。目录真正导航的是用户可见 query，必须用稳定 row
+    // 身份逐条建项，turnId 只负责把虚拟列表先定位到所属容器。
+    key: `${unit.key}:query:${row.entityId ?? row.rowId}`,
+    turnId: unit.turnId,
+    unitIndex,
+    rowId: row.rowId,
+    userPreview: buildPreviewText({
+      texts: [row.text],
+      fallback: resolvedOptions.userFallbackPreview,
+      maxPreviewChars: resolvedOptions.maxPreviewChars,
+      maxPreviewParagraphs: resolvedOptions.maxPreviewParagraphs,
+    }),
+    assistantPreview,
+    assistantPreviewKind,
+    // 同一 running product turn 可能已有多个已结束 guide segment；只有最后一条
+    // query 仍代表当前工作，避免所有旧 query 一起呈现 running 强调。
+    isRunning: unit.isRunning && queryIndex === realUserInputs.length - 1,
+  }));
+}
+
+export function buildConversationTurnNavigatorItems(
+  units: readonly ConversationTurnRenderUnit[],
+  options: BuildConversationTurnNavigatorItemsOptions,
+): ConversationTurnNavigatorItem[] {
+  const resolvedOptions = resolveConversationTurnNavigatorItemsOptions(options);
+  return units.flatMap((unit, unitIndex) =>
+    buildConversationTurnNavigatorUnitItems(unit, unitIndex, resolvedOptions),
+  );
 }
 
 function resolveFiniteNonNegative(value: number): number {

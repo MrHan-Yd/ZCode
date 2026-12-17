@@ -39,6 +39,7 @@ import {
   type TurnId,
   type UsageStorePort,
   type WorkspaceId,
+  buildSessionTailPreviewFromMessages,
 } from "@zcode/contracts";
 import {
   DEFAULT_ZCODE_MODEL_CONTEXT_BUDGET_STRATEGY,
@@ -85,7 +86,6 @@ import {
 } from "@zcode/shared";
 import {
   v4ConversationTailPreviewParamsSchema,
-  type V4ConversationTailPreviewMessage,
   type V4ConversationTailPreviewResult,
 } from "@zcode/shared/zcode-protocol-v4";
 import {
@@ -1704,7 +1704,6 @@ export async function listSessions(context: ZCodeProtocolAgentServerContext, raw
 }
 
 const TAIL_PREVIEW_DEFAULT_LIMIT = 40;
-const TAIL_PREVIEW_MAX_TEXT_CHARS = 2_000;
 
 /**
  * 冷开首帧的只读尾部预览。
@@ -1738,6 +1737,14 @@ export async function readConversationTailPreview(
   }
 
   const limit = params.limit ?? TAIL_PREVIEW_DEFAULT_LIMIT;
+  if (limit <= 0) return { sessionId: params.sessionId, hasMore: false, messages: [] };
+  if (store.tailPreview) {
+    const preview = await store.tailPreview({
+      sessionID: params.sessionId as SessionId,
+      limit,
+    });
+    return { sessionId: params.sessionId, ...preview };
+  }
   const loaded = store.tailMessages
     ? await store.tailMessages({
         sessionID: params.sessionId as SessionId,
@@ -1746,42 +1753,10 @@ export async function readConversationTailPreview(
     : (await store.messages({ sessionID: params.sessionId as SessionId })).slice(-(limit + 1));
   const hasMore = loaded.length > limit;
   const tail = hasMore ? loaded.slice(-limit) : loaded;
-  const messages: V4ConversationTailPreviewMessage[] = [];
-  for (const message of tail) {
-    const role = message.info.role;
-    if (role !== "user" && role !== "assistant") continue;
-    // 合成 reminder / 共享上下文交接不属于用户正文；正式时间线会单独渲染它们。
-    if (
-      role === "user" &&
-      (message.info.synthetic === true || message.info.source === "shared_context")
-    ) {
-      continue;
-    }
-    let text = "";
-    let toolCallCount = 0;
-    for (const part of message.parts) {
-      if (part.type === "tool") {
-        toolCallCount += 1;
-        continue;
-      }
-      if (part.type !== "text" || part.ignored === true || part.synthetic === true) continue;
-      const trimmed = part.text.trim();
-      if (!trimmed) continue;
-      text = text ? `${text}\n\n${trimmed}` : trimmed;
-    }
-    if (!text && toolCallCount === 0) continue;
-    messages.push({
-      id: String(message.info.id),
-      role,
-      createdAt: message.info.time.created,
-      text:
-        text.length > TAIL_PREVIEW_MAX_TEXT_CHARS
-          ? `${text.slice(0, TAIL_PREVIEW_MAX_TEXT_CHARS)}…`
-          : text,
-      toolCallCount,
-    });
-  }
-  return { sessionId: params.sessionId, hasMore, messages };
+  return {
+    sessionId: params.sessionId,
+    ...buildSessionTailPreviewFromMessages({ messages: tail, hasMore }),
+  };
 }
 
 export async function listSessionSubagents(

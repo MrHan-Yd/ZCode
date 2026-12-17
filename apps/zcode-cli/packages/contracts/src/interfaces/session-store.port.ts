@@ -1221,6 +1221,14 @@ export interface SessionStorePort {
    * 有 revert/branch cut 的会话不应使用它判断活跃分支——调用方必须先看 session.revert。
    */
   tailMessages?(input: { sessionID: SessionId; limit: number }): Promise<MessageWithParts[]>;
+  /**
+   * 轻量尾部预览：只返回正文与工具计数，不携带完整 tool/reasoning blob。
+   * 可选方法：旧宿主缺失时调用方回退到 tailMessages/messages，不改变展示与截断口径。
+   */
+  tailPreview?(input: {
+    sessionID: SessionId;
+    limit: number;
+  }): Promise<import("./session-preview.js").SessionTailPreviewResult>;
   saveSessionEntry?(input: SessionEntryInfo): Promise<void>;
   sessionEntries?(input: {
     sessionID: SessionId;

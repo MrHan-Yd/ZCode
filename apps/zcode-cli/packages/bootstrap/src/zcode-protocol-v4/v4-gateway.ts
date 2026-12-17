@@ -120,6 +120,8 @@ import {
   v4ConversationOrchestrationStateParamsSchema,
   v4ConversationOrchestrationStateResultSchema,
   v4ConversationRowsRangeParamsSchema,
+  v4ConversationRowsAroundParamsSchema,
+  v4ConversationTurnDirectoryParamsSchema,
   v4ConversationResyncParamsSchema,
   v4ConversationSubscribeParamsSchema,
   v4ConversationUnsubscribeParamsSchema,
@@ -503,6 +505,10 @@ interface ProjectionEventCommitWaiter {
 
 const PROJECTION_EVENT_COMMIT_TIMEOUT_MS = 25_000;
 const MAX_TELEMETRY_EVENT_IDS = 2_000;
+/** 近期事件去重/提交结果缓存上限；rawSeq 高水位仍负责历史重复，这里只覆盖在途竞态。 */
+const MAX_RAW_SEEN_EVENT_IDS = Math.max(4_096, PROTOCOL_V4_LIMITS.eventRetentionPerSession * 2);
+const MAX_RAW_APPLIED_EVENT_IDS = 4_096;
+const MAX_RAW_FAILED_EVENTS = 1_024;
 /** detached subagent child 终态后无订阅者时，publisher 由低频 tick 释放前的保留时长。 */
 const DETACHED_CHILD_PUBLISHER_GRACE_MS = 120_000;
 
@@ -1611,6 +1617,39 @@ export class ConversationV4Gateway {
       // clientMode 决定行可见性过滤档位：桌面 continuous（默认）/ 断线恢复 replayable。
       params.clientMode === "desktop-continuous" ? "continuous" : "replayable",
     );
+  }
+
+  async rowsAround(rawParams: unknown) {
+    const params = v4ConversationRowsAroundParamsSchema.parse(rawParams);
+    const publisher = await this.ensureReadablePublisher(params.sessionId);
+    return publisher.getRowsAround(
+      {
+        anchorRowId: params.anchorRowId,
+        ...(params.beforeLimit !== undefined ? { beforeLimit: params.beforeLimit } : {}),
+        ...(params.afterLimit !== undefined ? { afterLimit: params.afterLimit } : {}),
+      },
+      params.clientMode === "desktop-continuous" ? "continuous" : "replayable",
+    );
+  }
+
+  async turnDirectory(rawParams: unknown) {
+    const params = v4ConversationTurnDirectoryParamsSchema.parse(rawParams);
+    const publisher = await this.ensureReadablePublisher(params.sessionId);
+    return publisher.getTurnDirectory(
+      {
+        ...(params.afterRowId !== undefined ? { afterRowId: params.afterRowId } : {}),
+        ...(params.limit !== undefined ? { limit: params.limit } : {}),
+      },
+      params.clientMode === "desktop-continuous" ? "continuous" : "replayable",
+    );
+  }
+
+  private async ensureReadablePublisher(sessionId: string): Promise<ConversationTopicPublisher> {
+    const existingReady = this.readyFlights.get(sessionId);
+    if (existingReady) return await existingReady;
+    return !this.hasLiveConversation(sessionId)
+      ? await this.ensureColdReadyPublisher(sessionId)
+      : await this.hydratePublisher(sessionId);
   }
 
   /** 完整有效 projection 的终态计划目录；冷会话复用订阅 hydration。 */
@@ -2790,11 +2829,22 @@ export class ConversationV4Gateway {
    * detachedLive 用于观察子 session publisher 是否随父 session 释放。
    */
   collectMemoryDiagnostics(): Record<string, number> {
+    let rawSeenEventIds = 0;
+    let rawAppliedEventIds = 0;
+    let rawFailedEvents = 0;
+    for (const state of this.rawSequenceStates.values()) {
+      rawSeenEventIds += state.seenEventIds.size;
+      rawAppliedEventIds += state.appliedEventIds.size;
+      rawFailedEvents += state.failedEventById.size;
+    }
     return {
       publishers: this.publishers.size,
       detachedLive: this.detachedLiveSessions.size,
       detachedTerminal: this.detachedTerminalAt.size,
       rawSeqStates: this.rawSequenceStates.size,
+      rawSeenEventIds,
+      rawAppliedEventIds,
+      rawFailedEvents,
     };
   }
 
@@ -2974,12 +3024,21 @@ export class ConversationV4Gateway {
     if (existingFlight) return existingFlight;
     // 先登记同一个 READY，再开始所有耗时工作。
     const operation = Promise.resolve().then(async () => {
+      const activationStartedAt = performance.now();
       const persistedMessages = await this.coldResume.ensureResumed(
         sessionId,
         resumeThoughtLevel,
         workspace,
       );
-      return this.hydratePublisher(sessionId, persistedMessages);
+      const activationMs = Math.max(0, Math.round(performance.now() - activationStartedAt));
+      const hydrationStartedAt = performance.now();
+      const publisher = await this.hydratePublisher(sessionId, persistedMessages);
+      const hydrationMs = Math.max(0, Math.round(performance.now() - hydrationStartedAt));
+      this.host.onDebug?.(
+        `v4 cold ready session=${sessionId} activationMs=${activationMs} hydrationMs=${hydrationMs} ` +
+          `totalMs=${activationMs + hydrationMs}`,
+      );
+      return publisher;
     });
     this.readyFlights.set(sessionId, operation);
     // 成功和失败都由同一清理函数释放；不创建会重复传播 rejection 的派生 promise。
@@ -3144,8 +3203,14 @@ export class ConversationV4Gateway {
       sourceEventSeq,
       offset: publisher.getSnapshot().seq - sourceEventSeq,
       lastTransportSeq: publisher.getSnapshot().seq,
-      seenEventIds: new Set(loaded.events.map((event) => String(event.id))),
-      appliedEventIds: new Set(loaded.events.map((event) => String(event.id))),
+      seenEventIds: this.boundedEventIdSet(
+        loaded.events.map((event) => String(event.id)),
+        MAX_RAW_SEEN_EVENT_IDS,
+      ),
+      appliedEventIds: this.boundedEventIdSet(
+        loaded.events.map((event) => String(event.id)),
+        MAX_RAW_APPLIED_EVENT_IDS,
+      ),
       failedEventById: new Map(previousSequenceState?.failedEventById),
       pendingByRawSeq: new Map(),
       recentRawEventsById: new Map(),
@@ -3253,7 +3318,7 @@ export class ConversationV4Gateway {
       state.recentRawEventsById.delete(oldestEventId);
     }
     if (rawSeq <= 0) {
-      state.seenEventIds.add(eventId);
+      this.rememberSeenEventId(state, eventId);
       state.lastTransportSeq += 1;
       return [{ ...event, sequenceNumber: state.lastTransportSeq }];
     }
@@ -3270,12 +3335,12 @@ export class ConversationV4Gateway {
       state.offset = state.lastTransportSeq - state.sourceEventSeq;
     }
     if (rawSeq <= state.sourceEventSeq) {
-      state.seenEventIds.add(eventId);
+      this.rememberSeenEventId(state, eventId);
       this.resolveProjectionEventCommit(sessionId, eventId);
       return [];
     }
 
-    state.seenEventIds.add(eventId);
+    this.rememberSeenEventId(state, eventId);
     if (!state.pendingByRawSeq.has(rawSeq)) state.pendingByRawSeq.set(rawSeq, event);
     const ready: SessionEvent[] = [];
     // eventStore 先编号，各事件各自 await 持久化后再 notify，
@@ -3297,6 +3362,7 @@ export class ConversationV4Gateway {
       // event。command 返回 failed 后，缺失 seq 一到仍会把同一 TurnStarted 投影出来。
       // 失败事件仍消费 raw 序号以解除后续事件阻塞，但绝不能再成为 canonical fact。
       if (state.failedEventById.has(String(next.id))) {
+        state.failedEventById.delete(String(next.id));
         continue;
       }
       ready.push(
@@ -3323,10 +3389,46 @@ export class ConversationV4Gateway {
     return created;
   }
 
+  private boundedEventIdSet(ids: readonly string[], limit: number): Set<string> {
+    const start = Math.max(0, ids.length - limit);
+    return new Set(ids.slice(start));
+  }
+
+  private rememberSeenEventId(state: RawSequenceState, eventId: string): void {
+    if (state.seenEventIds.has(eventId)) return;
+    state.seenEventIds.add(eventId);
+    while (state.seenEventIds.size > MAX_RAW_SEEN_EVENT_IDS) {
+      const oldest = state.seenEventIds.values().next().value;
+      if (oldest === undefined) break;
+      state.seenEventIds.delete(oldest);
+    }
+  }
+
+  private trimAppliedEventIds(sessionId: string, state: RawSequenceState): void {
+    if (state.appliedEventIds.size <= MAX_RAW_APPLIED_EVENT_IDS) return;
+    const waiters = this.projectionEventCommitWaiters.get(sessionId);
+    for (const id of state.appliedEventIds) {
+      if (state.appliedEventIds.size <= MAX_RAW_APPLIED_EVENT_IDS) break;
+      if (waiters?.has(id)) continue;
+      state.appliedEventIds.delete(id);
+    }
+  }
+
+  private trimFailedEvents(sessionId: string, state: RawSequenceState): void {
+    if (state.failedEventById.size <= MAX_RAW_FAILED_EVENTS) return;
+    const waiters = this.projectionEventCommitWaiters.get(sessionId);
+    for (const id of state.failedEventById.keys()) {
+      if (state.failedEventById.size <= MAX_RAW_FAILED_EVENTS) break;
+      if (waiters?.has(id)) continue;
+      state.failedEventById.delete(id);
+    }
+  }
+
   private resolveProjectionEventCommit(sessionId: string, eventId: string): void {
     const state = this.getOrCreateRawSequenceState(sessionId);
     state.failedEventById.delete(eventId);
     state.appliedEventIds.add(eventId);
+    this.trimAppliedEventIds(sessionId, state);
     const waiters = this.projectionEventCommitWaiters.get(sessionId)?.get(eventId);
     if (!waiters) return;
     for (const waiter of [...waiters]) waiter.resolve();
@@ -3335,6 +3437,7 @@ export class ConversationV4Gateway {
   private rejectProjectionEventCommit(sessionId: string, eventId: string, error: Error): void {
     const state = this.getOrCreateRawSequenceState(sessionId);
     state.failedEventById.set(eventId, error);
+    this.trimFailedEvents(sessionId, state);
     const waiters = this.projectionEventCommitWaiters.get(sessionId)?.get(eventId);
     if (!waiters) return;
     for (const waiter of [...waiters]) waiter.reject(error);

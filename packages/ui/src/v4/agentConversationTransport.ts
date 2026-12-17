@@ -32,6 +32,10 @@ import {
   type V4ConversationTailPreviewResult,
   type V4ConversationRowsRangeParams,
   type V4ConversationRowsRangeResult,
+  type V4ConversationRowsAroundParams,
+  type V4ConversationRowsAroundResult,
+  type V4ConversationTurnDirectoryParams,
+  type V4ConversationTurnDirectoryResult,
   type V4ConversationSubscribeResult,
   type V4ConversationResyncResult,
 } from "@zcode/shared/zcode-protocol-v4";
@@ -64,6 +68,8 @@ type ConversationV4AgentService = Pick<
   | "sendConversationCommandV4"
   | "queryConversationCommandsV4"
   | "conversationRowsRangeV4"
+  | "conversationRowsAroundV4"
+  | "conversationTurnDirectoryV4"
   | "conversationPlansV4"
   | "conversationWorkflowRunEventsV4"
   | "conversationWorkflowRunsV4"
@@ -206,7 +212,9 @@ export function createAgentConversationTransport(
       });
       let pending: ReturnType<typeof barrier.begin> | undefined;
       try {
+        const handshakeStartedAt = Date.now();
         await ensureHandshake();
+        const handshakeMs = Math.max(0, Date.now() - handshakeStartedAt);
         pending = barrier.begin(params.topic);
         const subscribeRuntimeGeneration = runtimeGeneration;
         const result = await agentService.subscribeConversationV4({
@@ -250,6 +258,7 @@ export function createAgentConversationTransport(
         logger.lifecycle.info("v4 conversation subscription acknowledged", {
           ...lifecycleContext,
           durationMs: Date.now() - startedAt,
+          handshakeMs,
           event: "v4.conversation.subscribe.acknowledged",
           module: "ui.v4.conversation_transport",
           runtimeGeneration,
@@ -384,6 +393,31 @@ export function createAgentConversationTransport(
         sessionId: params.sessionId,
         ...(params.beforeRowId !== undefined ? { beforeRowId: params.beforeRowId } : {}),
         limit: params.limit,
+      });
+    },
+    async rowsAround(
+      params: V4ConversationRowsAroundParams,
+    ): Promise<V4ConversationRowsAroundResult | null> {
+      await ensureHandshake();
+      if (!agentService.conversationRowsAroundV4) return null;
+      return agentService.conversationRowsAroundV4({
+        ...workspace,
+        sessionId: params.sessionId,
+        anchorRowId: params.anchorRowId,
+        ...(params.beforeLimit !== undefined ? { beforeLimit: params.beforeLimit } : {}),
+        ...(params.afterLimit !== undefined ? { afterLimit: params.afterLimit } : {}),
+      });
+    },
+    async turnDirectory(
+      params: V4ConversationTurnDirectoryParams,
+    ): Promise<V4ConversationTurnDirectoryResult | null> {
+      await ensureHandshake();
+      if (!agentService.conversationTurnDirectoryV4) return null;
+      return agentService.conversationTurnDirectoryV4({
+        ...workspace,
+        sessionId: params.sessionId,
+        ...(params.afterRowId !== undefined ? { afterRowId: params.afterRowId } : {}),
+        ...(params.limit !== undefined ? { limit: params.limit } : {}),
       });
     },
     async plans(params: V4ConversationPlansParams): Promise<V4ConversationPlansResult> {

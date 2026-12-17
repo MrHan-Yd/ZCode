@@ -397,6 +397,17 @@ export interface ZCodeAgentConversationRowsRangeParams extends ZCodeAgentSession
   limit: number;
 }
 
+export interface ZCodeAgentConversationRowsAroundParams extends ZCodeAgentSessionTarget {
+  anchorRowId: number;
+  beforeLimit?: number;
+  afterLimit?: number;
+}
+
+export interface ZCodeAgentConversationTurnDirectoryParams extends ZCodeAgentSessionTarget {
+  afterRowId?: number;
+  limit?: number;
+}
+
 /** 当前有效分支里的终态 ExitPlanMode 目录。 */
 export type ZCodeAgentConversationPlansParams = ZCodeAgentSessionTarget;
 
@@ -782,6 +793,12 @@ export interface IZCodeAgentService {
   conversationRowsRangeV4(
     params: ZCodeAgentConversationRowsRangeParams,
   ): Promise<V4ConversationRowsRangeResult>;
+  conversationRowsAroundV4?(
+    params: ZCodeAgentConversationRowsAroundParams,
+  ): Promise<import("@zcode/shared/zcode-protocol-v4").V4ConversationRowsAroundResult>;
+  conversationTurnDirectoryV4?(
+    params: ZCodeAgentConversationTurnDirectoryParams,
+  ): Promise<import("@zcode/shared/zcode-protocol-v4").V4ConversationTurnDirectoryResult>;
   conversationPlansV4(
     params: ZCodeAgentConversationPlansParams,
   ): Promise<V4ConversationPlansResult>;
