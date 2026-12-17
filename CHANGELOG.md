@@ -1,5 +1,37 @@
 # Changelog
 
+## [4.2.1](https://github.com/MrHan-Yd/ZCode/compare/v4.1.6...v4.2.1) (2026-12-17)
+
+### Features
+
+* **session:** 新增轮次目录与锚点行查询并优化会话读取 ([2759815](https://github.com/MrHan-Yd/ZCode/commit/27598158c3c25181090ae99e4f280c7e24803b93))
+  * 引入只读 SQLite 工作线程与紧凑 `tailPreview` 旁路单飞通道，打开大体积会话库不再阻塞 CLI 主事件循环
+  * 协议 v4 与网关新增只读 `turnDirectory` / `rowsAround` 接口及有界正文窗口，支持分页目录与按锚点跳转并兼容旧 CLI 自动回退
+  * 统计观测隔离为 5 秒 `observation` 超时，补充首帧 10 秒有界恢复与分段打开耗时诊断
+  * 为任务查询缓存、工具/工作流展开状态、分享选择与 Gateway 原始事件去重状态增加有界淘汰策略
+
+* **zcode-cli:** 同步上游 4.2.x 能力与官方插件协议支持 ([84b11c9](https://github.com/MrHan-Yd/ZCode/commit/84b11c914b4478d4a908258188f9d3a260d53530), [0161b3a](https://github.com/MrHan-Yd/ZCode/commit/0161b3adfce768fc40b0143f175eb30690af3ac3))
+  * 新增内置浏览器 PNG/PDF 导出、本地 HTML 设计模式、图片预览编辑器与对话选区批注评论
+  * 新增侧栏搜索/访问面板、Git Worktree 管理、批量项目管理与系统「用 ZCode 打开」附件关联
+  * 新增渲染进程崩溃恢复与熔断、官方插件（Design / ZCode Sites）与本地鉴权命令端点
+
+
+### Bug Fixes
+
+* **zcode:** 修复会话存储、命令作用域及桌面端多项稳定性与兼容性问题 ([7aa2b2f](https://github.com/MrHan-Yd/ZCode/commit/7aa2b2fc59b0b2e4a4c148a1c587583639a4fc58))
+  * 补齐 `turnDirectory`/`rowsAround` 连接作用域转发与旧 CLI 回退、未加载目录高亮与会话切换跳转清理
+  * 修正 `bash-git-workspace-scope` 误杀合法 git 全局选项与 `~` 越界、非 ASCII 项目记忆目录升级兼容、ANSI-C 引号游标扫描及官方命令端点编码穿越与背压挂起
+  * 修复项目批量删除误删失败项及同路径远程会话、崩溃自动恢复熔断、Worktree `isMain` 与选项注入、`fileService` 原子写回与未处理 rejection
+
+* **zcode-agent:** 完善存储启动失败恢复与退役清理 ([0eaccdd](https://github.com/MrHan-Yd/ZCode/commit/0eaccdd627af23d826f5a01b2ad3761bb185f548))
+
+* **zcode-cli:** 修复模型调用、工具执行及技能扫描异常 ([fce080c](https://github.com/MrHan-Yd/ZCode/commit/fce080c8493b1f6b9d06c5b6bc29203ff5606440))
+
+
+### Documentation
+
+* 补充 4.2.1 中英文更新日志 ([41e109f](https://github.com/MrHan-Yd/ZCode/commit/41e109f60d208412cb70298bed97c4e7c6c083e6))
+
 ## [4.1.6](https://github.com/MrHan-Yd/ZCode/compare/v4.1.5...v4.1.6) (2026-12-15)
 
 ### Features
