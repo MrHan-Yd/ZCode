@@ -52,11 +52,15 @@ test("发行使用免费标准 arm64 macOS runner，重跑不改变目标架构�
   const matrix = workflow.jobs.build.strategy.matrix.include;
   const mac = matrix.find((entry) => entry.targetOs === "mac");
   const windows = matrix.find((entry) => entry.targetOs === "win");
-  assert.equal(mac.runner, "macos-26");
+  const macosRunnerInput = workflow.on.workflow_dispatch.inputs.macos_runner;
+  assert.equal(mac.runner, "${{ github.event.inputs.macos_runner || 'macos-15' }}");
+  assert.deepEqual(macosRunnerInput.options, ["macos-15", "macos-26", "macos-14"]);
+  for (const candidate of macosRunnerInput.options) {
+    assert.doesNotMatch(candidate, /(?:large|intel)$/u);
+  }
   assert.equal(mac.targetArch, "arm64");
   assert.equal(windows.runner, "windows-latest");
   assert.equal(windows.targetArch, "x64");
-  assert.doesNotMatch(mac.runner, /(?:large|intel)$/u);
   assert.equal(workflow.jobs.release.needs, "build");
   for (const job of [workflow.jobs.build, workflow.jobs.release]) {
     const checkout = job.steps.find((step) => step.uses?.startsWith("actions/checkout@"));

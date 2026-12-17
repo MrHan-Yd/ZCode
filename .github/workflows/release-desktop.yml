@@ -18,6 +18,15 @@ on:
         description: "已存在的 tag（例如 v3.14.3）"
         required: true
         type: string
+      macos_runner:
+        description: "macOS arm64 免费标准 runner（某个镜像池拥堵时可切换重试）"
+        required: false
+        default: "macos-15"
+        type: choice
+        options:
+          - macos-15
+          - macos-26
+          - macos-14
 
 # 创建 Release 并上传产物需要写权限
 permissions:
@@ -67,9 +76,10 @@ jobs:
               packages/desktop/dist/*.exe.blockmap
               packages/desktop/dist/latest.yml
           - label: macOS arm64 (dmg + zip)
-            # macos-15 连续因 arm64 容量不足无法分配 runner；改用同架构的标准 macos-26。
-            # 不使用付费 large/xlarge runner；手动重跑仍检出原发行标签，不改产品源码。
-            runner: macos-26
+            # 免费标准 arm64 macOS 镜像池偶尔拥堵；默认用 macos-15，支持 workflow_dispatch 在
+            # macos-15 / macos-26 / macos-14 间切换重试。不使用付费 large/xlarge runner；
+            # 手动重跑仍检出原发行标签，不改产品源码。
+            runner: ${{ github.event.inputs.macos_runner || 'macos-15' }}
             targetOs: mac
             targetArch: arm64
             # macOS 包需要远程工作区资源，保持默认的 prepare:remote-assets
