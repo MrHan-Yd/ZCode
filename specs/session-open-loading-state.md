@@ -95,7 +95,7 @@ CLI sessions-index（title / lastAssistantPreview 唯一权威）
 
 - 预览只有 ≤120 字符的**上一轮助手回复**，不是完整末条消息；且取自 sessions-index 最近一次快照，可能略滞后于真实末条。
 - 标题兜底可能短暂显示 sessions-index 的旧标题（例如自动标题刚被重生成），首帧到达后即被权威标题覆盖。
-- 首帧到达后，若尾窗正好切断了首个 turn 的 header，`SessionPane` 会立即自动补拉一次 `rowsRange`；这次前插由 V4 的 prepend 锚点补偿，不产生可见跳变，故不延后。
+- 首帧到达后，若尾窗正好切断了首个 turn 的 header，`SessionPane` 会立即自动逐页补拉 `rowsRange` 直到补齐完整轮边界；补拉期间始终保留尾窗与实时追加，超过有界窗口预算时停止合并而不是裁尾（见 `specs/session-history-window-and-turn-directory.md`）。这次前插由 V4 的 prepend 锚点补偿，不产生可见跳变，故不延后。
 - 本改法**不缩短**冷恢复耗时，只消除「空白」与「骨架/内容锚点不一致的跳变」。真正缩短首屏需要把 CLI 的读盘与水合改成尾部优先（有界读 + 按需回补水合），另立 spec——`packages/shared/src/zcode-protocol-v4/core.ts` 的 `snapshotTailWindowRows` 只是打帧边界截尾，读盘仍是全量 `select * from message`（`apps/zcode-cli/packages/adapters/src/storage/session-store/repositories/messages.ts`）加全量反向合成（`apps/zcode-cli/packages/bootstrap/src/zcode-protocol-v4/transcript-hydration.ts`）。
 
 ## E2E 锚点

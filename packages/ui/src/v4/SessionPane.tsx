@@ -4109,12 +4109,13 @@ export function SessionPane({
     // 留在窗口外。旧 UI 只在 scroll 事件到达顶边时 loadOlder；内容不足一屏或 scrollTop
     // 已经为 0 时不会再产生事件，于是只渲染 assistant，必须先下滚再上滚。检测到首 turn
     // 缺 header 后立即逐窗补齐；cursor 去重避免空 range 或失败时 effect 自旋。
+    // 冷开补齐必须保留尾部：超窗口预算时宁可不合并，也不能裁掉运行中的最新行并脱离尾窗。
     logger.debug("[v4-pane] 冷快照首 turn 不完整，自动补拉更早行", {
       firstRowId,
       sessionId,
       turnId: snapshot?.rows.window[0]?.turnId,
     });
-    void lease.store.loadOlder();
+    void lease.store.loadOlder(undefined, { preserveTailOnOverflow: true });
   }, [lease, sessionId, snapshot, state.loadingOlder, state.subscriptionId]);
 
   // subscribe ACK 会先把 store 置 live，initial snapshot 稍后才到；只看

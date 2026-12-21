@@ -1291,8 +1291,14 @@ export class ConversationProjectionStore {
    * - 陈旧读防护：atLogEpoch ≠ 当前快照 epoch 的结果整体丢弃（跨 CLI 重启）；
    * - 合并以 rowId 为键：与订阅流的 row.upserted/removed 天然一致，
    *   在途期间到达的 delta 帧不受影响（它们只动 ≥ 窗口首行的行）。
+   * - preserveTailOnOverflow：冷开补齐残缺首轮专用。补拉期间窗口仍附着最新尾部，
+   *   超过有界预算时不能裁尾/脱离尾窗（否则正在运行的尾部行被移出窗口且后续
+   *   row.appended 被忽略，页面看起来已结束）；此时保留当前尾窗并停止本次合并。
    */
-  async loadOlder(limit: number = PROTOCOL_V4_LIMITS.snapshotTailWindowRows): Promise<void> {
+  async loadOlder(
+    limit: number = PROTOCOL_V4_LIMITS.snapshotTailWindowRows,
+    options?: { preserveTailOnOverflow?: boolean },
+  ): Promise<void> {
     if (this.closed || this.state.loadingOlder) return;
     const snapshot = this.state.snapshot;
     if (!hasOlderRows(snapshot) || !snapshot) return;
@@ -1326,6 +1332,20 @@ export class ConversationProjectionStore {
       const bounded = trimBoundedConversationWindow(merged, {
         minKeepFromHead: Math.max(olderCount, PROTOCOL_V4_LIMITS.snapshotTailWindowRows),
       });
+      if (bounded.trimmedTail && options?.preserveTailOnOverflow) {
+        // 补齐残缺首轮时首行游标不变，上层 effect 的 cursor 去重会停止继续补拉；
+        // 保留当前尾窗，避免裁掉正在输出的最新行或误置 windowDetachedFromTail。
+        logger.debug("[v4-store] 首轮补齐超窗口预算，保留现有尾窗", {
+          addedRows: olderCount,
+          budgetRows: MAX_PROJECTION_WINDOW_ROWS,
+          currentRows: current.rows.window.length,
+          droppedTailRows: merged.length - bounded.rows.length,
+          mergedRows: merged.length,
+          sessionId,
+          topic: this.topic,
+        });
+        return;
+      }
       if (bounded.trimmedTail) {
         this.windowDetachedFromTail = true;
       }

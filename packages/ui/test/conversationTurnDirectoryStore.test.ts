@@ -462,6 +462,201 @@ test("loadOlder 遇到跨页超长单轮时保留页并继续向前补到该轮 
   }
 });
 
+test("首轮补齐跨多页停在完整 turn 边界并保留运行中尾行", async () => {
+  const allRows: ConversationRow[] = [turnRow(1, 0, "turnHeader"), turnRow(2, 0, "userInput")];
+  for (let rowId = 3; rowId <= 150; rowId += 1) {
+    allRows.push(turnRow(rowId, 0, "assistantText"));
+  }
+  const { transport } = createTransport({
+    rowsRange: async (params) => {
+      const index = allRows.findIndex((item) => item.rowId === params.beforeRowId);
+      const start = Math.max(0, index - params.limit);
+      return {
+        rows: allRows.slice(start, Math.max(0, index)),
+        hasMore: start > 0,
+        atSeq: 1,
+        atRevision: 1,
+        atLogEpoch: "epoch-1",
+      };
+    },
+  });
+  const store = new ConversationProjectionStore("conversation/session-1", transport);
+  try {
+    await store.connect();
+    // 运行中的单轮有 150 行；尾窗 91..150 落在轮中且不含 turnHeader，需要连续补拉两页。
+    store.handleFrame(frameOf(snapshot(allRows.slice(90), 1, allRows.length)), {
+      deliveryKind: "initial",
+    });
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      if (!shouldAutoLoadIncompleteLeadingTurn(store.getState().snapshot, false)) break;
+      await store.loadOlder(undefined, { preserveTailOnOverflow: true });
+    }
+    const window = store.getState().snapshot?.rows.window ?? [];
+    assert.equal(window[0]?.kind, "turnHeader");
+    assert.equal(window[0]?.rowId, 1);
+    assert.equal(window.at(-1)?.rowId, 150);
+    assert.equal(window.length, 150);
+    assert.equal(shouldAutoLoadIncompleteLeadingTurn(store.getState().snapshot, false), false);
+    assert.equal(store.getState().windowDetachedFromTail, false);
+
+    // 附着尾窗时实时追加仍必须进入窗口，不能被历史补齐打断。
+    store.handleFrame(
+      {
+        topic: "conversation/session-1",
+        subscriptionId: "sub-1",
+        fromSeq: 1,
+        toSeq: 2,
+        payload: {
+          kind: "deltas",
+          deltas: [{ op: "row.appended", row: turnRow(151, 0, "assistantText") }],
+        },
+      } as unknown as ConversationTopicFrame,
+      { deliveryKind: "online" },
+    );
+    assert.equal(store.getState().snapshot?.rows.window.at(-1)?.rowId, 151);
+  } finally {
+    await store.close();
+  }
+});
+
+test("首轮补齐超过行预算时保留尾窗，不裁掉最新行或脱离尾窗", async () => {
+  const allRows: ConversationRow[] = [turnRow(1, 0, "turnHeader"), turnRow(2, 0, "userInput")];
+  for (let rowId = 3; rowId <= 701; rowId += 1) {
+    allRows.push(turnRow(rowId, 0, "assistantText"));
+  }
+  const { transport } = createTransport({
+    rowsRange: async (params) => {
+      const index = allRows.findIndex((item) => item.rowId === params.beforeRowId);
+      const start = Math.max(0, index - params.limit);
+      return {
+        rows: allRows.slice(start, Math.max(0, index)),
+        hasMore: start > 0,
+        atSeq: 1,
+        atRevision: 1,
+        atLogEpoch: "epoch-1",
+      };
+    },
+  });
+  const store = new ConversationProjectionStore("conversation/session-1", transport);
+  try {
+    await store.connect();
+    // 单轮 701 行超过 600 行窗口预算：无论补拉多少页都不能把运行中尾部裁掉。
+    store.handleFrame(frameOf(snapshot(allRows.slice(-60), 1, allRows.length)), {
+      deliveryKind: "initial",
+    });
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      if (!shouldAutoLoadIncompleteLeadingTurn(store.getState().snapshot, false)) break;
+      const before = store.getState().snapshot?.rows.window ?? [];
+      const beforeFirst = before[0]?.rowId;
+      await store.loadOlder(undefined, { preserveTailOnOverflow: true });
+      const after = store.getState().snapshot?.rows.window ?? [];
+      if (after[0]?.rowId === beforeFirst) break;
+    }
+    const window = store.getState().snapshot?.rows.window ?? [];
+    // 前 9 页在预算内正常前插（最终停在 102..701），第 10 页会超预算被拒绝；
+    // 保留的窗口必须是原尾窗，而不是裁剪旧头后的结果。
+    assert.equal(window[0]?.rowId, 102);
+    assert.equal(window.length, MAX_PROJECTION_WINDOW_ROWS);
+    assert.equal(window.at(-1)?.rowId, 701);
+    assert.equal(store.getState().windowDetachedFromTail, false);
+  } finally {
+    await store.close();
+  }
+});
+
+test("首轮补齐超过字节预算时同样保留尾窗与实时追加", async () => {
+  const bigText = "x".repeat(40_000);
+  const allRows: ConversationRow[] = [turnRow(1, 0, "turnHeader"), turnRow(2, 0, "userInput")];
+  for (let rowId = 3; rowId <= 120; rowId += 1) {
+    allRows.push({
+      ...turnRow(rowId, 0, "assistantText"),
+      text: bigText,
+    } as ConversationRow);
+  }
+  const { transport } = createTransport({
+    rowsRange: async (params) => {
+      const index = allRows.findIndex((item) => item.rowId === params.beforeRowId);
+      const start = Math.max(0, index - params.limit);
+      return {
+        rows: allRows.slice(start, Math.max(0, index)),
+        hasMore: start > 0,
+        atSeq: 1,
+        atRevision: 1,
+        atLogEpoch: "epoch-1",
+      };
+    },
+  });
+  const store = new ConversationProjectionStore("conversation/session-1", transport);
+  try {
+    await store.connect();
+    // 尾窗 61..120 约 4.8MB，补一页合并后远超 4MB 估算预算。
+    store.handleFrame(frameOf(snapshot(allRows.slice(-60), 1, allRows.length)), {
+      deliveryKind: "initial",
+    });
+    await store.loadOlder(undefined, { preserveTailOnOverflow: true });
+    const window = store.getState().snapshot?.rows.window ?? [];
+    assert.deepEqual(
+      window.map((item) => item.rowId),
+      Array.from({ length: 60 }, (_, index) => index + 61),
+    );
+    assert.equal(store.getState().windowDetachedFromTail, false);
+
+    store.handleFrame(
+      {
+        topic: "conversation/session-1",
+        subscriptionId: "sub-1",
+        fromSeq: 1,
+        toSeq: 2,
+        payload: {
+          kind: "deltas",
+          deltas: [{ op: "row.appended", row: turnRow(121, 0, "assistantText") }],
+        },
+      } as unknown as ConversationTopicFrame,
+      { deliveryKind: "online" },
+    );
+    assert.equal(store.getState().snapshot?.rows.window.at(-1)?.rowId, 121);
+  } finally {
+    await store.close();
+  }
+});
+
+test("手动向上翻页超出预算时仍裁尾并脱离尾窗", async () => {
+  const allRows: ConversationRow[] = [turnRow(1, 0, "turnHeader"), turnRow(2, 0, "userInput")];
+  for (let rowId = 3; rowId <= 701; rowId += 1) {
+    allRows.push(turnRow(rowId, 0, "assistantText"));
+  }
+  const { transport } = createTransport({
+    rowsRange: async (params) => {
+      const index = allRows.findIndex((item) => item.rowId === params.beforeRowId);
+      const start = Math.max(0, index - params.limit);
+      return {
+        rows: allRows.slice(start, Math.max(0, index)),
+        hasMore: start > 0,
+        atSeq: 1,
+        atRevision: 1,
+        atLogEpoch: "epoch-1",
+      };
+    },
+  });
+  const store = new ConversationProjectionStore("conversation/session-1", transport);
+  try {
+    await store.connect();
+    store.handleFrame(frameOf(snapshot(allRows.slice(-60), 1, allRows.length)), {
+      deliveryKind: "initial",
+    });
+    for (let attempt = 0; attempt < 12; attempt += 1) {
+      await store.loadOlder();
+      if (store.getState().windowDetachedFromTail) break;
+    }
+    const window = store.getState().snapshot?.rows.window ?? [];
+    assert.equal(store.getState().windowDetachedFromTail, true);
+    assert.ok(window.length <= MAX_PROJECTION_WINDOW_ROWS);
+    assert.ok((window.at(-1)?.rowId ?? 0) < 701);
+  } finally {
+    await store.close();
+  }
+});
+
 test("resolveConversationTurnNavigatorActiveUnitIndex 忽略未加载条目（unitIndex=-1）", () => {
   const active = resolveConversationTurnNavigatorActiveUnitIndex({
     items: [
