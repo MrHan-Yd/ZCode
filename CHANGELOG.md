@@ -1,5 +1,21 @@
 # Changelog
 
+## [4.2.2](https://github.com/MrHan-Yd/ZCode/compare/v4.2.1...v4.2.2) (2026-12-21)
+
+### Bug Fixes
+
+* **ui:** 按完整轮边界合并历史分页，防止尾部窗口裁切和自动上滚 ([40a039e](https://github.com/MrHan-Yd/ZCode/commit/40a039e2edbf252fa41061fd961b3f59388dce58))
+  * `loadOlder` 合并 `rowsRange` 分页时对齐到完整轮边界，尾窗残缺首轮补齐后不再级联加载整段历史或触发有界窗口裁尾
+  * 新增完整轮边界对齐回归测试与规格说明
+
+* **ui:** 首轮补齐超窗口预算时保留尾窗，避免运行中内容被裁掉 ([f23c17f](https://github.com/MrHan-Yd/ZCode/commit/f23c17fa2c2693306d96466f6919c2cb9bf43d82))
+  * 单个残缺首轮超过行数或估算字节预算时保留当前尾窗，不裁最新行、不脱离尾窗，`row.appended` 实时追加继续生效
+  * `SessionPane` 自动补拉走保留尾部模式，手动向上翻页仍保持原有裁尾并脱离尾窗语义，补充回归测试与规格说明
+
+### Chores
+
+* **ci:** 支持手动切换 macOS arm64 免费 runner 并默认切回 macos-15 ([39727f4](https://github.com/MrHan-Yd/ZCode/commit/39727f4313a0397a02e0bd9c6dcd8b26a7e53714))
+
 ## [4.2.1](https://github.com/MrHan-Yd/ZCode/compare/v4.1.6...v4.2.1) (2026-12-17)
 
 ### Features
