@@ -10,6 +10,8 @@ import type {
 import {
   ConversationProjectionStore,
   MAX_PROJECTION_WINDOW_ROWS,
+  alignOlderRowsToTurnBoundary,
+  shouldAutoLoadIncompleteLeadingTurn,
   trimBoundedConversationWindow,
 } from "../src/v4/conversationProjectionStore.js";
 import { resolveConversationTurnNavigatorActiveUnitIndex } from "../src/v4/conversationTurnNavigatorHelpers.js";
@@ -22,6 +24,23 @@ function row(rowId: number, text = `q${rowId}`): ConversationRow {
     origin: "realUser",
     turnId: `turn-${rowId}`,
     text,
+  } as unknown as ConversationRow;
+}
+
+function turnRow(
+  rowId: number,
+  turnIndex: number,
+  kind: "turnHeader" | "userInput" | "assistantText",
+): ConversationRow {
+  return {
+    rowId,
+    kind,
+    turnId: `turn-${turnIndex}`,
+    ...(kind === "turnHeader"
+      ? { origin: "userInput", state: "completedSuccess" }
+      : kind === "userInput"
+        ? { origin: "realUser", text: `q${rowId}` }
+        : { state: "complete", text: `a${rowId}` }),
   } as unknown as ConversationRow;
 }
 
@@ -268,6 +287,179 @@ test("trimBoundedConversationWindow 按行数和估算字节预算裁剪尾部",
   });
   assert.equal(byBytes.trimmedTail, true);
   assert.ok(byBytes.rows.length >= 2 && byBytes.rows.length < largeRows.length);
+});
+
+test("alignOlderRowsToTurnBoundary 丢弃页首残缺 turn，无 turnHeader 时原样保留", () => {
+  const page = [
+    turnRow(3, 0, "assistantText"),
+    turnRow(4, 1, "turnHeader"),
+    turnRow(5, 1, "userInput"),
+    turnRow(6, 1, "assistantText"),
+  ];
+  assert.deepEqual(
+    alignOlderRowsToTurnBoundary(page).map((item) => item.rowId),
+    [4, 5, 6],
+  );
+  const alreadyAligned = page.slice(1);
+  assert.equal(alignOlderRowsToTurnBoundary(alreadyAligned), alreadyAligned);
+  // 页内没有 turnHeader（单个超长 turn 跨页）时不能裁空，保留原行等待后续补拉拿到 header。
+  const headerless = [turnRow(8, 2, "userInput"), turnRow(9, 2, "assistantText")];
+  assert.equal(alignOlderRowsToTurnBoundary(headerless), headerless);
+});
+
+test("loadOlder 对齐完整 turn 边界，尾窗残缺首轮补齐后不级联裁掉最新行", async () => {
+  const allRows = [
+    turnRow(1, 0, "turnHeader"),
+    turnRow(2, 0, "userInput"),
+    turnRow(3, 0, "assistantText"),
+    turnRow(4, 1, "turnHeader"),
+    turnRow(5, 1, "userInput"),
+    turnRow(6, 1, "assistantText"),
+    turnRow(7, 2, "turnHeader"),
+    turnRow(8, 2, "userInput"),
+    turnRow(9, 2, "assistantText"),
+  ];
+  let rangeCall = 0;
+  const { transport } = createTransport({
+    rowsRange: async () => {
+      rangeCall += 1;
+      const rows =
+        rangeCall === 1
+          ? // 模拟 rowsRange 按行数切页：页首 rowId=3 是 turn-0 的残行，页内包含 turn-1/turn-2 的 header。
+            allRows.slice(2, 7)
+          : allRows.slice(0, 3);
+      return {
+        rows,
+        hasMore: rangeCall === 1,
+        atSeq: 1,
+        atRevision: 1,
+        atLogEpoch: "epoch-1",
+      };
+    },
+  });
+  const store = new ConversationProjectionStore("conversation/session-1", transport);
+  try {
+    await store.connect();
+    // 尾窗只含 turn-2 的 user/assistant，首轮缺 turnHeader。
+    store.handleFrame(frameOf(snapshot(allRows.slice(7), 1, allRows.length)), {
+      deliveryKind: "initial",
+    });
+    await store.loadOlder();
+    const first = store.getState().snapshot?.rows.window ?? [];
+    assert.deepEqual(
+      first.map((item) => item.rowId),
+      [4, 5, 6, 7, 8, 9],
+    );
+    // 新窗口首行必须是完整 turn 的 header，自动补拉才不会继续向下级联。
+    assert.equal(first[0]?.kind, "turnHeader");
+    assert.equal(first[0]?.turnId, "turn-1");
+    assert.equal(shouldAutoLoadIncompleteLeadingTurn(store.getState().snapshot, false), false);
+    // 最新行保留在窗口尾部。
+    assert.equal(first.at(-1)?.rowId, 9);
+    assert.equal(store.getState().windowDetachedFromTail, false);
+
+    await store.loadOlder();
+    const second = store.getState().snapshot?.rows.window ?? [];
+    assert.deepEqual(
+      second.map((item) => item.rowId),
+      [1, 2, 3, 4, 5, 6, 7, 8, 9],
+    );
+    assert.equal(second[0]?.kind, "turnHeader");
+    assert.equal(store.getState().windowDetachedFromTail, false);
+  } finally {
+    await store.close();
+  }
+});
+
+test("loadOlder 在长会话接近窗口预算时对齐页首，不触发尾裁丢掉最新行", async () => {
+  const allRows: ConversationRow[] = [];
+  let rowId = 1;
+  for (let turn = 0; turn < 300; turn += 1) {
+    allRows.push(
+      turnRow(rowId++, turn, "turnHeader"),
+      turnRow(rowId++, turn, "userInput"),
+      turnRow(rowId++, turn, "assistantText"),
+    );
+  }
+  let rangeCall = 0;
+  const { transport } = createTransport({
+    rowsRange: async () => {
+      rangeCall += 1;
+      // 尾窗为 rowId 842..900，首行落在 turn-280 中间；第一页 782..841 的页首
+      // rowId=782 是残缺 turn-260 行，页内最早 turnHeader 是 rowId=784。
+      return {
+        rows: allRows.slice(781, 841),
+        hasMore: false,
+        atSeq: 1,
+        atRevision: 1,
+        atLogEpoch: "epoch-1",
+      };
+    },
+  });
+  const store = new ConversationProjectionStore("conversation/session-1", transport);
+  try {
+    await store.connect();
+    store.handleFrame(frameOf(snapshot(allRows.slice(841), 1, allRows.length)), {
+      deliveryKind: "initial",
+    });
+    assert.equal(shouldAutoLoadIncompleteLeadingTurn(store.getState().snapshot, false), true);
+    await store.loadOlder();
+    const window = store.getState().snapshot?.rows.window ?? [];
+    assert.equal(rangeCall, 1);
+    assert.equal(window[0]?.kind, "turnHeader");
+    assert.equal(window[0]?.rowId, 784);
+    assert.equal(window.at(-1)?.rowId, 900);
+    assert.equal(shouldAutoLoadIncompleteLeadingTurn(store.getState().snapshot, false), false);
+    // 对齐后窗口仅约 117 行，远低于 600 行预算，最新行不会被裁掉。
+    assert.ok(window.length < MAX_PROJECTION_WINDOW_ROWS);
+    assert.equal(store.getState().windowDetachedFromTail, false);
+  } finally {
+    await store.close();
+  }
+});
+
+test("loadOlder 遇到跨页超长单轮时保留页并继续向前补到该轮 turnHeader", async () => {
+  const allRows: ConversationRow[] = [turnRow(1, 0, "turnHeader")];
+  for (let rowId = 2; rowId <= 101; rowId += 1) {
+    allRows.push(turnRow(rowId, 0, rowId % 2 === 0 ? "userInput" : "assistantText"));
+  }
+  const { transport } = createTransport({
+    rowsRange: async (params: { beforeRowId?: number }) => ({
+      rows: params.beforeRowId === 81 ? allRows.slice(60, 80) : allRows.slice(0, 60),
+      hasMore: params.beforeRowId === 81,
+      atSeq: 1,
+      atRevision: 1,
+      atLogEpoch: "epoch-1",
+    }),
+  });
+  const store = new ConversationProjectionStore("conversation/session-1", transport);
+  try {
+    await store.connect();
+    // 尾窗 81..101 全部属于 turn-0，且不含 rowId=1 的 turnHeader。
+    store.handleFrame(frameOf(snapshot(allRows.slice(80), 1, allRows.length)), {
+      deliveryKind: "initial",
+    });
+    await store.loadOlder();
+    const partial = store.getState().snapshot?.rows.window ?? [];
+    assert.deepEqual(
+      partial.map((item) => item.rowId),
+      Array.from({ length: 41 }, (_, index) => index + 61),
+    );
+    // 这一页没有 turnHeader，不能裁空，仍保持待补拉以继续向前拿 header。
+    assert.equal(shouldAutoLoadIncompleteLeadingTurn(store.getState().snapshot, false), true);
+    assert.equal(store.getState().windowDetachedFromTail, false);
+
+    await store.loadOlder();
+    const complete = store.getState().snapshot?.rows.window ?? [];
+    assert.equal(complete[0]?.kind, "turnHeader");
+    assert.equal(complete[0]?.rowId, 1);
+    assert.equal(complete.at(-1)?.rowId, 101);
+    assert.equal(complete.length, 101);
+    assert.equal(shouldAutoLoadIncompleteLeadingTurn(store.getState().snapshot, false), false);
+    assert.equal(store.getState().windowDetachedFromTail, false);
+  } finally {
+    await store.close();
+  }
 });
 
 test("resolveConversationTurnNavigatorActiveUnitIndex 忽略未加载条目（unitIndex=-1）", () => {

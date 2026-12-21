@@ -309,6 +309,22 @@ export function shouldAutoLoadIncompleteLeadingTurn(
 }
 
 /**
+ * rowsRange 按行数切页，页首常落在某个 turn 中间。若直接把整页并入窗口，窗口首个
+ * turn 会一直缺 turnHeader，`SessionPane` 的残缺首轮自动补拉会一页页级联到会话
+ * 开头；超过有界窗口预算后还会裁掉尾部最新行，表现为打开/回到底部后内容自动向上滚。
+ *
+ * 本页已包含 turnHeader 时，丢弃其之前更早一侧的残缺轮，窗口从完整轮开始
+ * （这些行 rowId 小于新首行，下次 loadOlder 会重新取回，不丢历史）。
+ * 页内没有任何 turnHeader（单个超长 turn 跨页）时保持原样，由后续补拉继续向前
+ * 直到拿到该轮 header。
+ */
+export function alignOlderRowsToTurnBoundary(older: ConversationRow[]): ConversationRow[] {
+  const firstHeaderIndex = older.findIndex((row) => row.kind === "turnHeader");
+  if (firstHeaderIndex <= 0) return older;
+  return older.slice(firstHeaderIndex);
+}
+
+/**
  * rows/range 结果并入本地窗口（合并规范）：按 rowId 键控、只收
  * 窗口首行之前的行、去重后前插；顺序键 = rowId 升序（全序保证）。
  * 返回 null 表示无可并入行（窗口无变化，调用方不换引用）。
@@ -316,11 +332,15 @@ export function shouldAutoLoadIncompleteLeadingTurn(
 function mergeOlderRows(
   window: readonly ConversationRow[],
   fetched: readonly ConversationRow[],
+  options?: { alignToTurnBoundary?: boolean },
 ): ConversationRow[] | null {
   const firstRowId = window[0]?.rowId ?? Number.POSITIVE_INFINITY;
   const older = fetched.filter((row) => row.rowId < firstRowId);
   if (older.length === 0) return null;
-  return [...older, ...window];
+  const alignedOlder = options?.alignToTurnBoundary
+    ? alignOlderRowsToTurnBoundary(older)
+    : older;
+  return [...alignedOlder, ...window];
 }
 
 /**
@@ -1298,7 +1318,9 @@ export class ConversationProjectionStore {
       // 在途期间游标失效（row.removed 截断 / snapshot resync 整体替换）→ 结果作废，
       // 防止把权威侧已移除的历史行复活；下次触发按新窗口重新拉。
       if (current.rows.window[0]?.rowId !== beforeRowId) return;
-      const merged = mergeOlderRows(current.rows.window, result.rows);
+      const merged = mergeOlderRows(current.rows.window, result.rows, {
+        alignToTurnBoundary: true,
+      });
       if (merged === null) return;
       const olderCount = merged.length - current.rows.window.length;
       const bounded = trimBoundedConversationWindow(merged, {
