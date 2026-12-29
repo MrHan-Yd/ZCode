@@ -1,6 +1,7 @@
 import { WorkspaceEditorButtonGroup } from "@/WorkspaceEditorButtonGroup.js";
 import { WorkspaceSidePaneToggleButton } from "@/WorkspaceSidePaneToggleButton.js";
 import { WorkspaceTerminalToggleButton } from "@/WorkspaceTerminalToggleButton.js";
+import { WorkspaceApiDocShareEntry } from "@/WorkspaceApiDocShareEntry.js";
 import { cn } from "@/components/lib/utils.js";
 import type { WorkspaceHeaderActionSectionProps } from "@/WorkspaceHeaderSections/shared.js";
 import { WorkspaceHelpMenuButton } from "@/WorkspaceHelpMenuButton.js";
@@ -103,6 +104,13 @@ export function WorkspaceHeaderActionSection({
       ) : null}
       {!simplifyForNarrowRemote ? (
         <>
+          {/* 接口文档局域网共享快捷入口：独立于原 MCP 配置，运行中显示呼吸小绿点。 */}
+          <WorkspaceApiDocShareEntry
+            workspaceAbsPath={workspaceAbsPath}
+            remoteSessionId={remoteSessionId}
+            remoteTarget={remoteTarget}
+            useWindowsCaptionSpacing={useWindowsCaptionSpacing}
+          />
           {!hideHelpMenu ? <WorkspaceHelpMenuButton isDesktop={Boolean(isDesktop)} /> : null}
           {/* 远程控制移动端头部空间过窄，终端入口在这里会和核心操作争抢宽度。*/}
           <WorkspaceTerminalToggleButton

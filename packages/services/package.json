@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@larksuiteoapi/node-sdk": "1.64.0",
+    "@modelcontextprotocol/sdk": "1.29.0",
     "@zcode/provider": "workspace:*",
     "@zcode/provider-node": "workspace:*",
     "@zcode/rpc": "workspace:*",

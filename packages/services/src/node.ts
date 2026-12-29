@@ -219,6 +219,11 @@ export { createSubagentsService } from "./subagents/subagentsService.js";
 export { createCommandsService } from "./commands/commandsService.js";
 export { createPromptLibraryService } from "./prompt-library/promptLibraryService.js";
 export type { CreatePromptLibraryServiceOptions } from "./prompt-library/promptLibraryService.js";
+export {
+  createApiDocShareService,
+  ApiDocShareService,
+} from "./api-doc-share/apiDocShareService.js";
+export type { CreateApiDocShareServiceOptions } from "./api-doc-share/apiDocShareService.js";
 export { createHooksService } from "./hooks/hooksService.js";
 export { createMemoryService } from "./memory/memoryService.js";
 export { createSettingsSyncService } from "./settings-sync/settingsSyncService.js";
@@ -334,6 +339,7 @@ import { IPluginManagementService } from "./plugins/pluginManagement.js";
 import { ISubagentsService } from "./subagents/subagents.js";
 import { ICommandsService } from "./commands/commands.js";
 import { IPromptLibraryService } from "./prompt-library/promptLibrary.js";
+import { IApiDocShareService } from "./api-doc-share/apiDocShare.js";
 import { IHooksService } from "./hooks/hooks.js";
 import { IMemoryService } from "./memory/memory.js";
 import { IModelSmartConfigService } from "./model-provider/modelSmartConfig.js";
@@ -430,6 +436,7 @@ import { createPluginManagementService } from "./plugins/pluginManagementService
 import { createSubagentsService } from "./subagents/subagentsService.js";
 import { createCommandsService } from "./commands/commandsService.js";
 import { createPromptLibraryService } from "./prompt-library/promptLibraryService.js";
+import { createApiDocShareService } from "./api-doc-share/apiDocShareService.js";
 import { createHooksService } from "./hooks/hooksService.js";
 import { createMemoryService } from "./memory/memoryService.js";
 import { createModelSmartConfigService } from "./model-provider/modelSmartConfigService.js";
@@ -2686,6 +2693,8 @@ export function createLocalServices(options: {
         fetchImpl: hostApiNetworkTransport.fetch,
       }),
     )
+    // 项目接口文档局域网共享：本机 Host 独立服务，配置落盘在 appConfigDir 下，Host 退出时随 ServiceCollection 释放监听。
+    .register(IApiDocShareService, createApiDocShareService())
     .register(
       IHooksService,
       createHooksService({
@@ -2871,6 +2880,7 @@ export function disposeServiceResources(services: ServiceCollection): void {
     services.getOptional(IBotsService),
     services.getOptional(IFileWatcherService),
     services.getOptional(IOffPeakTaskService),
+    services.getOptional(IApiDocShareService),
   ].filter((service) => service !== undefined);
 
   for (const service of disposableServices) {
@@ -2905,6 +2915,7 @@ export async function disposeServiceResourcesAndWait(services: ServiceCollection
     services.getOptional(IBotsService),
     services.getOptional(IFileWatcherService),
     services.getOptional(IOffPeakTaskService),
+    services.getOptional(IApiDocShareService),
   ].filter((service) => service !== undefined);
 
   for (const service of disposableServices) {

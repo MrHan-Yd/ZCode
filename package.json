@@ -49,7 +49,8 @@
     "test:upstream-fixes": "node scripts/test-upstream-fixes.mjs",
     "test:desktop-regressions": "node scripts/test-desktop-regressions.mjs",
     "test:desktop-native": "node scripts/test-desktop-regressions.mjs --suite about --native",
-    "test:gemini": "node scripts/test-gemini.mjs"
+    "test:gemini": "node scripts/test-gemini.mjs",
+    "test:api-doc-share": "node --import tsx --test packages/services/test/apiDocShare*.test.ts packages/ui/test/apiDocShare*.test.ts"
   },
   "dependencies": {
     "border-beam": "^1.0.1",

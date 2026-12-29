@@ -35,6 +35,7 @@ import {
   ISubagentsService,
   ICommandsService,
   IPromptLibraryService,
+  IApiDocShareService,
   IHooksService,
   IMemoryService,
   IModelSmartConfigService,
@@ -92,6 +93,7 @@ export class RemoteServiceAccess implements IServiceAccessor {
   readonly subagentsService: ISubagentsService;
   readonly commandsService: ICommandsService;
   readonly promptLibraryService: IPromptLibraryService;
+  readonly apiDocShareService: IApiDocShareService;
   readonly hooksService: IHooksService;
   readonly memoryService: IMemoryService;
   readonly modelSmartConfigService: IModelSmartConfigService;
@@ -214,6 +216,9 @@ export class RemoteServiceAccess implements IServiceAccessor {
     );
     this.promptLibraryService = ProxyChannel.toService<IPromptLibraryService>(
       channelClient.getChannel(IPromptLibraryService.channelName),
+    );
+    this.apiDocShareService = ProxyChannel.toService<IApiDocShareService>(
+      channelClient.getChannel(IApiDocShareService.channelName),
     );
     this.hooksService = ProxyChannel.toService<IHooksService>(
       channelClient.getChannel(IHooksService.channelName),

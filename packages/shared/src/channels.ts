@@ -137,6 +137,8 @@ export const ServiceChannels = {
   Commands: "commands",
   /** 用户级提示词库服务（独立 JSON 文件，不区分 workspace） */
   PromptLibrary: "prompt-library",
+  /** 项目接口文档局域网共享服务（独立于既有 MCP 配置体系） */
+  ApiDocShare: "api-doc-share",
   /** Hooks 管理服务 */
   Hooks: "hooks",
   /** Memory 管理服务 */

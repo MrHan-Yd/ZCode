@@ -320,6 +320,22 @@ export { ICommandsService } from "./commands/commands.js";
 
 // Prompt library service — 根入口只导出 descriptor/类型；工厂从 node 入口导出。
 export { IPromptLibraryService } from "./prompt-library/promptLibrary.js";
+// 项目接口文档局域网共享：仅导出 browser-safe 的 descriptor 与类型，实现位于 node.ts。
+export {
+  IApiDocShareService,
+  API_DOC_SHARE_SCHEMA_VERSION,
+  DEFAULT_API_DOC_SHARE_HOST,
+  DEFAULT_API_DOC_SHARE_PORT,
+  MAX_DOC_SHARE_BYTES,
+  MAX_SELECTED_PATHS,
+  type ApiDocShareServerSettings,
+  type ApiDocShareProjectView,
+  type ApiDocShareRuntimeView,
+  type ApiDocShareStateView,
+  type ApiDocShareFileCandidate,
+  type ApiDocShareFailureReason,
+  type ApiDocShareResult,
+} from "./api-doc-share/apiDocShare.js";
 export type {
   PromptLibraryFailureReason,
   PromptLibraryWarning,

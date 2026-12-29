@@ -32,6 +32,7 @@ import type { IPluginManagementService } from "./plugins/pluginManagement.js";
 import type { ISubagentsService } from "./subagents/subagents.js";
 import type { ICommandsService } from "./commands/commands.js";
 import type { IPromptLibraryService } from "./prompt-library/promptLibrary.js";
+import type { IApiDocShareService } from "./api-doc-share/apiDocShare.js";
 import type { IHooksService } from "./hooks/hooks.js";
 import type { IMemoryService } from "./memory/memory.js";
 import type { ISettingsSyncService } from "./settings-sync/settingsSync.js";
@@ -89,6 +90,8 @@ export interface IServiceAccessor {
   readonly commandsService: ICommandsService;
   /** 用户级提示词库；旧 Host / 测试替身可不提供，UI 需显示不支持并保持 `;` 为普通文本。 */
   readonly promptLibraryService?: IPromptLibraryService;
+  /** 项目接口文档局域网共享；旧 Host / 测试替身可不提供，UI 显示不支持降级提示。 */
+  readonly apiDocShareService?: IApiDocShareService;
   readonly hooksService: IHooksService;
   readonly memoryService: IMemoryService;
   readonly settingsSyncService: ISettingsSyncService;
