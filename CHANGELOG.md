@@ -1,5 +1,23 @@
 # Changelog
 
+## [4.2.3](https://github.com/MrHan-Yd/ZCode/compare/v4.2.2...v4.2.3) (2026-12-29)
+
+### Features
+
+* **api-doc-share:** 新增按项目隔离的局域网接口文档共享 MCP ([a2bdd5e](https://github.com/MrHan-Yd/ZCode/commit/a2bdd5ec5c18fa66021d6d44bad283c86d09cdca))
+  * 在标题栏右上角新增独立「文档共享」入口（书本图标），运行时显示呼吸小绿点；设置页与原 MCP 服务器配置零改动
+  * 单个局域网 HTTP 端口按项目路径 /mcp/<shareId> 隔离，项目 shareId 持久化固定不变，前端 Agent 配置一次即可
+  * 通过 list_api_docs / get_api_doc 实时读取项目内勾选的 Markdown（含章节提取与标题摘要），本地保存即生效，无需快照发布
+  * 支持项目下拉切换复制专属地址与客户端配置、监听地址/端口/Token 设置，以及 DSH / Claude Code / Cursor / ZCode / VS Code 连接示例一键复制（Token 仅以占位符展示）
+  * 文档列表按一级目录分组默认收起（搜索强制展开匹配组）、支持只看已选与忽略指定目录；忽略目录自动取消其中已勾选文件的共享并在 MCP 读取层兜底拦截
+  * 加固路径越界与符号链接防护、Token 鉴权、1 MiB 请求体上限、勾选串行队列与旧快照防覆盖、监听切换零停机/失败回滚与自动端口粘滞回写
+  * 将 @modelcontextprotocol/sdk@1.29.0 纳入 services 依赖，补充 30 项服务与并发回归测试（pnpm test:api-doc-share）及产品 spec
+
+
+### Documentation
+
+* 补充 4.2.3 中英文更新日志 ([2fa5f8d](https://github.com/MrHan-Yd/ZCode/commit/2fa5f8def6b0e90705e214d72cb3a29a9ff59db8))
+
 ## [4.2.2](https://github.com/MrHan-Yd/ZCode/compare/v4.2.1...v4.2.2) (2026-12-21)
 
 ### Bug Fixes
